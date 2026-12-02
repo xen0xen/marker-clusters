@@ -382,9 +382,13 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
       const add=(j&&j.mates||[]).filter(m=>!seen.has(m.id)); S.chal.same=S.chal.same||{};
       for(const m of add){ S.byId[m.id]=S.byId[m.id]||m; S.chal.same[m.id]=1; }
       S.chal.order.splice(S.chal.i+1,0,...add.map(m=>m.id)); }
-    if(w===0){ S.chal=null; S.king=c; S.mainStart=S.log.length;
+    if(w===0){   // the defender lost: this result is kept (the gem gets rated from this win, the defender's rating drops; rated 5 or less, its loss counts)
+      const j=await post('/api/battle/result',{a:k.id, b:c.id, w:0, promote:c.id});
+      if(!j){ S.hist.pop(); busy=false; render(); return; }
+      S.hist[S.hist.length-1].srv=true; applyRatings(j); noteLoss(j); tagErr(j);
+      S.chal=null; S.king=c; S.mainStart=S.log.length;
       S.anchor=c; S.prov=c.r==null; S.placing=true; S.place=0; S.streak=0; S.skip.clear();
-      S.last=`${esc(c.t||c.p)} beat the starting marker · on to the 7 placement battles`; }
+      S.last=`${esc(c.t||c.p)} beat ${esc(k.t||k.p)} ${kr!=null?`★${kr}→${k.r??'–'}`:''} · on to the 7 placement battles`; }
     else { S.chal.i++; S.last=`${w===.5?'Draw':esc(k.t||k.p)+' wins'} · ${esc(c.t||c.p)} stays unrated${w===1?' · loss noted':''}`; }
     setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
   }
@@ -423,7 +427,8 @@ $('#draw').onclick=()=>vote(.5);
 $('#skip').onclick=()=>{ if(!S.ch) return; if(S.chal){ S.chal.i++; nextChallenger(); return; } S.skip.add(S.ch.id); nextChallenger(); };
 $('#undo').onclick=async()=>{
   const h=S.hist[S.hist.length-1]; if(!h||busy) return;
-  if(h.local){ S.hist.pop(); if(h.gem) post('/api/gem/undo',{}).then(noteLoss); S.chal=h.chal; S.king=h.king; S.ch=h.ch; S.anchor=h.king; S.prov=h.king.r==null; S.placing=true; S.place=0; S.last=h.last; S.n=h.n; render(); toast('Undone'); return; }
+  if(h.local){ if(h.srv){ if(busy) return; busy=true; const j=await post('/api/battle/undo',{}); busy=false; if(!j) return; applyRatings(j); noteLoss(j); }   // the defender's lost battle: taken back on the PC too
+    S.hist.pop(); if(h.gem) post('/api/gem/undo',{}).then(noteLoss); S.chal=h.chal; S.king=h.king; S.ch=h.ch; S.anchor=h.king; S.prov=h.king.r==null; S.placing=true; S.place=0; S.last=h.last; S.n=h.n; render(); toast('Undone'); return; }
   busy=true;
   const j=await post('/api/battle/undo',{}); if(!j){ busy=false; return; }
   applyRatings(j); noteLoss(j);
@@ -444,7 +449,7 @@ const RULES={
   rating:'7 battles against rated markers near its rating → its place → winner stays on, mostly against close ratings.',
   scene:'This scene\'s markers, rated or not, play winner-stays-on. The best one goes on to 7 battles against rated markers.',
   performer:'This performer\'s markers, rated or not, play winner-stays-on. The best one goes on to 7 battles against rated markers.',
-  challenge:'10 random unrated markers, one by one. One that loses brings the rest of its scene next (once each), then random again → none wins: no ratings, losers come up less → one wins: it\'s a gem and gets ranked with 7 battles.'};
+  challenge:'10 random unrated markers, one by one. One that loses brings the rest of its scene next (once each), then random again → none wins: no ratings, losers come up less → one wins: that battle counts (the starting marker\'s rating drops), and the gem gets ranked with 7 battles.'};
 const GIST={rating:'7 to place it, then winner stays',scene:'best of this scene goes on',performer:'best of this performer goes on',challenge:'can an unrated one beat it?'};
 function setKind(k){ $('#kind').textContent={rating:'Rating',scene:'Scene',performer:'Performer',challenge:'Gem hunt'}[k]; $('#gist').textContent=GIST[k]; $('#rules').textContent=RULES[k];
 }
