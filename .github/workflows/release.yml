@@ -1,4 +1,5 @@
-# Builds the four zips and publishes a GitHub Release when a version tag (e.g. v1.34.0) is pushed.
+# Builds the four zips and publishes a GitHub Release for the version in VERSION.txt:
+# run it from the Actions tab (Release → Run workflow), or push a tag such as v1.34.0.
 #   marker-cluster-<ver>-<windows|mac>-<dist|update>.zip
 #     -> marker-cluster-<ver>-<sys>-<kind>/marker-cluster/<files>
 # dist includes a blank settings file (made from settings.example.*); update leaves it out.
@@ -6,6 +7,7 @@
 name: Release
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -19,11 +21,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build zips
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          VER="${GITHUB_REF_NAME#v}"
           FILE_VER=$(tr -d '\r\n' < VERSION.txt)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then VER="${GITHUB_REF_NAME#v}"; else VER="$FILE_VER"; fi
           if [ "$VER" != "$FILE_VER" ]; then echo "Tag v$VER does not match VERSION.txt ($FILE_VER)"; exit 1; fi
+          if gh release view "v$VER" >/dev/null 2>&1; then echo "Release v$VER already exists"; exit 1; fi
           OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT/stage"
           for sys in windows mac; do
             for kind in dist update; do
@@ -43,12 +48,12 @@ jobs:
           done
           ls -la "$OUT"/*.zip
           echo "OUT=$OUT" >> "$GITHUB_ENV"
+          echo "VER=$VER" >> "$GITHUB_ENV"
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER="${GITHUB_REF_NAME#v}"
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
           **Which zip**
           - New install: \`marker-cluster-$VER-windows-dist.zip\` or \`marker-cluster-$VER-mac-dist.zip\`
@@ -56,4 +61,4 @@ jobs:
 
           Changes: see the commits since the previous release.
           NOTES
-          gh release create "$GITHUB_REF_NAME" "$OUT"/*.zip --title "Marker Clusters $VER" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release create "v$VER" "$OUT"/*.zip --target "$GITHUB_SHA" --title "Marker Clusters $VER" --notes-file "$RUNNER_TEMP/notes.md"
