@@ -143,6 +143,7 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
 .th{position:relative;border:0;padding:0;background:var(--chip);border-radius:8px;overflow:hidden;aspect-ratio:16/10;cursor:pointer}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
+.th.dud img{filter:grayscale(1);opacity:.45}
 /* Wall tab, Large: one column on a phone (a few on a wide screen) */
 #lrow .chk,#lrow .btn{white-space:nowrap;flex:none}
 #lgrid.big{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
@@ -365,7 +366,8 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <select id="lsort" aria-label="Sort">
         <option value="r-">Rating: high first</option><option value="r+">Rating: low first</option>
         <option value="new">Newest markers</option><option value="old">Oldest markers</option>
-        <option value="scene">Scene title</option><option value="time">Time in video</option></select>
+        <option value="scene">Scene title</option><option value="time">Time in video</option>
+        <option value="loss">Losses: most first</option></select>
       <select id="lshow" aria-label="Show">
         <option value="all">All markers</option><option value="rated">Rated</option><option value="unrated">Unrated</option>
         <option value="po">Performers edited</option></select>
@@ -821,9 +823,11 @@ document.addEventListener('click',()=>setTimeout(syncOpen,0));
 // ★ next to the filter boxes of Auto and Custom: rated markers only
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-rated]'); if(!b) return; const id=b.dataset.rated;
   MEM.set(id+'_rated',fopt(id,'rated')?0:1); fapply(id); });
+// A dud: rated 5 or less and lost 3+ times since (greyed out, its video doesn't play)
+const isDud=m=>!!m&&m.r!=null&&m.r<=5&&(m.L||0)>=3;
 function thumb(id, extra, badge){
   const m=S.markers[id]; if(!m) return '';
-  return `<button class="th" data-m="${id}">${badge?`<i class="rk">${badge}</i>`:''}<img loading="lazy" src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><span>${m.d?'Deleted · ':''}${extra?extra+' · ':''}${escapeHtml(m.p)} ${fmtTime(m.s)}</span></button>`;
+  return `<button class="th${isDud(m)?' dud':''}" data-m="${id}">${badge?`<i class="rk">${badge}</i>`:''}<img loading="lazy" src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><span>${m.d?'Deleted · ':''}${extra?extra+' · ':''}${escapeHtml(m.p)} ${fmtTime(m.s)}</span></button>`;
 }
 
 /* ── Explore (find similar, sets) ── */
@@ -1129,7 +1133,7 @@ function openSheet(id){
   const m=S.markers[id]; const pq=parseQuery('');
   const url = (m.sc && !m.d) ? `${S.stash}/scenes/${m.sc}?t=${Math.floor(m.s)}` : '';
   $('#sheet').innerHTML=`<div class="sheettop mtop">${url?`<a class="open" href="${url}" target="_blank" rel="noopener" title="Open in Stash">Stash ↗</a>${playBtn(m,id)}<a class="play" href="/scene?id=${encodeURIComponent(m.sc)}&m=${encodeURIComponent(id)}" title="All sprite frames of this scene" aria-label="Sprite">▦<span class="wide"> Sprite</span></a>${S.hidden.has(id)?'':`<button class="play" id="battleChoose" title="Rating battle: choose how to start" aria-label="Rating battle">⚔</button>`}`:(m.d?`<span class="muted">Deleted in Stash${typeof m.d==='string'?' · '+escapeHtml(m.d.slice(0,10)):''}</span>`:'')}<span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">✕</button></div><div class="plist" id="plist" style="display:none">${url?PLAYERS.map(p=>`<a href="${escapeHtml(playerLink(p,m,id))}" data-pl="${p.id}">${p.name}</a>`).join(''):''}</div>${S.hidden.has(id)||m.d?'':(()=>{ const n=sceneMates(id).length;
-    return `<div class="plist" id="blist" style="display:none"><a href="/battle?m=${encodeURIComponent(id)}" title="10 battles for this marker, then winner stays on">Rating battle</a>${n?`<a href="/battle?m=${encodeURIComponent(id)}&mode=scene" title="Winner stays on against the other ${n} marker${n>1?'s':''} of this scene (rated or not); the winner goes on to the 10 battles">Scene battle · ${n+1}</a>`:''}</div>`; })()}<div class="pvbox" id="pvbox"><img id="sheetImg" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">${m.d?'':dlButton(id)}${stepNav(id)}</div>
+    return `<div class="plist" id="blist" style="display:none"><a href="/battle?m=${encodeURIComponent(id)}" title="10 battles for this marker, then winner stays on">Rating battle</a>${n?`<a href="/battle?m=${encodeURIComponent(id)}&mode=scene" title="Winner stays on against the other ${n} marker${n>1?'s':''} of this scene (rated or not); the winner goes on to the 10 battles">Scene battle · ${n+1}</a>`:''}<a href="/battle?m=${encodeURIComponent(id)}&mode=challenge" title="Gem hunt: up to 10 unrated markers try to beat this one">Gem hunt</a></div>`; })()}<div class="pvbox" id="pvbox"><img id="sheetImg" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">${m.d?'':dlButton(id)}${stepNav(id)}</div>
     <h3>${escapeHtml(m.t||m.p)}　<span class="muted">${fmtTime(m.s)}</span></h3>
     <div class="muted" style="margin-bottom:${(m.pf||[]).length?4:10}px">${escapeHtml(m.st||m.f)}${m.sc&&!m.d?` <a class="sclink" href="/scenes?open=${encodeURIComponent(m.sc)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab)" aria-label="Scene details">↗</a>`:''}</div>
     ${(m.pf||[]).length?`<div class="chips pfs">${m.pf.map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`:''}
@@ -1173,7 +1177,7 @@ function localBox(id){
     <div class="hd">Saved in Marker Clusters only (not in Stash)</div>
     <div class="rate"><span class="muted" style="font-size:13px;width:52px">Rating</span>
       ${[1,2,3,4,5].map(k=>`<button class="st ${k<=stars?'on':''}" data-star="${k}" aria-label="${k*20}">★</button>`).join('')}
-      <b id="rval" style="margin-left:6px">${r??'–'}</b><span class="sp" style="flex:1"></span>${r!=null?`<button class="btn less" data-rclear="1">Clear</button>`:''}</div>
+      <b id="rval" style="margin-left:6px">${r??'–'}</b>${m.L?`<span class="muted" style="font-size:12px;margin-left:6px" title="Losses while rated 5 or less (or unrated); Clear resets them too">${m.L} lost</span>`:''}<span class="sp" style="flex:1"></span>${r!=null||m.L?`<button class="btn less" data-rclear="1">Clear</button>`:''}</div>
     <input type="range" min="0" max="100" step="1" id="rrange" value="${r??0}" aria-label="Rating 0 to 100" style="width:100%;margin:4px 0 0">
     <div class="pedit" style="margin-top:8px"><div class="hd" style="margin:0">Performers${m.po?' · <b style="color:var(--acc)">edited</b>':' · from the scene'}
       <span class="sp"></span>${m.po?'<button class="btn less" data-preset="1">Use scene performers</button>':''}${S.vz&&S.vz.kind&&!m.d?`<button class="btn less" data-vzgo="${escapeHtml(id)}" title="Find the performers by face (${escapeHtml(S.vz.name||'')})">👤 Identify</button>`:''}</div>
@@ -1284,6 +1288,9 @@ function crumb(open){
 // Ratings saved on the battle page: apply them when this page shows again (also when it comes back from the cache)
 function applyBattleRatings(){
   let o; try{ o=JSON.parse(localStorage.getItem('mc.battleSaved')||'null'); localStorage.removeItem('mc.battleSaved'); }catch(e){ return; }
+  let L=null; try{ L=JSON.parse(localStorage.getItem('mc.battleLoss')||'null'); localStorage.removeItem('mc.battleLoss'); }catch(e){}
+  if(L&&S.markers) for(const [id,m] of Object.entries(S.markers)){ if(L[id]) m.L=L[id]; else delete m.L; }
+  if(!o&&L&&S.markers&&$('#v-list').classList.contains('on')) renderList(true);
   if(!o||!S.markers) return;
   for(const [id,v] of Object.entries(o)){ const m=S.markers[id]; if(!m) continue; if(v==null) delete m.r; else m.r=v; mhay(m); }
   if($('#v-list').classList.contains('on')) renderList(true);
@@ -1295,7 +1302,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyBat
 async function saveMeta(id, body){
   const [ok,j]=await postJSON('/api/marker/meta',{id,...body});
   if(!ok){ toast(j.error||'Could not save'); return false; }
-  const m=S.markers[id]; delete m.r; delete m.po; Object.assign(m,j.m); mhay(m);
+  const m=S.markers[id]; delete m.r; delete m.po; delete m.L; Object.assign(m,j.m); mhay(m);
   if(S.sheetId===id){ const y=$('#sheet').scrollTop; if(Object.prototype.hasOwnProperty.call(body,'rating')){const box=$('#sheet .local'); if(box)box.outerHTML=localBox(id);}else openSheet(id,true); $('#sheet').scrollTop=y; }
   if(currentView==='list'&&Object.prototype.hasOwnProperty.call(body,'rating')){const sum=$('#lsum');if(!sum.textContent.includes('· ratings changed'))sum.textContent+=' · ratings changed (order held)';}
   if(currentView==='list') for(const card of document.querySelectorAll('#lgrid .th')){ if(card.dataset.m!==id)continue; const badge=card.querySelector('.rk'); const rank=badge?.textContent.match(/^#\d+ · /)?.[0]||''; if(m.r==null)badge?.remove(); else if(badge)badge.textContent=rank+'★'+m.r; else {const b=document.createElement('i');b.className='rk';b.textContent='★'+m.r;card.prepend(b);} }
@@ -1353,7 +1360,8 @@ function renderList(keep){
   const M=S.markers, rv=id=>M[id].r;
   const cmp={'r-':(a,b)=>(rv(b)??-1)-(rv(a)??-1)||(+b)-(+a), 'r+':(a,b)=>(rv(a)??101)-(rv(b)??101)||(+b)-(+a),
     'new':(a,b)=>(+b)-(+a), 'old':(a,b)=>(+a)-(+b),
-    'scene':(a,b)=>(M[a].st||M[a].f).localeCompare(M[b].st||M[b].f)||M[a].s-M[b].s, 'time':(a,b)=>M[a].s-M[b].s}[sort];
+    'scene':(a,b)=>(M[a].st||M[a].f).localeCompare(M[b].st||M[b].f)||M[a].s-M[b].s, 'time':(a,b)=>M[a].s-M[b].s,
+    'loss':(a,b)=>(M[b].L||0)-(M[a].L||0)||(rv(a)??101)-(rv(b)??101)||(+b)-(+a)}[sort];
   ids.sort(cmp);
   const rated=ids.filter(id=>M[id].r!=null).length;
   const st=sc&&ids.length?(S.markers[ids[0]].st||S.markers[ids[0]].f):'';
@@ -1364,7 +1372,7 @@ function renderList(keep){
   const LP=45;   // Markers: 15 rows of 3 (lighter than the other lists' 60)
   const pages=Math.max(1,Math.ceil(ids.length/LP)); S.listPage=Math.min(S.listPage,pages-1); const off=S.listPage*LP;
   document.querySelectorAll('#lgrid .th[data-on]').forEach(stopPlay);   // let go of playing videos first
-  $('#lgrid').innerHTML=ids.slice(off,off+LP).map((id,j)=>{ const i=off+j; return thumb(id,'',ranked&&M[id].r!=null?`#${i+1} · ★${M[id].r}`:(M[id].r!=null?`★${M[id].r}`:'')); }).join('');
+  $('#lgrid').innerHTML=ids.slice(off,off+LP).map((id,j)=>{ const i=off+j; return thumb(id,'',sort==='loss'&&M[id].L?[`${M[id].L} lost`,M[id].r!=null&&`★${M[id].r}`].filter(Boolean).join(' · '):ranked&&M[id].r!=null?`#${i+1} · ★${M[id].r}`:(M[id].r!=null?`★${M[id].r}`:'')); }).join('');
   $('#lPager').innerHTML=pagerHtml(S.listPage,pages,false,'data-lpg');
   if(pages>1) $('#lsum').textContent+=` · ${off+1}–${Math.min(ids.length,off+LP)}`;
   watchPlay();
@@ -1393,7 +1401,7 @@ function watchPlay(){
   clearTimeout(S.playCheck);
   document.querySelectorAll('#lgrid .th[data-on]').forEach(t=>stopPlay(t));
   if(!$('#lplay').checked||(!sidePanel()&&(S.sheetId||document.body.classList.contains('sheet-open')))||!$('#v-list').classList.contains('on')) return;
-  const rated=[...document.querySelectorAll('#lgrid .th')].filter(t=>{ const m=S.markers[t.dataset.m]; return m&&m.r!=null&&!m.d; });
+  const rated=[...document.querySelectorAll('#lgrid .th')].filter(t=>{ const m=S.markers[t.dataset.m]; return m&&m.r!=null&&!m.d&&!isDud(m); });
   if(playMode()==='page'){
     rated.forEach(startPlay);
     let auto='auto'; try{ auto=localStorage.getItem(PLAYMODE_KEY)||'auto'; }catch(e){}

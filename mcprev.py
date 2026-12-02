@@ -7,6 +7,8 @@ H.264, no sound, "faststart" so playback can begin before the whole file is in. 
 time in the background (at a lower CPU priority) and kept in <cache>/mcprev, and served at
 /tpreview/<id>.mp4 (falling back to Stash's preview until made). Marker details and battles keep using
 Stash's previews.
+Greyed-out duds (rated 5 or less with 3+ losses) don't play, so their videos are deleted and not made again
+until they stop being duds.
 Each video's scene / start / end is kept in keys.json; when the marker is changed in Stash (moved or
 made longer or shorter), the old video is dropped and, for rated markers, made again.
 """
@@ -116,13 +118,33 @@ class MCPreviews:
     def path(self, mid):
         return self.dir / f"{mid}.mp4"
 
+    def dud(self, mid):
+        f = getattr(self.app, "is_dud", None)
+        return bool(f and f(mid))
+
+    def drop(self, ids):
+        """Delete these markers' videos (and take them out of the queue)"""
+        ids, n = {str(x) for x in ids}, 0
+        with self.lock:
+            self.queue = deque(x for x in self.queue if x not in ids)
+            for mid in ids & self.ids:
+                try:
+                    self.path(mid).unlink()
+                except OSError:
+                    pass
+                self.ids.discard(mid); self.keys.pop(mid, None); n += 1
+        if n:
+            self.save_keys()
+            self.app.meta_ver = getattr(self.app, "meta_ver", 0) + 1
+        return n
+
     def enqueue(self, ids, front=False):
         n = 0
         with self.lock:
             queued = set(self.queue)
             for mid in ids:
                 mid = str(mid)
-                if mid in self.ids or mid in queued or mid == self.current:
+                if mid in self.ids or mid in queued or mid == self.current or self.dud(mid):
                     continue
                 (self.queue.appendleft if front else self.queue.append)(mid)
                 queued.add(mid)
@@ -149,7 +171,7 @@ class MCPreviews:
                         break
                     mid = self.current = self.queue.popleft()
                 m = next((x for x in self.app.markers if x["id"] == mid), None)
-                if m is None or m.get("deleted"):
+                if m is None or m.get("deleted") or self.dud(mid):
                     continue
                 err = self.make(m)
                 with self.lock:

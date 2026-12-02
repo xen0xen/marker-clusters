@@ -120,6 +120,7 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
         <option value="mk_rated">Rated markers</option>
         <option value="sc_avg">Scene rating (avg)</option>
         <option value="gem">Gem score (rare &amp; good)</option>
+        <option value="loss">Marker losses: most</option>
         <option value="o">O count</option>
         <option value="rating">Rating</option>
         <option value="name">Name</option>
@@ -259,7 +260,8 @@ async function load(){
 }
 function meta(p){
   const k=$('#sort').value;
-  const ext=k==='mk_max'&&p.mk_max!=null?`best mk ${p.mk_max}`:k==='mk_rated'?`${p.mk_rated} rated mk`:k==='sc_avg'&&p.sc_avg!=null?`sc avg ${p.sc_avg}`:k==='gem'&&p.gem!=null?`gem ${p.gem}`:'';
+  const ext=k==='mk_max'&&p.mk_max!=null?`best mk ${p.mk_max}`:k==='mk_rated'?`${p.mk_rated} rated mk`:k==='sc_avg'&&p.sc_avg!=null?`sc avg ${p.sc_avg}`:k==='gem'&&p.gem!=null?`gem ${p.gem}`:k==='loss'&&p.loss?`${p.loss} lost`:'';
+  if(k==='loss') return [ext, `${p.markers} mk`, `${p.lib_scenes} sc`].filter(Boolean).join(' · ');   // losses first: they would be cut off at the end
   return [stars(p.rating), `${p.lib_scenes} sc`, `${p.markers} mk`, p.o?`O ${p.o}`:'', ext].filter(Boolean).join(' · '); }
 function card(p, extra, vb){
   return `<button class="pc" data-p="${p.id}"><img loading="lazy" src="${img(p.id)}" alt="">

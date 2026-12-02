@@ -226,7 +226,7 @@ ol.steps>li{margin:8px 0}
 <li><span class="b">Stash ↗</span>: opens the scene in Stash at the marker time.</li>
 <li><span class="b">▶ Infuse</span>: plays from that time in the external player chosen in Settings. With "Choose each time" it becomes <span class="b">▶ Player ▾</span>.</li>
 <li><span class="b">▦ Sprite</span>: every sprite frame of this marker's scene (no vectorizing needed); see <a href="#s-scene">Sprite frames</a>.</li>
-<li><span class="b">⚔</span>: rating battles (see <a href="#s-battle">Rating battle</a>). A menu offers <b>Rating battle</b> and, when the scene has other markers, <b>Scene battle</b>.</li>
+<li><span class="b">⚔</span>: rating battles (see <a href="#s-battle">Rating battle</a>). A menu offers <b>Rating battle</b>, <b>Scene battle</b> (when the scene has other markers) and <b>Gem hunt</b>.</li>
 <li><b>‹ ›</b> on the preview: the previous or next marker of the list you opened it from (the cards on that page); "3 / 45" shows where you are.</li>
 <li><b>Preview</b>: the still first, then the preview from Stash: the animated image, or the video if Settings → Preview in marker details is Video (tap it for sound; see-through seek bar at the bottom). If the phone doesn't start the video by itself (e.g. Low Power Mode), a ▶ appears in the middle.</li>
 <li><b>⤓ Download</b> (top right of the preview): <b>Original quality</b> cuts the marker's stretch (to its end time, or 20 s) out of the original video without re-encoding: seconds, full quality, but it may start a few seconds early (nearest keyframe). <b>Original + watermark</b> re-encodes the same stretch at up to 1080p with the studio code and the running time burned in, starting exactly at the marker (slower). <b>Preview video</b> saves Stash's small preview. Files are named <code>&lt;studio code&gt; &lt;hh-mm-ss&gt; m&lt;marker id&gt;.mp4</code>.</li>
@@ -246,7 +246,7 @@ ol.steps>li{margin:8px 0}
 <div class="shot"><img src="/help_img/sheet_local.jpg" alt="Marker rating and performers" loading="lazy">
 <ul>
 <li>Stash has no rating or performers per marker, so Marker Clusters keeps them in its own file (<code>cache/marker_meta.json</code>, included in backups). Nothing here is written to Stash, and fetching again keeps it.</li>
-<li><b>Rating</b> (0–100): tap a star for 20 / 40 / 60 / 80 / 100 (the same star again clears it), or drag the slider for an exact value. <span class="b">Clear</span> removes it. For many markers, rating battles are quicker and more consistent.</li>
+<li><b>Rating</b> (0–100): tap a star for 20 / 40 / 60 / 80 / 100 (the same star again clears it), or drag the slider for an exact value. <span class="b">Clear</span> removes it and the marker's loss count (see <a href="#s-battle">Losses</a>). For many markers, rating battles are quicker and more consistent.</li>
 <li><b>Performers</b>: by default the scene's performers. Tap a highlighted performer to take them off this marker (e.g. a two-person scene where the marker shows one), tap again to put them back. <b>Add another performer</b> searches everyone known. "edited" shows the marker has its own list; <span class="b">Use scene performers</span> goes back to the scene's. <span class="b">👤 Identify</span> (with Visage on) suggests who is in the marker.</li>
 <li>The marker's own performers are used wherever markers are filtered by performer (Auto, Custom, Wall, performer groups) and in Performers (marker counts). Sprite search works on whole scenes, so it keeps the scene's performers.</li>
 </ul></div>
@@ -257,6 +257,8 @@ ol.steps>li{margin:8px 0}
 <li>Two markers play side by side (one above the other on a phone). Tap the better one; <span class="b">Draw</span> if neither, <span class="b">Skip</span> for another opponent, <span class="b">Undo</span> takes the last pick back. On a computer: ← / → pick, ↓ draw, S skip, Backspace undo.</li>
 <li><b>From a marker</b> (⚔ → Rating battle): that marker stays on top for 10 battles whatever the results, each against a rated marker near its rating, so it gets placed. Then winner stays on: the winner keeps playing, mostly against markers near its rating, sometimes a "check match" further away, preferring the same cluster.</li>
 <li><b>Scene battle</b> (⚔ → Scene battle) and <b>performer battle</b> (Performers → a performer → ⚔ Battle): first a quick qualifier among that scene's or performer's markers (winner stays on, rated or not), then the winner goes on to the normal battles.</li>
+<li><b>Gem hunt</b> (⚔ → Gem hunt): the marker takes on 10 random unrated markers, one by one. If one of them wins, it's a gem: it gets rated with the usual 10 battles. If none wins, no ratings are saved. Markers from scenes that already have a rated marker come up less often.</li>
+<li><b>Losses</b>: unrated markers, and markers rated 5 or less, keep count of the battles they lose (draws don't count). The count goes back to 0 once the marker's rating goes above 5, so losses between well-rated markers never count. In Gem hunt each loss makes a marker come up 10% less (after 10 it no longer comes up). A marker rated 5 or less with 3 losses or more is greyed out on Wall: its thumbnail video doesn't play and is deleted. Sort Wall, Scenes or Performers by losses to find what you might delete in Stash to free up space. <span class="b">Clear</span> in the marker details resets the count.</li>
 <li>After each pick the ratings are worked out again from every battle so far, starting from the ratings you gave by hand, and spread over 0–100 by order. At most 10 battles per marker per visit, and the same two meet at most once in 4 hours.</li>
 <li>Each card has a sound button and <b>↗</b> to its details. Playback pauses when the page is in the background.</li>
 </ul></div>
@@ -267,10 +269,10 @@ ol.steps>li{margin:8px 0}
 <li>All markers in one list to sort and filter: rankings.</li>
 <li><b>Filter</b>, <b>×</b> (Search in) and <b>All performers</b>: as on Auto.</li>
 <li><b>All clusters</b>: show only one cluster: a <b>Custom</b> cluster you built, or an <b>Auto (look)</b> cluster. With Rating: high first this gives a ranking within one kind of shot.</li>
-<li><b>Sort</b>: rating high or low first, newest or oldest marker, scene title, time in the video. Unrated markers come after rated ones.</li>
+<li><b>Sort</b>: rating high or low first, newest or oldest marker, scene title, time in the video, losses (most first; see <a href="#s-battle">Losses</a>). Unrated markers come after rated ones.</li>
 <li><b>Show</b>: all, rated, unrated, or markers whose performers you edited.</li>
 <li><b>Large</b>: bigger thumbnails (one per row on a phone). Remembered on this device.</li>
-<li><b>Play rated</b>: rated markers play a tiny thumbnail video (made by Marker Clusters; Stash's preview until then). How many play at once is set per device in Settings → Thumbnail videos. Turn it off if scrolling gets slow.</li>
+<li><b>Play rated</b>: rated markers play a tiny thumbnail video (made by Marker Clusters; Stash's preview until then). How many play at once is set per device in Settings → Thumbnail videos. Greyed-out markers (rated 5 or less with 3+ losses) don't play. Turn it off if scrolling gets slow.</li>
 <li>Changing a rating in the details updates the card's badge but keeps the order ("ratings changed (order held)"), so cards don't jump; the list is sorted again the next time it is drawn. Each tab keeps its scroll position when you switch tabs.</li>
 <li>Sorted by rating, the badge shows rank and rating (<b>#1 · ★100</b>). Lists come in pages (45 here, 60 elsewhere) with ‹ Prev, a page number and Next ›, so a phone only holds one page of pictures at a time.</li>
 </ul></div>
@@ -420,7 +422,7 @@ ol.steps>li{margin:8px 0}
 <li>A grid of the scenes in Stash. Open it with the film icon at the top of the main page. <span class="b">Refresh</span> gets the list again (automatic with the Stash plugin).</li>
 <li><b>Filter box</b>: title, studio code, studio, performer, scene tag, file name, and the tags of the scene's markers. Space = AND, <code>-word</code> = exclude.</li>
 <li><b>Performer group</b>, <b>Show</b> (with / without markers, rated, organized) and <b>Custom cluster</b> (scenes with a marker in that cluster) work like the Wall tab.</li>
-<li><b>Sort</b>: release date, updated date, date added, title, rating, marker count, best marker rating, length, plays, O count.</li>
+<li><b>Sort</b>: release date, updated date, date added, title, rating, marker count, best marker rating, marker losses (the sum of its markers' losses), length, plays, O count.</li>
 <li>Tiles show the marker count (◆), the Stash rating (★) and the length.</li>
 <li><b>Tap a scene</b> for its details: Stash ↗, your player, ▦ Sprite, performers and tags (tap to filter), dates, and the scene's markers. Tap a marker for its details, or <b>Wall ↗</b> to list only this scene's markers there (the chip <b>Scene: … ×</b> goes back to all).</li>
 <li>Filters and sort are remembered on this device.</li>
@@ -462,7 +464,7 @@ ol.steps>li{margin:8px 0}
   <li><b>Studios</b>: which studios they appear for. <b>Text</b>: titles and descriptions of their scenes.</li>
   <li><b>Mix</b>: weighted average of these. Ignored tags are left out everywhere.</li>
   </ul></li>
-<li><b>Name</b> filter and <b>sort</b>: scenes, markers, best marker rating, rated markers, scene rating (average), gem score (rare and good: few scenes but well rated), O count, rating, name, or random.</li>
+<li><b>Name</b> filter and <b>sort</b>: scenes, markers, best marker rating, rated markers, scene rating (average), gem score (rare and good: few scenes but well rated), marker losses, O count, rating, name, or random.</li>
 <li><b>All / Rated / Unrated / Favorites</b>: filter by rating or favorite.</li>
 <li><b>Card</b>: ★ rating · sc = scenes · mk = markers · O = O count, plus the value of the chosen sort.</li>
 </ul></div>
@@ -518,6 +520,8 @@ ol.steps>li{margin:8px 0}
 <tr><th>Auto</th><td>Clusters made automatically from all markers (alike looks and tags).</td></tr>
 <tr><th>Wall</th><td>All markers in one sortable list, for rankings.</td></tr>
 <tr><th>Rating battle</th><td>Rating by picking the better of two markers, again and again. Ratings are worked out from all picks.</td></tr>
+<tr><th>Gem hunt</th><td>A battle against 10 random unrated markers, to find unrated ones worth rating.</td></tr>
+<tr><th>Losses</th><td>Battles lost while unrated or rated 5 or less. For finding markers, scenes and performers you could delete.</td></tr>
 <tr><th>Hidden</th><td>Markers you've hidden. Left out everywhere except Custom → Hidden.</td></tr>
 <tr><th>Custom</th><td>A cluster (or performer group) built from examples you choose.</td></tr>
 <tr><th>Members / Excluded</th><td>Examples to be like / examples not to be like.</td></tr>

@@ -14,6 +14,10 @@ body{display:flex;flex-direction:column;height:100svh}
 header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top))}
 .bar{display:flex;align-items:center;gap:10px}
 .bar h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rulesBtn{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);font-size:12px;padding:0;margin-left:4px;vertical-align:2px;cursor:pointer}
+#rulesBtn[aria-expanded="true"]{border-color:var(--acc);color:var(--acc)}
+#gist{font-size:12px;font-weight:400;color:var(--sub)}
+.rules{font-size:12.5px;color:var(--sub);line-height:1.45;margin:6px 0 2px}
 .bar a{color:var(--acc);text-decoration:none;font-size:14px;white-space:nowrap}
 .muted{color:var(--sub);font-size:13px}
 .est{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px}
@@ -75,7 +79,8 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 </head>
 <body>
 <header>
-  <div class="bar"><a href="/" id="back">← Back</a><h1>Rating battle</h1><span class="muted" id="count"></span></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1><span id="kind">Rating battle</span> <button id="rulesBtn" aria-label="How this battle works" aria-expanded="false">?</button> <span id="gist"></span></h1><span class="muted" id="count"></span></div>
+  <div class="rules" id="rules" hidden></div>
   <div class="est" id="est"></div>
 </header>
 <div class="arena" id="arena"><div class="empty">Loading…</div></div>
@@ -93,6 +98,9 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
      winner stays on against every other marker of the same scene (or of that performer), rated or
      not, once each in random order (results are kept; unrated ones that lose stay unrated). The scene's winner
      then goes on to the steps below as the starting marker.
+   - Gem hunt (?mode=challenge): up to 10 unrated markers at random, one after another, against the
+     starting marker. Nothing is saved while the starting marker wins (it keeps its rating, the challenger stays
+     unrated). The first challenger that wins goes on to the steps below as the starting marker.
    1) Placement: the marker the button was pressed on stays on top for 10 battles whatever the results, each
       time against a rated marker near its current rating (so its place narrows down like a binary search).
       It has a rating from its first battle on; leaving early keeps what those battles showed.
@@ -193,18 +201,20 @@ function setSound(side){
 document.addEventListener('click',e=>{ const b=e.target.closest('.snd'); if(!b) return;
   e.stopPropagation(); e.preventDefault(); setSound(b.classList.contains('on')?null:b.dataset.snd); },true);
 function renderHead(){
-  const what=S.qual?`<b style="font-weight:600">${S.groupName} ${S.qual.i+1}/${S.qual.order.length}</b>`:S.placing?`<b style="font-weight:600">${Math.min(S.place+1,PLACE)}/${PLACE}</b>`+(S.prov?' · unrated':'')
+  const what=S.chal?`<b style="font-weight:600">Challenger ${Math.min(S.chal.i+1,S.chal.order.length)}/${S.chal.order.length}</b> · no rating unless a challenger wins`:S.qual?`<b style="font-weight:600">${S.groupName} ${S.qual.i+1}/${S.qual.order.length}</b>`:S.placing?`<b style="font-weight:600">${Math.min(S.place+1,PLACE)}/${PLACE}</b>`+(S.prov?' · unrated':'')
     :(S.n?`${S.n} battle${S.n>1?'s':''}`:'')+(S.check&&S.ch?' · check match':'')+(S.random11?(S.cluster11?' · same cluster, random pick':' · random pick'):'');
   $('#est').innerHTML=`<span class="muted" style="white-space:nowrap">${what}</span>${S.last?`<span class="muted" style="flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${S.last}</span>`:''}`;
   $('#undo').disabled=!S.hist.length;
 }
 function render(){
   renderHead();
+  if(S.chal&&!S.ch){ $('#arena').innerHTML=`<div class="empty">${S.chal.order.length?`None of the ${S.chal.order.length} challengers beat ${esc(S.anchor.t||S.anchor.p)}. Nothing was saved.`:'No unrated markers to challenge with.'}<br><br><a class="btn" href="/battle?m=${encodeURIComponent(S.anchor.id)}&mode=challenge">10 more challengers</a> <a class="btn" href="/battle?m=${encodeURIComponent(S.anchor.id)}">Rating battle</a></div>`;
+    $('#draw').disabled=$('#skip').disabled=true; return; }
   if(!S.king||!S.ch){ $('#arena').innerHTML=`<div class="empty">${S.pool.length>1||S.prov?'No more opponents to show.':'Rate a few markers first: battles are between rated markers.'}</div>`;
     $('#draw').disabled=$('#skip').disabled=true; return; }
   $('#draw').disabled=$('#skip').disabled=false;
-  const lab=S.qual?(S.king.id===S.qual.first?'Starting marker':`${S.groupName} winner so far`):S.placing?'Starting marker':S.streak?`👑 ${S.streak} win${S.streak>1?'s':''}`:'';
-  $('#arena').innerHTML=card(S.king,'a',lab)+'<div class="vs"></div>'+card(S.ch,'b','');
+  const lab=S.chal?'Starting marker':S.qual?(S.king.id===S.qual.first?'Starting marker':`${S.groupName} winner so far`):S.placing?'Starting marker':S.streak?`👑 ${S.streak} win${S.streak>1?'s':''}`:'';
+  $('#arena').innerHTML=card(S.king,'a',lab)+'<div class="vs"></div>'+card(S.ch,'b',S.chal?'Unrated challenger':'');
   startVideos(); checkPlaying(); setSound(null);   // each new pair starts muted
 }
 // A video put in with innerHTML may not count as muted for autoplay, and before the first touch on the page
@@ -227,6 +237,7 @@ addEventListener('pageshow',startVideos);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) document.querySelectorAll('#arena video').forEach(v=>v.pause()); else startVideos(); });
 addEventListener('pagehide',()=>document.querySelectorAll('#arena video').forEach(v=>v.pause()));
 function nextChallenger(){
+  if(S.chal){ S.ch=S.byId[S.chal.order[S.chal.i]]||null; render(); return; }
   if(S.qual){ S.ch=S.byId[S.qual.order[S.qual.i]]||null; if(S.ch){ render(); return; } startMain(); }
   if(S.placing){ S.ch=pickChallenger(); if(S.ch){ render(); return; } endPlacement(); render(); return; }   // nobody left for it: placement ends early
   S.ch=pickChallenger();
@@ -264,6 +275,9 @@ function applyRatings(j){   // r: {id: [rating, sd, battles]}; markers not in it
   for(const m of Object.values(S.byId)) if(m.r!=null&&!seen.has(m.id)){ m.r=null; note(m.id,null); }
   syncPool();
 }
+function noteLoss(j){   // losses that count, for the main page (greyed-out duds, sorting by losses)
+  if(j&&j.L) try{ localStorage.setItem('mc.battleLoss',JSON.stringify(j.L)); }catch(e){}
+}
 function syncPool(){ S.pool=Object.values(S.byId).filter(m=>m.r!=null); }
 function note(id,v){   // tells the main page (when it comes back) which ratings changed
   try{ const k='mc.battleSaved', o=JSON.parse(localStorage.getItem(k)||'{}'); o[id]=v; localStorage.setItem(k,JSON.stringify(o)); }catch(e){}
@@ -273,12 +287,21 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
   if(!S.ch||busy) return; busy=true;
   const k=S.king, c=S.ch, kr=k.r, cr=c.r;
   if(w!==.5){ document.querySelector(`.card[data-side="${w?'a':'b'}"]`)?.classList.add('win'); document.querySelector(`.card[data-side="${w?'b':'a'}"]`)?.classList.add('lose'); }
+  if(S.chal){   // challenger battle: nothing is saved until a challenger wins; that one starts the usual 10 battles
+    S.hist.push({local:true, king:k, ch:c, chal:{...S.chal}, last:S.last, n:S.n, gem:w===1});
+    if(w===1) post('/api/gem/loss',{id:c.id}).then(noteLoss);   // only its loss count is kept (it makes it come up less)
+    if(w===0){ S.chal=null; S.king=c; S.mainStart=S.log.length;
+      S.anchor=c; S.prov=c.r==null; S.placing=true; S.place=0; S.streak=0; S.skip.clear();
+      S.last=`${esc(c.t||c.p)} beat the starting marker · on to the 10 battles`; }
+    else { S.chal.i++; S.last=`${w===.5?'Draw':esc(k.t||k.p)+' wins'} · ${esc(c.t||c.p)} stays unrated${w===1?' · loss noted':''}`; }
+    setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
+  }
   const snap={king:k, ch:c, streak:S.streak, prov:S.prov, placing:S.placing, place:S.place, last:S.last, n:S.n, pairs:S.pairs.length, log:S.log.length,
     qual:S.qual&&{...S.qual}, anchor:S.anchor, mainStart:S.mainStart};
   const promote=!S.qual&&S.prov?k.id:null;   // (scene battle: nobody is promoted; results are kept and count once both are rated)   // an unrated starting marker is rated from its first battle on, won or lost
   const j=await post('/api/battle/result',{a:k.id, b:c.id, w, promote});
   if(!j){ busy=false; render(); return; }
-  applyRatings(j);
+  applyRatings(j); noteLoss(j);
   S.random11=false;
   const rt=(a,b)=>a==null&&b==null?'unrated':`${a!=null?`★${a}→`:'★'}${b??'–'}`;
   let msg=`${esc(k.t||k.p)} ${rt(kr,k.r)} · ${esc(c.t||c.p)} ${rt(cr,c.r)}`;
@@ -303,11 +326,13 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
 }
 document.addEventListener('click',e=>{ if(e.target.closest('a')) return; const c=e.target.closest('.card'); if(c) vote(c.dataset.side==='a'?1:0); });
 $('#draw').onclick=()=>vote(.5);
-$('#skip').onclick=()=>{ if(!S.ch) return; S.skip.add(S.ch.id); nextChallenger(); };
+$('#skip').onclick=()=>{ if(!S.ch) return; if(S.chal){ S.chal.i++; nextChallenger(); return; } S.skip.add(S.ch.id); nextChallenger(); };
 $('#undo').onclick=async()=>{
-  const h=S.hist[S.hist.length-1]; if(!h||busy) return; busy=true;
+  const h=S.hist[S.hist.length-1]; if(!h||busy) return;
+  if(h.local){ S.hist.pop(); if(h.gem) post('/api/gem/undo',{}).then(noteLoss); S.chal=h.chal; S.king=h.king; S.ch=h.ch; S.anchor=h.king; S.prov=h.king.r==null; S.placing=true; S.place=0; S.last=h.last; S.n=h.n; render(); toast('Undone'); return; }
+  busy=true;
   const j=await post('/api/battle/undo',{}); if(!j){ busy=false; return; }
-  applyRatings(j);
+  applyRatings(j); noteLoss(j);
   { const pk=pairKey(h.king.id,h.ch.id); if(S.met[pk]) S.met[pk]--; }
   S.hist.pop(); S.king=h.king; S.ch=h.ch; S.streak=h.streak; S.prov=h.prov; S.placing=h.placing; S.place=h.place; S.qual=h.qual; S.anchor=h.anchor; S.mainStart=h.mainStart; S.last=h.last; S.n=h.n; S.pairs.length=h.pairs; S.log.length=h.log;
   busy=false; render(); toast('Undone: ratings worked out again without that pick');
@@ -321,10 +346,20 @@ addEventListener('keydown',e=>{
   else if(e.key==='Backspace'){ $('#undo').click(); e.preventDefault(); }
 });
 $('#back').onclick=e=>{ if(history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin){ e.preventDefault(); history.back(); } };
+const RULES={
+  rating:'10 battles against rated markers near its rating → its place → winner stays on, mostly against close ratings.',
+  scene:'This scene\'s markers, rated or not, play winner-stays-on. The best one goes on to 10 battles against rated markers.',
+  performer:'This performer\'s markers, rated or not, play winner-stays-on. The best one goes on to 10 battles against rated markers.',
+  challenge:'10 random unrated markers, one by one → none wins: no ratings, losers come up less → one wins: it\'s a gem and gets ranked with 10 battles.'};
+const GIST={rating:'10 to place it, then winner stays',scene:'best of this scene goes on',performer:'best of this performer goes on',challenge:'can an unrated one beat it?'};
+function setKind(k){ $('#kind').textContent={rating:'Rating',scene:'Scene',performer:'Performer',challenge:'Gem hunt'}[k]; $('#gist').textContent=GIST[k]; $('#rules').textContent=RULES[k];
+}
+$('#rulesBtn').onclick=()=>{ const r=$('#rules'); r.hidden=!r.hidden; $('#rulesBtn').setAttribute('aria-expanded',String(!r.hidden)); };
 (async()=>{
   const id=new URLSearchParams(location.search).get('m');
   const pf=new URLSearchParams(location.search).get('pf');   // a performer's battle: their markers first
-  const r=await fetch('/api/battle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pf})});
+  const mode=new URLSearchParams(location.search).get('mode');
+  const r=await fetch('/api/battle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pf,mode})});
   const j=await r.json().catch(()=>({error:'Restart the server after updating'}));
   if(!r.ok){ $('#arena').innerHTML=`<div class="empty">${esc(j.error||'Could not load')}</div>`; return; }
   S.anchor=j.anchor; S.kind=j.preview_kind; S.tv=j.tv; S.rested=new Set(j.recent||[]); S.gsize=j.group_size||{}; S.met=j.met||{};
@@ -334,6 +369,8 @@ $('#back').onclick=e=>{ if(history.length>1&&document.referrer&&new URL(document
   if(sceneMode){ for(const m of j.scene) S.byId[m.id]=S.byId[m.id]||m;
     const order=j.scene.map(m=>m.id); for(let i=order.length-1;i>0;i--){ const r=Math.floor(Math.random()*(i+1)); [order[i],order[r]]=[order[r],order[i]]; }
     S.qual={order, i:0, first:S.anchor.id}; }
+  setKind(mode==='challenge'?'challenge':sceneMode?(pf?'performer':'scene'):'rating');
+  if(mode==='challenge'){ for(const m of j.unrated||[]) S.byId[m.id]=S.byId[m.id]||m; S.chal={order:(j.unrated||[]).map(m=>m.id), i:0}; }
   S.mainStart=0;
   S.prov=S.anchor.r==null; S.king=S.anchor; S.streak=0; S.placing=true; S.place=0;
   { const rs=j.pool.map(m=>m.r).sort((a,b)=>a-b); S.mid=rs.length?rs[Math.floor(rs.length/2)]:50; }   // an unrated start meets the middle first

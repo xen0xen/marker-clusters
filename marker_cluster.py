@@ -1305,7 +1305,7 @@ class App:
         public = (self.args.stash_public_url or self.args.stash_url).rstrip("/")
         return {"scenes": scenes, "fetched": data.get("fetched"), "has_play": data.get("has_play", True),
                 "old_list": bool(scenes) and "updated" not in scenes[0],
-                "tv": self.thumb_ver(), "markers": mk, "mtags": {k: sorted(x for x in v if x) for k, v in mtags.items()},
+                "tv": self.thumb_ver(), "markers": mk, "loss": self.loss_sums()[0], "mtags": {k: sorted(x for x in v if x) for k, v in mtags.items()},
                 "sets": sets, "perf_sets": self.perf_sets_light(), "player": self.player,
                 "stash_url": public, "stream_key": self.args.api_key or ""}
 
@@ -1461,13 +1461,15 @@ class App:
             if x.get("rating") is not None:
                 for pid in x.get("pids") or []:
                     sc.setdefault(str(pid), []).append(x["rating"])
-        out = []
+        out, lsum = [], self.loss_sums()[1]
         for p in idx.listing():
             rs = sorted(mk.get(p["id"], []), reverse=True)
             ss = sc.get(p["id"], [])
             extra = {"mk_rated": len(rs), "mk_max": rs[0] if rs else None,
                      "sc_rated": len(ss), "sc_avg": round(sum(ss) / len(ss)) if ss else None}
             extra["gem"] = gem_score(rs, ss, p.get("lib_scenes") or 0)
+            if lsum.get(p["id"]):
+                extra["loss"] = lsum[p["id"]]
             out.append({**p, **extra})
         return out
 
@@ -1531,6 +1533,8 @@ class App:
             v = data["rating"]
             if v is None or v == "":
                 cur.pop("rating", None); cur.pop("r0", None); cur.pop("s0", None)
+                if self.losses()["n"].pop(mid, None) is not None:   # Clear: its losses go too
+                    write_json(self.cache.root / "losses.json", self._loss)
             else:
                 cur["rating"] = max(0, min(100, int(round(float(v)))))
                 cur["r0"] = cur["rating"]   # set by hand: the starting point for battle ratings
@@ -1555,6 +1559,8 @@ class App:
             self.meta[mid] = cur
         write_json(self.meta_path, self.meta)
         self.meta_ver += 1
+        if "rating" in data:
+            self.dud_sync(set(self.loss_apply()) | {mid})   # rated above 5 by hand: its losses are cleared too
         mp = getattr(self, "mcprev", None)
         if mp and self.mcprev_auto and cur.get("rating") is not None and not m.get("deleted"):
             mp.enqueue([mid], front=True)   # rated: make its own quick-loading preview
@@ -1565,6 +1571,95 @@ class App:
         if not hasattr(self, "_blog"):
             self._blog = read_json(self.cache.root / "battles.json", {"log": []})
         return self._blog
+
+    # Losses (cache/losses.json): a counter for markers rated 5 or less (or unrated) that lose a battle. Draws don't
+    # count; it is cleared once the marker's rating goes above 5, so losses between well-rated markers never count.
+    # Used to grey out duds (rated <= 5 with 3+ losses), make losing unrated markers rarer in Gem hunt and to sort
+    # scenes / performers / markers by losses (finding what to delete in Stash).
+    LOSS_MAX_R = 5
+    def losses(self):
+        if not hasattr(self, "_loss"):
+            self._loss = read_json(self.cache.root / "losses.json", {"n": {}, "gem": []})
+            self._loss.setdefault("n", {}); self._loss.setdefault("gem", [])
+        return self._loss
+
+    def loss_of(self, mid):
+        """Losses that count now: 0 once the rating is above 5"""
+        r = self.meta.get(mid, {}).get("rating")
+        return self.losses()["n"].get(mid, 0) if r is None or r <= self.LOSS_MAX_R else 0
+
+    def loss_apply(self, loser=None):
+        """Add a loss (if the loser is unrated or rated 5 or less) and clear the counters of markers now above 5.
+        Returns {id: count before (None = none)} so it can be taken back"""
+        L, prev = self.losses()["n"], {}
+        if loser is not None:
+            r = self.meta.get(loser, {}).get("rating")
+            if r is None or r <= self.LOSS_MAX_R:
+                prev[loser] = L.get(loser); L[loser] = L.get(loser, 0) + 1
+        for k in list(L):
+            r = self.meta.get(k, {}).get("rating")
+            if r is not None and r > self.LOSS_MAX_R:
+                prev.setdefault(k, L[k]); del L[k]
+        if prev:
+            write_json(self.cache.root / "losses.json", self._loss)
+        return prev
+
+    def is_dud(self, mid):
+        """Rated 5 or less and lost 3+ times since: greyed out, no thumbnail video"""
+        r = self.meta.get(str(mid), {}).get("rating")
+        return r is not None and r <= self.LOSS_MAX_R and self.losses()["n"].get(str(mid), 0) >= 3
+
+    def dud_sync(self, ids):
+        """These markers' losses or ratings changed: delete the videos of duds; make them again for ones that stopped being duds"""
+        mp = getattr(self, "mcprev", None)
+        if not mp:
+            return
+        ids = [str(x) for x in ids]
+        n = mp.drop([x for x in ids if self.is_dud(x)])
+        if n:
+            log(f"Deleted {n} thumbnail video(s) of greyed-out marker(s)")
+        if self.mcprev_auto:
+            live = {m["id"] for m in self.markers if not m.get("deleted")}
+            mp.enqueue([x for x in ids if x in live and self.meta.get(x, {}).get("rating") is not None], front=True)
+
+    def loss_restore(self, prev):
+        L = self.losses()["n"]
+        for k, v in (prev or {}).items():
+            if v is None:
+                L.pop(k, None)
+            else:
+                L[k] = v
+        write_json(self.cache.root / "losses.json", self._loss)
+
+    def loss_map(self):
+        """{id: losses that count} for every marker with some (the pages swap theirs for this after a battle)"""
+        return {k: n for k in self.losses()["n"] if (n := self.loss_of(k))}
+
+    def gem_loss(self, mid):
+        """Gem hunt: the starting marker beat an unrated challenger (nothing else is saved)"""
+        mid = str(mid)
+        g = self.losses()["gem"]
+        g.append(self.loss_apply(mid)); del g[:-200]
+        write_json(self.cache.root / "losses.json", self._loss)
+        return self.loss_of(mid)
+
+    def gem_undo(self):
+        g = self.losses()["gem"]
+        if g:
+            self.loss_restore(g.pop())
+
+    def loss_sums(self):
+        """Losses per scene and per performer (markers not deleted or hidden)"""
+        hid, sc, pf = self.hidden(), {}, {}
+        for m in self.markers:
+            if m.get("deleted") or m["id"] in hid:
+                continue
+            n = self.loss_of(m["id"])
+            if n:
+                k = str(m["scene_id"]); sc[k] = sc.get(k, 0) + n
+                for x in self.eff_perfs(m):
+                    k = str(x.get("id")); pf[k] = pf.get(k, 0) + n
+        return sc, pf
 
     def battle_fit(self, save=True):
         """Work out every rated marker's rating again from all battle results (ranking.py).
@@ -1596,10 +1691,15 @@ class App:
             cur = self.meta.setdefault(promote, {})
             cur["rating"] = 50; cur["r0"] = None; cur["updated"] = time.strftime("%Y-%m-%d %H:%M")
         lg = self.battle_log()
-        lg["log"].append({"t": round(time.time()), "a": a, "b": b, "w": float(w), **({"promote": promote} if promote else {})})
+        e = {"t": round(time.time()), "a": a, "b": b, "w": float(w), **({"promote": promote} if promote else {})}
+        lg["log"].append(e)
         lg["log"] = lg["log"][-20000:]
-        write_json(self.cache.root / "battles.json", lg)
         res = self.battle_fit()
+        lp = self.loss_apply(b if float(w) == 1 else a if float(w) == 0 else None)   # after the new ratings
+        if lp:
+            e["lp"] = lp
+            self.dud_sync(lp)
+        write_json(self.cache.root / "battles.json", lg)
         if promote and getattr(self, "mcprev", None) and self.mcprev_auto:
             self.mcprev.enqueue([promote], front=True)
         return res
@@ -1610,6 +1710,9 @@ class App:
             return None, self.battle_fit(save=False)
         e = lg["log"].pop()
         write_json(self.cache.root / "battles.json", lg)
+        if e.get("lp"):
+            self.loss_restore(e["lp"])
+            self.dud_sync(e["lp"])
         if e.get("promote"):   # it was rated by that battle: back to unrated
             cur = self.meta.get(e["promote"], {})
             cur.pop("rating", None); cur.pop("r0", None); cur.pop("s0", None)
@@ -1617,7 +1720,7 @@ class App:
                 self.meta.pop(e["promote"], None)
         return e, self.battle_fit()
 
-    def battle_data(self, mid, pf=None):
+    def battle_data(self, mid, pf=None, mode=None):
         """The marker to place and every rated marker it can be compared with (ratings are Marker Clusters' own).
         pf: a performer's battle instead: its markers (rated or not) go first, starting from one of them at random"""
         if pf:
@@ -1662,7 +1765,21 @@ class App:
         same = (lambda m: any(str(x.get("id")) == str(pf) for x in self.eff_perfs(m))) if pf else (lambda m: str(m["scene_id"]) == sc)
         scene = [{**ui(m), "g": groups.get(m["id"], [])} for m in self.markers   # scene / performer battle: the group's other markers, rated or not
                  if m["id"] != mid and same(m) and not m.get("deleted") and m["id"] not in hid]
-        return 200, {"anchor": {**ui(byid[mid]), "g": groups.get(mid, [])}, "pool": pool, "scene": scene, "group_size": size, "met": met, "preview_kind": self.preview_kind, "tv": self.thumb_ver(),
+        unrated = []
+        if mode == "challenge":   # challenger battle: up to 10 unrated markers at random (not hidden, deleted or blank)
+            import random
+            cands = [m for m in self.markers if m["id"] != mid and m["id"] not in fitted and not m.get("deleted")
+                     and m["id"] not in hid and m["id"] not in self.blank]
+            # markers from a scene that already has a rated marker come up 1/10 as often (weighted draw without
+            # replacement: the 10 largest random()**(1/weight))
+            rated_sc = {str(byid[x]["scene_id"]) for x in fitted if x in byid}
+            # and each loss takes another 10% off (10 losses: it no longer comes up)
+            wt = lambda m: (0.1 if str(m["scene_id"]) in rated_sc else 1.0) * max(0.0, 1 - 0.1 * self.loss_of(m["id"]))
+            cands = [(m, wt(m)) for m in cands]
+            picked = [m for m, w in sorted(((m, w) for m, w in cands if w > 0),
+                                           key=lambda x: random.random() ** (1 / x[1]), reverse=True)[:10]]
+            unrated = [{**ui(m), "g": groups.get(m["id"], [])} for m in picked]
+        return 200, {"anchor": {**ui(byid[mid]), "g": groups.get(mid, [])}, "pool": pool, "scene": scene, "unrated": unrated, "group_size": size, "met": met, "preview_kind": self.preview_kind, "tv": self.thumb_ver(),
                      "recent": recent, "pair_rest_h": PAIR_REST / 3600,
                      "version": {"running": VERSION, "files": disk_version()}}
 
@@ -1673,6 +1790,9 @@ class App:
         out = {"pf": [x["name"] for x in ps], "pi": [x["id"] for x in ps]}
         if md.get("rating") is not None:
             out["r"] = md["rating"]
+        n = self.loss_of(m["id"])
+        if n:
+            out["L"] = n   # losses that count (see losses)
         mp = getattr(self, "mcprev", None)
         if mp and mp.has(m["id"]):
             out["mv"] = 1   # Marker Clusters' own thumbnail video exists (the list adds ?mc=1 so an older cached one is not used)
@@ -3106,7 +3226,8 @@ def make_handler(app: App):
                 log("Page crash note: " + line[20:300])
                 return self.json(200, {"ok": True})
             if path == "/api/battle":   # rating battles: one marker against rated ones
-                return self.json(*app.battle_data(str(data.get("id") or ""), str(data.get("pf") or "") or None))
+                return self.json(*app.battle_data(str(data.get("id") or ""), str(data.get("pf") or "") or None,
+                                                  str(data.get("mode") or "") or None))
             if path in ("/api/battle/result", "/api/battle/undo"):   # one pick (or taking the last one back): all ratings again
                 if path == "/api/battle/result":
                     if not data.get("a") or not data.get("b") or data.get("w") not in (0, 0.5, 1):
@@ -3114,8 +3235,14 @@ def make_handler(app: App):
                     res, undone = app.battle_result(data["a"], data["b"], data["w"], data.get("promote")), None
                 else:
                     undone, res = app.battle_undo()
-                return self.json(200, {"ok": True, "undone": undone,
+                return self.json(200, {"ok": True, "undone": undone, "L": app.loss_map(),
                                        "r": {k: [v[0], round(v[2], 3), v[3]] for k, v in res.items()}})
+            if path == "/api/gem/loss":   # Gem hunt: the starting marker won, the unrated challenger lost
+                app.gem_loss(str(data.get("id") or ""))
+                return self.json(200, {"ok": True, "L": app.loss_map()})
+            if path == "/api/gem/undo":
+                app.gem_undo()
+                return self.json(200, {"ok": True, "L": app.loss_map()})
             if path == "/api/marker/meta":
                 out, err = app.set_marker_meta(data.get("id"), {k: data[k] for k in ("rating", "performers") if k in data})
                 if err:
@@ -3367,6 +3494,7 @@ def cmd_serve(args):
     app.visage = Visage(app)
     from mcprev import MCPreviews
     app.mcprev = MCPreviews(app)
+    app.dud_sync([k for k in app.losses()["n"] if app.is_dud(k)])   # duds' videos (if any are left) go
     try:
         import backup as bk
         try:

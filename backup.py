@@ -19,7 +19,7 @@ import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
-DATA_FILES = ["ui_state.json", "sets.json", "marker_meta.json", "tag_edits.json", "auto.json", "visage.json", "pairing.json", "battles.json",
+DATA_FILES = ["ui_state.json", "sets.json", "marker_meta.json", "tag_edits.json", "auto.json", "visage.json", "pairing.json", "battles.json", "losses.json",
               "auth.json", "performers/sets.json"]
 PROGRAM_FILES = ["settings.bat", "settings.sh"]
 FULL_FILES = ["markers.json", "blank.json", "frames.json", "performers/data.json", "sprites/scenes.json"]

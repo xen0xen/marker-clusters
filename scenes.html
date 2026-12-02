@@ -106,6 +106,7 @@ select.on{border-color:var(--acc);color:var(--acc)}
       <option value="rating-">Rating: high first</option>
       <option value="markers-">Markers: most</option>
       <option value="mrating-">Marker rating: best</option>
+      <option value="loss-">Marker losses: most</option>
       <option value="dur-">Length: longest</option><option value="dur+">Length: shortest</option>
       <option value="plays-" class="play">Plays: most</option><option value="last-" class="play">Last played: newest</option>
       <option value="o-">O count: most</option>
@@ -156,7 +157,7 @@ async function load(){
   const r=await fetch('/api/scenes/state'); const j=await r.json(); S.j=j;
   S.mk=j.markers||{};
   for(const s of j.scenes){
-    s._mk=S.mk[s.id]||[];
+    s._mk=S.mk[s.id]||[]; s._L=(j.loss||{})[s.id]||0;   // losses of its low-rated / unrated markers
     const mr=s._mk.map(x=>x[3]).filter(x=>x!=null); s._mr=mr.length?Math.max(...mr):null;
     s._hay=norm([s.title,s.code,s.studio,s.file,...(s.performers||[]),...(s.tags||[]),...((j.mtags||{})[s.id]||[])].join(' '));
   }
@@ -199,13 +200,13 @@ function sorted(list){
   const by={'date-':str(s=>s.date,1),'date+':str(s=>s.date,-1),'updated-':str(s=>s.updated,1),'updated+':str(s=>s.updated,-1),
     'added-':str(s=>s.added,1),'added+':str(s=>s.added,-1),
     'title':(a,b)=>(a.title||a.file).localeCompare(b.title||b.file),
-    'rating-':num(s=>s.rating,1),'markers-':num(s=>s._mk.length,1),'mrating-':num(s=>s._mr,1),
+    'rating-':num(s=>s.rating,1),'markers-':num(s=>s._mk.length,1),'mrating-':num(s=>s._mr,1),'loss-':num(s=>s._L||null,1),
     'dur-':num(s=>s.dur,1),'dur+':(a,b)=>a.dur-b.dur,'plays-':num(s=>s.plays,1),'last-':str(s=>s.last,1),'o-':num(s=>s.o,1)}[k]||str(s=>s.added,1);
   return list.sort(by);
 }
 const shot=s=>`/shot/${encodeURIComponent(s.id)}.jpg${s.shot?'?v='+encodeURIComponent((s.shot.split('t=')[1]||'').slice(0,16)):''}`;
 function sortDate(s){ const k=$('#sort').value;
-  return k.startsWith('updated')?'upd '+day(s.updated):k.startsWith('added')?'added '+day(s.added):k.startsWith('last')?'played '+day(s.last):(s.date||''); }
+  return k.startsWith('updated')?'upd '+day(s.updated):k.startsWith('added')?'added '+day(s.added):k.startsWith('last')?'played '+day(s.last):k==='loss-'?(s._L?s._L+' lost':''):(s.date||''); }
 /* Pages instead of an ever-longer list: only one page of pictures is in the page at a time */
 function pager(el,page,pages,go){
   if(pages<=1){ el.innerHTML=''; return; }
