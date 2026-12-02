@@ -1925,6 +1925,12 @@ class App:
         byid = {m["id"]: m for m in self.markers}
         if mid not in byid:
             return 404, {"error": "That marker is not in Marker Clusters."}
+        if mode == "scenemates":   # Gem hunt: a challenger lost, so the other unrated markers of its scene come next
+            hid, sc = self.hidden(), str(byid[mid]["scene_id"])
+            mates = [m for m in self.markers if str(m["scene_id"]) == sc and m["id"] != mid and not m.get("deleted")
+                     and m["id"] not in hid and m["id"] not in self.blank and self.meta.get(m["id"], {}).get("rating") is None]
+            mates.sort(key=lambda m: m["seconds"])
+            return 200, {"mates": [{**ui(m), "g": []} for m in mates]}
         fitted = self.battle_fit(save=False)
         # groups for preferring similar opponents: the Auto cluster ("a<label>", not Unclustered) and Custom clusters ("c<id>")
         groups = {}
