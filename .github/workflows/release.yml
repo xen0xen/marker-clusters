@@ -1,0 +1,59 @@
+# Builds the four zips and publishes a GitHub Release when a version tag (e.g. v1.34.0) is pushed.
+#   marker-cluster-<ver>-<windows|mac>-<dist|update>.zip
+#     -> marker-cluster-<ver>-<sys>-<kind>/marker-cluster/<files>
+# dist includes a blank settings file (made from settings.example.*); update leaves it out.
+# windows leaves out the macOS scripts; mac leaves out the .bat files.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build zips
+        run: |
+          set -e
+          VER="${GITHUB_REF_NAME#v}"
+          FILE_VER=$(tr -d '\r\n' < VERSION.txt)
+          if [ "$VER" != "$FILE_VER" ]; then echo "Tag v$VER does not match VERSION.txt ($FILE_VER)"; exit 1; fi
+          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT/stage"
+          for sys in windows mac; do
+            for kind in dist update; do
+              top="marker-cluster-$VER-$sys-$kind"; dst="$OUT/stage/$top/marker-cluster"
+              ex=(--exclude=./.git --exclude=./.github --exclude=./.gitignore --exclude=./privacy.js)
+              if [ $sys = windows ]; then ex+=(--exclude='*.command' --exclude=./common.sh --exclude=./settings.example.sh); else ex+=(--exclude='*.bat'); fi
+              mkdir -p "$dst"
+              tar cf - "${ex[@]}" . | (cd "$dst" && tar xf -)
+              if [ $kind = dist ]; then
+                if [ $sys = windows ]; then cp "$dst/settings.example.bat" "$dst/settings.bat"; else cp "$dst/settings.example.sh" "$dst/settings.sh"; fi
+              fi
+              if [ $sys = windows ]; then   # Windows scripts need CRLF
+                for f in "$dst"/*.bat; do sed -i 's/\r$//; s/$/\r/' "$f"; done
+              fi
+              (cd "$OUT/stage" && zip -qr -X "$OUT/$top.zip" "$top")
+            done
+          done
+          ls -la "$OUT"/*.zip
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
+          **Which zip**
+          - New install: \`marker-cluster-$VER-windows-dist.zip\` or \`marker-cluster-$VER-mac-dist.zip\`
+          - Updating: the matching \`-update.zip\` (no settings file, so yours stays). Copy its files over your folder, then Settings → Restart server.
+
+          Changes: see the commits since the previous release.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" "$OUT"/*.zip --title "Marker Clusters $VER" --notes-file "$RUNNER_TEMP/notes.md"
