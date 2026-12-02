@@ -4,22 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Marker Clusters — Help</title>
+<link rel="stylesheet" href="/theme.css">
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--fg:#1d1d1f;--mut:#6b6b70;--line:#e3e1dc;--ac:#2f6fd6;--acbg:#eaf1fc;--warn:#fff6e0}
-@media (prefers-color-scheme:dark){:root{--bg:#161617;--card:#212123;--fg:#ececee;--mut:#9a9aa0;--line:#333336;--ac:#6ea1ff;--acbg:#1f2b40;--warn:#3a3220}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,BlinkMacSystemFont,sans-serif}
+body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.7 -apple-system,BlinkMacSystemFont,sans-serif}
 main{max-width:860px;margin:0 auto;padding:16px 16px 80px}
 h1{font-size:22px;margin:8px 0 4px}
 h2{font-size:19px;margin:40px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
 h3{font-size:16px;margin:26px 0 8px}
-a{color:var(--ac)}
-.mut{color:var(--mut)}
-code,kbd{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--acbg);padding:1px 5px;border-radius:5px}
+a{color:var(--accent)}
+.mut{color:var(--sub)}
+code,kbd{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--raised);padding:1px 5px;border-radius:5px}
 .b{display:inline-block;font-size:13px;line-height:1.4;padding:1px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);white-space:nowrap}
 .toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:14px 0}
 .toc ol{margin:4px 0;padding-left:20px}
-.note{background:var(--warn);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:14px}
+.note{background:var(--raised);border-left:3px solid var(--mark);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0}
 .shot{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:16px;align-items:start;margin:14px 0}
 .shot img{width:100%;border:1px solid var(--line);border-radius:14px;display:block}
@@ -31,9 +30,9 @@ code,kbd{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--acbg);
 .flow{display:flex;flex-direction:column;gap:6px;margin:14px 0}
 .lane{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .st{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;line-height:1.4}
-.st.go{background:var(--acbg);border-color:var(--ac)}
-.ar{color:var(--mut)}
-.lane .lb{font-size:12px;color:var(--mut);width:100%}
+.st.go{background:var(--raised);border-color:var(--accent)}
+.ar{color:var(--sub)}
+.lane .lb{font-size:12px;color:var(--sub);width:100%}
 @media (max-width:640px){.lane{flex-direction:column;align-items:stretch;gap:2px;margin-bottom:8px}.lane .ar{transform:rotate(90deg);align-self:center;line-height:1.1}}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
@@ -45,7 +44,7 @@ ol.steps>li{margin:8px 0}
 <body>
 <main>
 <h1>How to use Marker Clusters</h1>
-<div class="mut"><a href="/">← Back to Marker Clusters</a></div>
+<div class="mut"><a href="/" id="back">← Back</a></div>
 
 <div class="toc"><b>Contents</b>
 <ol>
@@ -53,7 +52,7 @@ ol.steps>li{margin:8px 0}
 <li><a href="#flow">How it works</a></li>
 <li><a href="#install">Install and first run</a></li>
 <li><a href="#screens">Screens, item by item</a>
-  <span class="mut">— <a href="#s-auto">Auto</a> / <a href="#s-sheet">Marker details</a> / <a href="#s-local">Rating and performers</a> / <a href="#s-battle">Rating battle</a> / <a href="#s-list">Wall</a> / <a href="#s-custom">Custom</a> / <a href="#s-tags">Tags</a> / <a href="#s-settings">Settings</a> / <a href="#s-auto-up">Automation</a> / <a href="#s-pairing">Missing tags</a> / <a href="#s-sprites">Sprite search prep</a> / <a href="#s-scenes">Scenes</a> / <a href="#s-scene">Sprite frames</a> / <a href="#s-find">Sprite search</a> / <a href="#s-perf">Performers</a> / <a href="#s-text">Semantic search prep</a></span></li>
+  <span class="mut">— <a href="#s-auto">Auto</a> / <a href="#s-sheet">Marker details</a> / <a href="#s-local">Rating and performers</a> / <a href="#s-battle">Rating battle</a> / <a href="#s-list">Wall</a> / <a href="#s-custom">Custom</a> / <a href="#s-tags">Tags</a> / <a href="#s-settings">Settings</a> / <a href="#s-auto-up">Automation</a> / <a href="#s-pairing">Missing tags</a> / <a href="#s-sprites">Sprite search prep</a> / <a href="#s-scenes">Scenes</a> / <a href="#s-scene">Sprite</a> / <a href="#s-find">Sprite search</a> / <a href="#s-perf">Performers</a> / <a href="#s-text">Semantic search prep</a></span></li>
 <li><a href="#terms">Terms</a></li>
 <li><a href="#trouble">Troubleshooting</a></li>
 </ol></div>
@@ -210,7 +209,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Status line</b>: markers used → clusters, markers in no cluster, markers left out as blank (black previews), tags used as features, last update.</li>
 <li><b>Tabs</b>: Auto / Custom / Wall / Tags / Settings.</li>
 <li><b>Filter</b>: narrow by tag, performer, title, studio, studio code or file. Spaces mean AND; <code>-word</code> excludes. It only changes what's shown, not the clustering.</li>
-<li><b>×</b> next to the filter: opens a small menu with <b>Clear the text</b> and <b>Search in</b> (everything, marker tags, scene tags, scene / studio / code, or performers). While the menu is open, × is outlined; tap it again to close.</li>
+<li>The <b>×</b> inside the filter box clears it. The <b>options</b> button (sliders) next to it opens a small menu: <b>Clear filter</b> (text and options), <b>Show</b> (all, rated only, unrated only; Auto and Custom) and <b>Search in</b> (everything, marker tags, scene tags, scene / studio / code, or performers). Options in force show as chips under the filter, each with its own ×; the button gets a dot.</li>
 <li><b>★</b>: rated markers only.</li>
 <li><b>All performers</b>: pick a performer group (made in Performers) to show only markers with its members.</li>
 <li><b>#1 33 markers</b>: cluster number and size.</li>
@@ -224,19 +223,20 @@ ol.steps>li{margin:8px 0}
 <div class="shot"><img src="/help_img/sheet.jpg" alt="Marker details" loading="lazy">
 <ul>
 <li><span class="b">Stash ↗</span>: opens the scene in Stash at the marker time.</li>
-<li><span class="b">▶ Infuse</span>: plays from that time in the external player chosen in Settings. With "Choose each time" it becomes <span class="b">▶ Player ▾</span>.</li>
-<li><span class="b">▦ Sprite</span>: every sprite frame of this marker's scene (no vectorizing needed); see <a href="#s-scene">Sprite frames</a>.</li>
+<li>The buttons at the top: <span class="b">Infuse</span> (or your player) plays from that time in the external player chosen in Settings; with "Choose each time" it is <span class="b">Player</span>. <span class="b">Sprite</span>, <span class="b">Battle</span> and <span class="b">Stash</span> follow; × closes.</li>
+<li><span class="b">Sprite</span>: every sprite frame of this marker's scene (no vectorizing needed); see <a href="#s-scene">Sprite</a>.</li>
 <li><span class="b">⚔</span>: rating battles (see <a href="#s-battle">Rating battle</a>). A menu offers <b>Rating battle</b>, <b>Scene battle</b> (when the scene has other markers) and <b>Gem hunt</b>.</li>
 <li><b>‹ ›</b> on the preview: the previous or next marker of the list you opened it from (the cards on that page); "3 / 45" shows where you are.</li>
-<li><b>Preview</b>: the still first, then the preview from Stash: the animated image, or the video if Settings → Preview in marker details is Video (tap it for sound; see-through seek bar at the bottom). If the phone doesn't start the video by itself (e.g. Low Power Mode), a ▶ appears in the middle.</li>
+<li><b>Preview</b>: the still first, then the preview from Stash: the animated image, or the video if Settings → Preview in marker details is Video (see-through seek bar at the bottom). Sound: the speaker at the right of the title line; tapping the video never turns sound on.</li>
+<li><b>Title line</b>: what Settings → Viewing → Title on big views picks (marker title, performers, scene title or studio code), then the time; the rest in gray below.</li>
 <li><b>⤓ Download</b> (top right of the preview): <b>Original quality</b> cuts the marker's stretch (to its end time, or 20 s) out of the original video without re-encoding: seconds, full quality, but it may start a few seconds early (nearest keyframe). <b>Original + watermark</b> re-encodes the same stretch at up to 1080p with the studio code and the running time burned in, starting exactly at the marker (slower). <b>Preview video</b> saves Stash's small preview. Files are named <code>&lt;studio code&gt; &lt;hh-mm-ss&gt; m&lt;marker id&gt;.mp4</code>.</li>
 <li><b>Title, time, scene</b>. <b>↗</b> after the scene name opens the scene's details in Scenes (new tab).</li>
 <li><b>Performers</b> (blue outline): tap to filter by that performer. The marker's own performers if you edited them, otherwise the scene's.</li>
 <li><b>Saved in Marker Clusters only</b>: rating and performers for this marker (next section).</li>
-<li><b>Marker tags</b>: the number is how many markers have the tag; struck-through tags are ignored (changed on the Tags tab). With Tag editing on, tap a tag to remove it from this marker in Stash (it asks first; Undo in the toast or in Settings → Recent edits). The primary tag can only be changed in Stash.</li>
+<li><b>Marker tags</b>: the number is how many markers have the tag; struck-through tags are ignored (changed on the Tags tab). With Tag editing on, tap a tag to remove it from this marker in Stash: it gets a red frame for a few seconds before it goes (a tag you add gets a green one). Tap it again, or Undo in the toast, to take it back. The primary tag can only be changed in Stash.</li>
 <li><b>Add tag</b> (only with Tag editing on): type to narrow Stash's tags (names and aliases), tap one to add it to this marker in Stash.</li>
 <li><b>Scene</b>: the scene's tags, used as a secondary signal.</li>
-<li><span class="b">New custom</span> / <span class="b">Add to custom</span> / <span class="b">Exclude</span>: start a Custom cluster from this marker, add it to the open one, or add it as a "not like this" example. Add and Exclude keep you here (the buttons turn into Remove / Un-exclude); New custom opens Custom.</li>
+<li><span class="b">New custom</span> / <span class="b">Add to custom</span>: start a Custom cluster from this marker, or add it to the open one. Add keeps you here (the button turns into Remove); New custom opens Custom.</li>
 <li><span class="b">Similar moments</span>: Sprite search with just this marker as the example, without making a Custom cluster.</li>
 <li><b>Same scene</b>: the scene's other markers in time order, with their rating.</li>
 <li>On a computer, details open as a panel on the right; click another thumbnail to switch, × or Esc to close.</li>
@@ -258,9 +258,10 @@ ol.steps>li{margin:8px 0}
 <li><b>From a marker</b> (⚔ → Rating battle): that marker stays on top for 10 battles whatever the results, each against a rated marker near its rating, so it gets placed. Then winner stays on: the winner keeps playing, mostly against markers near its rating, sometimes a "check match" further away, preferring the same cluster.</li>
 <li><b>Scene battle</b> (⚔ → Scene battle) and <b>performer battle</b> (Performers → a performer → ⚔ Battle): first a quick qualifier among that scene's or performer's markers (winner stays on, rated or not), then the winner goes on to the normal battles.</li>
 <li><b>Gem hunt</b> (⚔ → Gem hunt): the marker takes on 10 random unrated markers, one by one. If one of them wins, it's a gem: it gets rated with the usual 10 battles. If none wins, no ratings are saved. Markers from scenes that already have a rated marker come up less often.</li>
-<li><b>Losses</b>: unrated and very low-rated markers keep count of the battles they lose (draws don't count). The count goes back to 0 once the marker's rating rises, so losses between well-rated markers don't count. Markers with losses come up less in Gem hunt. A low-rated marker that keeps losing is greyed out on Wall: its thumbnail video doesn't play and is deleted. Sort Wall, Scenes or Performers by losses to find what you might delete in Stash to free up space. <span class="b">Clear</span> in the marker details resets the count.</li>
+<li><b>Losses</b>: unrated and very low-rated markers keep count of the battles they lose (draws don't count). The count goes back to 0 once the marker's rating rises, so losses between well-rated markers don't count. Markers with losses come up less in Gem hunt and in the rating battle (not in the scene battle). A low-rated marker that keeps losing is greyed out on Wall: its thumbnail video doesn't play and is deleted. Sort Wall, Scenes or Performers by losses to find what you might delete in Stash to free up space. <span class="b">Clear</span> in the marker details resets the count.</li>
 <li>After each pick the ratings are worked out again from every battle so far, starting from the ratings you gave by hand, and spread over 0–100 by order. Each marker gets a limited number of battles per visit, and the same two don't meet again for a while.</li>
-<li>Each card has a sound button and <b>↗</b> to its details. Playback pauses when the page is in the background.</li>
+<li><b>Copy tags</b> (needs Settings → Tag editing): scroll down below the buttons. The tags of the bottom marker and of its scene that the top marker lacks are listed. Tap the ones that fit the top marker (its frame turns gold), then pick the winner as usual: whichever wins, the tags are added to the <b>top</b> marker in Stash in the background, so the next battle starts right away. The toast has <span class="b">Undo</span>.</li>
+<li>Each card's title line ends with a speaker (sound for that card only) and <b>↗</b> to its details; neither is a vote. Labels on the top card say its part: <b>Placing · 3/10</b>, <b>Defender</b>, <b>Scene champ</b>, <b>Champion · 3</b>. If the phone holds the videos back (Low Power Mode), the VS mark says <b>Tap</b>: the first tap starts them and is not a vote. Playback pauses when the page is in the background.</li>
 </ul></div>
 
 <h3 id="s-list">Wall (ranking)</h3>
@@ -288,13 +289,13 @@ ol.steps>li{margin:8px 0}
 <li><b>Cluster picker</b>: your saved Custom clusters, plus:
   <ul>
   <li><b>Recommended</b>: unrated markers the tool expects you to rate highly (from your ratings: similar-looking markers, performers and tags). Each says why ("like X ★90", "performer", "tags"); "check ·" ones are deliberate tries outside your usual taste. The "Fit check" ρ says how well the prediction matches your own ratings; it is measured on the same ratings it learned from, so it is optimistic.</li>
-  <li><b>Hidden</b>: markers you don't want to see. Tap ○ on suggestions there to hide them; hidden markers are left out of clustering and everywhere else, and × on one brings it back.</li>
+  <li><b>Ignored</b>: markers to leave out (for example black screens an ignored tag can't keep out). Tap ○ on suggestions there to ignore them; ignored markers are left out of clustering and everywhere else, and × on one brings it back.</li>
   <li><b>Unsaved</b>: a cluster not saved yet ("Unsaved · 3" = 3 members). It keeps its own members while you look at saved clusters.</li>
   </ul></li>
 <li><span class="b">New</span>: start an empty Custom cluster (asks first if Unsaved has members).</li>
 <li><span class="b">Search sprites</span>: Sprite search with the Members as examples. <span class="b">Tag all</span> (with Tag editing on): one tag to every Member, with Undo.</li>
 <li><b>Name</b>, <span class="b">Save</span>, <span class="b">Reset</span> (back to the saved state, with Undo), <span class="b">Delete</span>.</li>
-<li><b>Members</b>: the examples (× removes one). <b>Excluded</b>: "not like this" examples; suggestions close to them move down.</li>
+<li><b>Members</b>: the examples (× removes one).</li>
 <li><b>Image / Image + tags</b>: compare by look only, or by look and tags. <b>Average / Any</b>: close to the Members as a whole, or to any one of them (Any suits mixed sets).</li>
 <li><b>Hide same video</b>: leaves out markers from the Members' videos. <b>Flip-invariant</b>: treats mirrored and rotated images as the same (needs flip vectors: Settings → Clustering → Make flip vectors).</li>
 <li><b>Filter suggestions</b>, <b>×</b> (Search in), <b>★</b> (rated only) and <b>All performers</b>: narrow the suggestions. With no Members, suggestions are all markers, so the filter alone can build a cluster.</li>
@@ -323,10 +324,10 @@ ol.steps>li{margin:8px 0}
 <li><b>Markers</b>: the scene has the tag; other markers of the scene have it ("2 of 3 other markers"); the marker has a tag that markers usually have together with it ("has Cosplay (45%)": 45% of Cosplay markers have the tag); its scene has such a tag.</li>
 <li><b>Scenes</b>: some of its markers have the tag ("2 of its 4 markers"); it has a scene tag, or a marker with a tag, that usually comes with it.</li>
 <li>Evidence adds up, and the list is ranked by it: the % on a thumbnail is how strongly it points to the tag (ties: higher rating first).</li>
-<li><span class="b">Weights</span>: one slider per kind of reason (on the scene, other markers of the scene / its markers, tags together, more tags together, rare pairs count more). Remembered per target; <span class="b">Defaults</span> resets them.</li>
+<li><span class="b">Weights</span>: one slider per kind of reason (on the scene, other markers of the scene / its markers, tags together, more tags together, rare pairs count more). Remembered per target; <span class="b">Reset</span> puts them back.</li>
 <li><b>Text</b> box: words describing the scene, as in Sprite search. The list is sorted by the tag reasons × how close each scene's title and details are to the words (Light / Normal / Strong). It only sorts; nothing is dropped. A marker uses its scene's text.</li>
 <li>Nothing is cut off: everything that lacks a chosen tag is listed (items without reasons last). Narrow the list with <span class="b">Filters</span>.</li>
-<li><b>✕</b> on a thumbnail means "not this"; <span class="b">Dismiss others</span> dismisses the shown ones you didn't select. With a selection and Tag editing on it becomes <span class="b">Dismiss others &amp; save (N)</span>, which saves the selected and dismisses the rest in one step (one Undo reverses both). Use it rather than Save then Dismiss others: after Save, new suggestions move up into the gap. Dismissed ones are remembered per tag combination: <span class="b">Hide dismissed</span> leaves them out, <span class="b">Show dismissed</span> shows them dimmed, and <b>↺</b> takes one back.</li>
+<li><b>×</b> on a thumbnail means "not needed" (this one doesn't need these tags); <span class="b">Rest not needed</span> marks the shown ones you didn't select. With a selection and Tag editing on it becomes <span class="b">Save N, rest not needed</span>, which saves the selected and marks the rest in one step (one Undo reverses both). Use it rather than Save then Dismiss others: after Save, new suggestions move up into the gap. Dismissed ones are remembered per tag combination: <span class="b">Hide dismissed</span> leaves them out, <span class="b">Show dismissed</span> shows them dimmed, and <b>↺</b> takes one back.</li>
 <li>With several tags, only items with a reason for every missing tag are listed.</li>
 </ul></div></div>
 <p><span class="b">Filters</span> narrows the suggestions with the Wall tab's filters (text, performer group, rated / unrated, Custom cluster). The text filter searches titles, file names, performers and tags. The tags chosen at the top stay the tags to add. Tags on the Exclude list are never used as evidence.</p>
@@ -350,6 +351,7 @@ ol.steps>li{margin:8px 0}
 <ul>
 <li><b>Viewing</b>
   <ul>
+  <li><b>Title on big views</b>: what marker details and battles show first, before the time: marker title, performers, scene title or studio code. On this device.</li>
   <li><b>Preview in marker details</b>: <b>Animated image</b> (the short webp, light) or <b>Video</b> (Stash's marker preview video; several times the data). Markers without a video show the animated image.</li>
   <li><b>Thumbnail videos (Play rated)</b>: tiny videos Marker Clusters makes of rated markers for Play rated in Wall, and how Play rated plays on <i>this device</i> (Auto / Whole page / On screen).</li>
   <li><b>External player</b>: <span class="b">One player</span> always uses one player (e.g. Infuse); <span class="b">Choose each time</span> asks each time.</li>
@@ -358,7 +360,7 @@ ol.steps>li{margin:8px 0}
   <ul>
   <li><span class="b">Fetch from Stash</span>: imports new and changed markers (same as the fetch script). Tag-only changes take seconds. Markers deleted in Stash are kept here.</li>
   <li><b>Automation</b>: what happens when the Stash plugin reports changes (needs the plugin; see Automation in the README).</li>
-  <li><b>Tag editing</b>: off by default. When on, Marker Clusters may change marker tags in Stash: Add tag and tap-to-remove in marker details, <span class="b">Tag all</span>, and saving in Missing tags. This is the only feature that changes Stash data. <b>Recent edits</b> lists the last 30 edits with <span class="b">Undo</span>.</li>
+  <li><b>Tag editing</b>: off by default. When on, Marker Clusters may change marker tags in Stash: Add tag and tap-to-remove in marker details, <span class="b">Tag all</span>, and saving in Missing tags. Tag edits made one marker at a time (Add tag and tap-to-remove in marker details, Copy tags in battles) show at once. Marker Clusters gathers a marker's edits and writes them to Stash together, in the background, a few seconds after the last one: <span class="b">Undo</span> in the toast takes that one edit out before Stash sees it. You don't have to wait: other pages can be opened right away, and an edit held when the server stops is written when it starts again. Later, Settings → Recent edits undoes them. This is the only feature that changes Stash data. <b>Recent edits</b> lists the last 30 edits with <span class="b">Undo</span>.</li>
   <li><b>Search preparation</b>: links to Sprite search prep and Semantic search prep. Optional and slow; run them by hand.</li>
   </ul></li>
 <li><b>Your data</b>
@@ -378,7 +380,7 @@ ol.steps>li{margin:8px 0}
 <tr><th>Min tag usage</th><td>Default 1. Tags used fewer times are left out of the features (shown as "rare").</td></tr>
 <tr><th>UMAP n_neighbors</th><td>Default 9. Smaller = finer local detail, larger = broader overall structure.</td></tr>
 </table>
-<p class="mut" style="font-size:14px">These are in Settings → Clustering (folded). They take effect on <span class="b">Re-cluster</span>; <span class="b">Reset to defaults</span> restores them.</p>
+<p class="mut" style="font-size:14px">These are in Settings → Clustering (folded). They take effect on <span class="b">Re-cluster</span>; <span class="b">Reset</span> restores them.</p>
 </div>
 
 <h3 id="s-auto-up">Automation (Stash plugin)</h3>
@@ -428,8 +430,8 @@ ol.steps>li{margin:8px 0}
 <li>Filters and sort are remembered on this device.</li>
 </ul></div>
 
-<h3 id="s-scene">Sprite frames (▦ Sprite)</h3>
-<div class="shot"><img src="/help_img/scene.jpg" alt="Sprite frames" loading="lazy">
+<h3 id="s-scene">Sprite</h3>
+<div class="shot"><img src="/help_img/scene.jpg" alt="Sprite" loading="lazy">
 <ul>
 <li>Every frame of the scene's sprite (Stash's thumbnail grid of the whole video), with its time. Needs only Stash's sprites, no vectorizing.</li>
 <li>Frames inside the open marker are outlined. Other markers are labelled on the frame where they start; "+2" means more markers in that frame, and tapping the frame lists them all.</li>
@@ -475,8 +477,8 @@ ol.steps>li{margin:8px 0}
 <div class="shot"><img src="/help_img/perf_sheet.jpg" alt="Performer details" loading="lazy">
 <ul>
 <li><b>Performer details</b>: tap a card. "Data:" lists the views available for this performer.</li>
-<li><span class="b">Open in Stash ↗</span>: the performer's Stash page. <span class="b">Markers (n)</span>: their markers in Auto. <span class="b">Scenes (n)</span>: their scenes in Scenes. <span class="b">⚔ Battle</span>: a performer battle between their markers (see <a href="#s-battle">Rating battle</a>).</li>
-<li><span class="b">New custom</span> / <span class="b">Add to custom</span> / <span class="b">Exclude</span>: start, add to, or exclude from a Custom performer group.</li>
+<li><span class="b">Stash ↗</span>: the performer's Stash page. <span class="b">Markers (n)</span>: their markers in Auto. <span class="b">Scenes (n)</span>: their scenes in Scenes. <span class="b">⚔ Battle</span>: a performer battle between their markers (see <a href="#s-battle">Rating battle</a>).</li>
+<li><span class="b">New custom</span> / <span class="b">Add to custom</span>: start or add to a Custom performer group.</li>
 <li><b>Similar</b>: similar performers, closest first, with per-view scores (Tg = tags, St = studios, Tx = text). <b>Unrated only</b> hides rated ones.</li>
 </ul></div>
 <div class="shot"><img src="/help_img/perf_groups.jpg" alt="Groups" loading="lazy">
@@ -522,9 +524,9 @@ ol.steps>li{margin:8px 0}
 <tr><th>Rating battle</th><td>Rating by picking the better of two markers, again and again. Ratings are worked out from all picks.</td></tr>
 <tr><th>Gem hunt</th><td>A battle against 10 random unrated markers, to find unrated ones worth rating.</td></tr>
 <tr><th>Losses</th><td>Battles lost while unrated or very low-rated. For finding markers, scenes and performers you could delete.</td></tr>
-<tr><th>Hidden</th><td>Markers you've hidden. Left out everywhere except Custom → Hidden.</td></tr>
+<tr><th>Ignored</th><td>Tags or markers left out of clustering and lists. Markers: Custom → Ignored; tags: the Tags tab.</td></tr>
 <tr><th>Custom</th><td>A cluster (or performer group) built from examples you choose.</td></tr>
-<tr><th>Members / Excluded</th><td>Examples to be like / examples not to be like.</td></tr>
+<tr><th>Members</th><td>The examples a Custom cluster is built from.</td></tr>
 <tr><th>Flip-invariant</th><td>Treating mirrored, upside-down and 180°-rotated images as the same.</td></tr>
 <tr><th>Ignored tag</th><td>A tag left out of the calculations. Set on the Tags tab; applies to markers and performers.</td></tr>
 </table>
@@ -546,5 +548,6 @@ ol.steps>li{margin:8px 0}
 <li><b>Vectorizing is slow on a PC with an NVIDIA card</b>: run setup again and answer Y to the GPU question; the fetch log's first lines show <code>device=cuda</code> when the card is used.</li>
 </ul>
 </main>
+<script>/* ← Back: to the screen this came from (the main page when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>
 </body>
 </html>

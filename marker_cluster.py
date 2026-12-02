@@ -1566,6 +1566,186 @@ class App:
             mp.enqueue([mid], front=True)   # rated: make its own quick-loading preview
         return self.ui_marker_meta(m), None
 
+    # ── Held tag edits (marker details add / remove, tags copied in battles), gathered per marker. The first
+    # edit of a marker opens its batch; every edit (request) joins it and restarts the wait, and TAG_HOLD seconds
+    # after the last one the batch is written to Stash in one go (one read, one write), in the background.
+    # Undo of a request while it waits: that request is taken out of the batch; Stash never sees it. Once sent,
+    # Undo does nothing here (Settings → Recent edits undoes written edits). The page
+    # shows the edits at once (tags_now applies the waiting ones). Waiting batches are kept in
+    # cache/tag_pending.json, so a restart in between still writes them.
+    TAG_HOLD = 6   # s after the marker's last edit (the page's Undo toast is a little shorter, so Undo is in time)
+    def tagq(self):
+        if not hasattr(self, "_tq"):
+            p = self.cache.root / "tag_pending.json"
+            d = read_json(p, {})
+            self._tq = {"jobs": [j for j in d.get("jobs", []) if j.get("reqs")], "next": d.get("next", 1),
+                        "err": None, "cur": None, "fail": {}, "lock": threading.RLock(), "ev": threading.Event(), "path": p}
+            threading.Thread(target=self._tq_worker, daemon=True, name="tag-edits").start()
+        return self._tq
+
+    def _tq_save(self):
+        q = self._tq
+        write_json(q["path"], {"jobs": q["jobs"], "next": q["next"]})
+
+    def tagq_add(self, mid, add=(), remove=(), label=""):
+        """One request (some tags to add / remove on one marker). Returns its id (for Undo)"""
+        q = self.tagq()
+        mid = str(mid)
+        with q["lock"]:
+            rid = q["next"]; q["next"] += 1
+            req = {"id": rid, "add": [str(t) for t in add], "remove": [str(t) for t in remove], "label": label}
+            b = next((j for j in q["jobs"] if j.get("mid") == mid), None)
+            if b is None:
+                b = {"mid": mid, "reqs": []}
+                q["jobs"].append(b)
+            b["reqs"].append(req)
+            b["due"] = time.time() + self.TAG_HOLD   # wait again from the last edit
+            self._tq_save()
+        q["ev"].set()
+        return rid
+
+    def tagq_undo(self, rid):
+        """Take a request back out of its waiting batch (Stash never sees it). "sent" when it is no longer waiting"""
+        q = self.tagq()
+        with q["lock"]:
+            for b in q["jobs"]:
+                for r in b.get("reqs", []):
+                    if r["id"] == rid:
+                        b["reqs"].remove(r)
+                        if not b["reqs"]:
+                            q["jobs"].remove(b)
+                        self._tq_save()
+                        return "dropped"
+        return "sent"
+
+    def tagq_state(self, rid=None):
+        q = self.tagq()
+        with q["lock"]:
+            err, q["err"] = q["err"], None
+            out = {"n": sum(len(b.get("reqs", [])) for b in q["jobs"]) + (len(q["cur"]["reqs"]) if q["cur"] else 0),
+                   **({"err": err} if err else {})}
+            if rid is not None:
+                held = any(r["id"] == rid for b in q["jobs"] + ([q["cur"]] if q["cur"] else []) for r in b.get("reqs", []))
+                out["job"] = "held" if held else "failed" if rid in q["fail"] else "done"
+                if rid in q["fail"]:
+                    out["err"] = q["fail"][rid]
+            return out
+
+    @staticmethod
+    def _net(reqs):
+        """The batch's requests in order → {tag: (remove?, request id, label)}: the last request about a tag decides"""
+        ops = {}
+        for r in reqs:
+            for t in r["remove"]:
+                ops.pop(t, None); ops[t] = (True, r["id"], r.get("label") or "")
+            for t in r["add"]:
+                ops.pop(t, None); ops[t] = (False, r["id"], r.get("label") or "")
+        return ops
+
+    def tags_now(self, m):
+        """A marker's tag ids with the waiting (not yet written) edits applied"""
+        g = [str(x["id"]) for x in m.get("tags") or []]
+        q = getattr(self, "_tq", None)
+        if not q:
+            return g
+        with q["lock"]:
+            for b in ([q["cur"]] if q["cur"] else []) + q["jobs"]:
+                if b.get("mid") == m["id"]:
+                    for t, (rm, _r, _l) in self._net(b["reqs"]).items():
+                        if rm:
+                            g = [x for x in g if x != t]
+                        elif t not in g:
+                            g.append(t)
+        return g
+
+    def _tq_retry(self, fn):
+        """Run one Stash edit; while a fetch holds the lock, wait for it (up to 10 minutes)"""
+        for _ in range(120):
+            self.reload_if_changed()   # a fetch that finished meanwhile: work on its new marker list
+            res, err = fn()
+            if err and "fetch is running" in err:
+                time.sleep(5)
+                continue
+            return res, err
+        return None, "a fetch kept running"
+
+    def edit_marker_tags(self, mid, ops):
+        """Write one marker's tag changes in one go: ops {tag: (remove?, request id, label)}. The marker's tags are read
+        fresh from Stash first; the primary tag is never touched. Each changed tag is its own logged edit (so it can
+        be undone alone). Returns ({tag: edit id}, error)"""
+        lock = FileLock(self.cache.root / "fetch.lock")
+        if not lock.acquire():
+            return None, "A fetch is running. Edit tags after it finishes."
+        try:
+            m = next((x for x in self.markers if x["id"] == mid), None)
+            if m is None or m.get("deleted") or not m.get("scene_id"):
+                return {}, None
+            st = Stash(self.args.stash_url, self.args.api_key)
+            q = "query($id: ID!) { findScene(id: $id) { scene_markers { id primary_tag { id name } tags { id name } } } }"
+            c = next((x for x in (st.gql(q, {"id": m["scene_id"]})["findScene"] or {}).get("scene_markers") or []
+                      if str(x["id"]) == mid), None)
+            if c is None:
+                return {}, None
+            tids = [str(t["id"]) for t in c.get("tags") or []]
+            prim = str((c.get("primary_tag") or {}).get("id", ""))
+            new, changed = list(tids), []
+            for t, (rm, _r, _l) in ops.items():
+                if rm and t in new:
+                    new.remove(t); changed.append(t)
+                elif not rm and t not in new and t != prim:
+                    new.append(t); changed.append(t)
+            out = {}
+            if changed:
+                c = st.set_marker_tags(mid, new)
+                m.update({k: v for k, v in slim_marker({**c, "scene": {}}).items() if k in ("tags", "primary_tag")})
+                write_json(self.cache.markers_path, self.markers)
+                self.loaded_mtimes = self._mtimes()   # our own write: no full reload needed
+                self._feat_key = None                 # tags changed: rebuild features on the next Re-cluster
+                for t in changed:
+                    rm, _r, label = ops[t]
+                    out[t] = self.log_tag_edit({"op": "remove" if rm else "add", "tag": t, "tag_name": self.tag_name(t),
+                                                "markers": [mid], "label": label})["id"]
+            return out, None
+        except Exception as e:
+            return None, f"Stash refused the change: {e}"[:200]
+        finally:
+            lock.release()
+
+    def _tq_worker(self):
+        q = self._tq
+        while True:
+            with q["lock"]:
+                now = time.time()
+                job = next((j for j in q["jobs"] if j.get("due", 0) <= now), None)
+                if job:
+                    q["jobs"].remove(job)
+                    q["cur"] = job
+                wait = None if job else min((j.get("due", 0) for j in q["jobs"]), default=None)
+            if not job:
+                q["ev"].wait(30 if wait is None else max(0.05, wait - time.time()))
+                q["ev"].clear()
+                continue
+            try:
+                ops = self._net(job["reqs"])
+                if not ops:
+                    continue
+                res, err = self._tq_retry(lambda: self.edit_marker_tags(job["mid"], ops))
+                with q["lock"]:
+                    if err:
+                        for r in job["reqs"]:
+                            q["fail"][r["id"]] = f"Tag edit failed: {err}"[:200]
+                        q["err"] = f"Tag edit failed: {err}"[:200]
+                    while len(q["fail"]) > 300:
+                        q["fail"].pop(next(iter(q["fail"])))
+                if res:
+                    log(f"Tags: marker {job['mid']} " + " ".join(("−" if ops[t][0] else "+") + self.tag_name(t) for t in res))
+            except Exception as e:
+                q["err"] = f"Tag edit failed: {e}"[:200]
+            finally:
+                with q["lock"]:
+                    q["cur"] = None
+                    self._tq_save()
+
     def battle_log(self):
         """Battle results (cache/battles.json): who met whom and when, so the same pair waits a while before meeting again"""
         if not hasattr(self, "_blog"):
@@ -1731,9 +1911,15 @@ class App:
             if not mine:
                 return 404, {"error": "This performer has no markers here."}
             mid = random.choice(mine)
+        ign = {str(x) for x in self.ignored}
+        scn = self.scene_info()   # scene id → [studio, code]
         def ui(m):
             md = self.ui_marker_meta(m)
+            tg = self.tags_now(m)
+            sd, cd = scn.get(str(m["scene_id"]), ["", ""])
+            stg = [str(x["id"]) for x in m.get("scene_tags") or [] if str(x["id"]) not in ign]
             return {"id": m["id"], "t": m["title"], "p": m["primary_tag"], "s": m["seconds"], "sc": m["scene_id"],
+                    "tg": tg, **({"stg": stg} if stg else {}), **({"cd": cd} if cd else {}), **({"L": md["L"]} if md.get("L") else {}),
                     "st": m["scene_title"] or os.path.basename(m["path"]), "pf": md["pf"], "r": md.get("r"),
                     **({"mv": 1} if md.get("mv") else {}), **({"pk": md["pk"]} if md.get("pk") else {})}
         byid = {m["id"]: m for m in self.markers}
@@ -1779,7 +1965,9 @@ class App:
             picked = [m for m, w in sorted(((m, w) for m, w in cands if w > 0),
                                            key=lambda x: random.random() ** (1 / x[1]), reverse=True)[:10]]
             unrated = [{**ui(m), "g": groups.get(m["id"], [])} for m in picked]
-        return 200, {"anchor": {**ui(byid[mid]), "g": groups.get(mid, [])}, "pool": pool, "scene": scene, "unrated": unrated, "group_size": size, "met": met, "preview_kind": self.preview_kind, "tv": self.thumb_ver(),
+        names = {k: v["name"] for k, v in tag_index(self.markers).items() if k not in ign}
+        return 200, {"anchor": {**ui(byid[mid]), "g": groups.get(mid, [])}, "pool": pool,
+                     "tagnames": names, "ignored": sorted(ign), "allow_write": self.allow_write, "scene": scene, "unrated": unrated, "group_size": size, "met": met, "preview_kind": self.preview_kind, "tv": self.thumb_ver(),
                      "recent": recent, "pair_rest_h": PAIR_REST / 3600,
                      "version": {"running": VERSION, "files": disk_version()}}
 
@@ -1965,13 +2153,13 @@ class App:
         Each marker's tags are read fresh from Stash first (one read per scene); the primary tag is never touched.
         Returns ({changed, unchanged, skipped, failed, edit}, error). Changes are logged so they can be undone"""
         tag_id = str(tag_id)
-        byid = {x["id"]: x for x in self.markers}
         ids = [str(i) for i in dict.fromkeys(marker_ids)]
         res = {"changed": [], "unchanged": [], "skipped": [], "failed": []}
         lock = FileLock(self.cache.root / "fetch.lock")
         if not lock.acquire():
             return None, "A fetch is running. Edit tags after it finishes."
         try:
+            byid = {x["id"]: x for x in self.markers}
             st = Stash(self.args.stash_url, self.args.api_key)
             scenes = {}
             for i in ids:
@@ -2310,7 +2498,7 @@ class App:
         return {
             "markers": {m["id"]: {
                 "t": m["title"], "s": m["seconds"], "sc": m["scene_id"], "st": m["scene_title"],
-                "p": m["primary_tag"], "g": [x["id"] for x in m["tags"]],
+                "p": m["primary_tag"], "g": self.tags_now(m),
                 "sg": [x["id"] for x in m.get("scene_tags") or []],
                 **self.ui_marker_meta(m),
                 "f": os.path.basename(m["path"]),
@@ -2373,6 +2561,11 @@ def make_handler(app: App):
                 sys.stderr.write("[http] " + fmt % a + "\n")
 
         def send(self, code, body: bytes, ctype="application/json; charset=utf-8", cache=False):
+            if ctype.startswith("text/html"):   # a new theme / icons file → browsers fetch it again
+                for name, attr in (("theme.css", b'href="/theme.css"'), ("icons.js", b'src="/icons.js"')):
+                    if attr in body:
+                        tf = HERE / name
+                        body = body.replace(attr, attr[:-1] + b'?v=%d"' % (int(tf.stat().st_mtime) if tf.exists() else 0), 1)
             if ctype.startswith("text/html") and PRIVACY_JS.exists():   # developer copy only: blur for screenshots
                 tag = b'<script src="/privacy.js"></script>'
                 body = body.replace(b"</body>", tag + b"</body>", 1) if b"</body>" in body else body + tag
@@ -2447,7 +2640,7 @@ def make_handler(app: App):
                           "text/plain; charset=utf-8")
                 return True
             self.dev = gate.device(self.cookie_token(), ip) if gate.enabled else None
-            if not gate.enabled or self.local or self.dev or path in ("/login", "/api/login", "/favicon.ico"):
+            if not gate.enabled or self.local or self.dev or path in ("/login", "/api/login", "/favicon.ico", "/theme.css"):
                 return False
             if path.startswith("/api/") or self.command != "GET":
                 self.json(401, {"error": "Sign in with the password first", "login": True}, {"X-MC-Login": "1"})
@@ -2660,6 +2853,10 @@ def make_handler(app: App):
                     return f"/help_img/{mo.group(1)}?v={int(f.stat().st_mtime) if f.exists() else 0}\""
                 page = _re.sub(r'/help_img/([A-Za-z0-9_.-]+\.jpg)"', _ver, (HERE / "help.html").read_text(encoding="utf-8"))
                 return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            if path == "/icons.js" and (HERE / "icons.js").exists():   # the bundled line icons
+                return self.send(200, (HERE / "icons.js").read_bytes(), "text/javascript; charset=utf-8")
+            if path == "/theme.css" and (HERE / "theme.css").exists():   # the colors every page shares
+                return self.send(200, (HERE / "theme.css").read_bytes(), "text/css; charset=utf-8")
             if path == "/privacy.js" and PRIVACY_JS.exists():
                 return self.send(200, PRIVACY_JS.read_bytes(), "text/javascript; charset=utf-8")
             if path.startswith("/help_img/"):
@@ -3235,8 +3432,25 @@ def make_handler(app: App):
                     res, undone = app.battle_result(data["a"], data["b"], data["w"], data.get("promote")), None
                 else:
                     undone, res = app.battle_undo()
-                return self.json(200, {"ok": True, "undone": undone, "L": app.loss_map(),
+                return self.json(200, {"ok": True, "undone": undone, "L": app.loss_map(), "tq": app.tagq_state(),
                                        "r": {k: [v[0], round(v[2], 3), v[3]] for k, v in res.items()}})
+            if path in ("/api/tags/held", "/api/tags/held/undo", "/api/tags/held/state"):
+                # one marker's tag edits, held a few seconds (Undo drops them), then written in the background
+                if path == "/api/tags/held/state":
+                    return self.json(200, app.tagq_state(int(data.get("job") or 0) or None))
+                if not app.allow_write:
+                    return self.json(403, {"error": "Tag editing is off (Settings → Tag editing)."})
+                mid = str(data.get("id") or "")
+                m = next((x for x in app.markers if x["id"] == mid), None)
+                if path == "/api/tags/held":
+                    add = [str(t) for t in data.get("add") or []][:30]
+                    rm = [str(t) for t in data.get("remove") or []][:30]
+                    if m is None or not (add or rm):
+                        return self.json(400, {"error": "bad request"})
+                    jid = app.tagq_add(mid, add, rm, str(data.get("label") or "")[:40])
+                    return self.json(200, {"job": jid, "hold": app.TAG_HOLD, "g": app.tags_now(m), "tq": app.tagq_state()})
+                res = app.tagq_undo(int(data.get("job") or 0))
+                return self.json(200, {"ok": True, "undo": res, **({"g": app.tags_now(m)} if m else {}), "tq": app.tagq_state()})
             if path == "/api/gem/loss":   # Gem hunt: the starting marker won, the unrated challenger lost
                 app.gem_loss(str(data.get("id") or ""))
                 return self.json(200, {"ok": True, "L": app.loss_map()})
@@ -3391,11 +3605,13 @@ def make_handler(app: App):
                     scope = str(data.get("scope") or "all")
                     sinfo = app.scene_info() if fl else {}
                     rated_only = bool(data.get("rated_only"))
-                    if fl or ps is not None or rated_only:   # text filter AND performer set AND rated only
+                    unrated_only = bool(data.get("unrated_only"))
+                    if fl or ps is not None or rated_only or unrated_only:   # text filter AND performer set AND rated / unrated only
                         allowed = {m["id"] for m in app.markers
                                    if (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])))))
                                    and (ps is None or any(x["id"] in ps for x in app.eff_perfs(m)))
-                                   and (not rated_only or app.meta.get(m["id"], {}).get("rating") is not None)}
+                                   and (not rated_only or app.meta.get(m["id"], {}).get("rating") is not None)
+                                   and (not unrated_only or app.meta.get(m["id"], {}).get("rating") is None)}
                     if not data.get("pos"):   # no members yet: every marker is a candidate (rated first, then newest)
                         neg = {str(x) for x in data.get("neg", [])}
                         hid = app.hidden()
@@ -3494,6 +3710,7 @@ def cmd_serve(args):
     app.visage = Visage(app)
     from mcprev import MCPreviews
     app.mcprev = MCPreviews(app)
+    app.tagq()   # tag edits held when the server stopped are written now
     app.dud_sync([k for k in app.losses()["n"] if app.is_dud(k)])   # duds' videos (if any are left) go
     try:
         import backup as bk

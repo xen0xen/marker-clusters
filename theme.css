@@ -1,0 +1,52 @@
+/* Marker Clusters: the colors every page shares (Indigo night, dark only; see DESIGN.md). Pages link this file
+   and only add what is their own. The short old names (--panel, --ink, --acc …) stay as aliases of the tokens. */
+:root{
+  color-scheme: dark;
+  /* surfaces: page → region → things you touch */
+  --bg:#111218; --card:#1C1D27; --raised:#2A2C3A; --line:#3A3E52;
+  /* text, by what it is for */
+  --head:#F7F8FC;     /* page and block headings */
+  --meta:#E8EAF2;     /* facts you decide with: performers, time, title, rating */
+  --ctl:#D3D6FF;      /* labels of things you can operate */
+  --sub:#B0B3C4;      /* explanations and hints */
+  --dim:#9A9DAF;      /* facts that don't help a decision: file name, ids, dates */
+  --text:#ECEDF3;
+  /* roles */
+  --accent:#8B93FF; --win:#4CC27E; --bad:#FF7A6B; --mark:#E8C04A; --warn:#F0A35E;
+  /* toast */
+  --toast-bg:#D9DCEA; --toast-ink:#111218; --toast-act:#3E45B8; --toast-bad:#A3202B;
+  /* aliases used by the pages */
+  --panel:var(--card); --chip:var(--raised); --ink:var(--meta); --acc:var(--accent); --acc-ink:var(--bg);
+  --off:var(--sub); --ok:var(--win); --hl:var(--mark);
+  --radius:12px;
+}
+h1,h2,h3{color:var(--head)}
+
+/* Toasts: one look on every page (position stays each page's own). A leading icon says what kind it is:
+   done (check), held for Stash (clock), failed (alert). */
+body .toast{background:var(--toast-bg)!important;color:var(--toast-ink)!important;border-radius:12px!important;font-size:14px!important;
+  padding:9px 14px!important;width:max-content;max-width:min(420px,92vw);box-shadow:0 6px 20px rgba(0,0,0,.45);align-items:center;gap:8px}
+body .toast.on{opacity:1}
+body .toast button,body .tundo{color:var(--toast-act)!important;font-weight:700}
+body .toast[data-kind]::before{content:"";display:inline-block;flex:none;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:currentColor;
+  -webkit-mask:var(--tk) center/contain no-repeat;mask:var(--tk) center/contain no-repeat}
+body .toast[data-kind="done"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M5 12l5 5l10 -10' /%3E %3C/svg%3E")}
+body .toast[data-kind="held"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0' /%3E %3Cpath d='M12 7v5l3 3' /%3E %3C/svg%3E")}
+body .toast[data-kind="bad"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M12 9v4' /%3E %3Cpath d='M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0' /%3E %3Cpath d='M12 16h.01' /%3E %3C/svg%3E")}
+body .toast[data-kind="bad"]::before{background:var(--toast-bad)}
+
+/* a search field with its own clear × (shown only when there is text) */
+.qwrap{position:relative;flex:1;min-width:0;display:flex}
+.qwrap input{flex:1;min-width:0;padding-right:34px!important}
+.qx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0!important;border-radius:50%;background:transparent!important;color:var(--sub);font-size:18px;line-height:1;cursor:pointer;padding:0!important}
+.qwrap input:placeholder-shown+.qx{display:none}
+
+/* see-through seek bar on a video (marker details, battles): faint at rest, clearer while touched */
+.vbar{position:absolute;left:8px;right:8px;bottom:2px;display:flex;align-items:center;gap:6px;padding:0 4px;z-index:3;opacity:.5;transition:opacity .2s}
+.vbar:hover,.vbar:active,.vbar.drag{opacity:.95}
+.vbar .vt{color:#fff;font-size:10.5px;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 3px #000}
+.vbar input[type=range]{flex:1;min-width:0;-webkit-appearance:none;appearance:none;background:transparent;height:22px;margin:0;padding:0;border:0;accent-color:#fff}
+.vbar input[type=range]::-webkit-slider-runnable-track{height:3px;background:rgba(255,255,255,.4);border-radius:2px}
+.vbar input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;background:#fff;box-shadow:0 0 3px rgba(0,0,0,.6)}
+.vbar input[type=range]::-moz-range-track{height:3px;background:rgba(255,255,255,.4);border-radius:2px}
+.vbar input[type=range]::-moz-range-thumb{width:12px;height:12px;border:0;border-radius:50%;background:#fff}

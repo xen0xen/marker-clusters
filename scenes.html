@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Scenes</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
 <style>
-:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--radius:12px}
-@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--acc-ink:#0b1730;--chip:#2a2a2a}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
-button,select,input{font:inherit;color:inherit}
+button,select{font:inherit;color:var(--ctl)} input{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);padding:10px 14px 8px;padding-top:max(10px,env(safe-area-inset-top))}
 .bar{display:flex;align-items:center;gap:10px}
@@ -52,7 +52,12 @@ select.on{border-color:var(--acc);color:var(--acc)}
 .sheet .open,.sheet .play{border-radius:10px;padding:8px 11px;text-decoration:none;font-weight:600;font-size:14px;white-space:nowrap;flex:0 0 auto;border:0;cursor:pointer}
 .sheet .open{background:var(--acc);color:var(--acc-ink)}
 .sheet .play{background:var(--chip);color:var(--ink)}
-.xbtn{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
+.xbtn{flex:0 0 auto;width:38px;height:38px;border-radius:10px;border:0;background:transparent;color:var(--sub);font-size:24px;line-height:1;cursor:pointer}
+.sheettop:has(.ibtn){align-items:flex-start;gap:8px}
+.ibtn{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--ctl);border:0;background:none;padding:0;cursor:pointer;flex:0 0 auto}
+.ibtn .ico{width:42px;height:38px;border-radius:10px;background:var(--chip);display:grid;place-items:center;font-size:19px}
+.ibtn .lb{font-size:11px;line-height:1.2;color:var(--sub);max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibtn.opened{box-shadow:none!important}.ibtn.opened .ico{box-shadow:inset 0 0 0 2px var(--acc)}
 @media (max-width:389px){.sheettop .wide{display:none}.sheettop{gap:5px}.sheet .open,.sheet .play{padding:7px 8px;font-size:13px}.xbtn{width:32px;height:32px}}
 .plist{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}
 .plist a{background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;text-decoration:none}
@@ -88,13 +93,12 @@ select.on{border-color:var(--acc);color:var(--acc)}
 </head>
 <body>
 <header>
-  <div class="bar"><a href="/">← Markers</a><h1>Scenes</h1><a href="/performers">Performers</a><button class="btn" id="refresh" title="Get the scene list from Stash again">Refresh</button></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Scenes</h1><a href="/performers">Performers</a><button class="btn" id="refresh" title="Get the scene list from Stash again">Refresh</button></div>
   <div class="stat" id="stat">Loading…</div>
 </header>
 <main>
   <div class="search">
-    <input id="q" type="text" enterkeyhint="search" placeholder="Filter: title, code, studio, performer, tag, file" autocomplete="off">
-    <button class="x" id="qx" aria-label="Clear">×</button>
+    <span class="qwrap"><input id="q" type="text" enterkeyhint="search" placeholder="Filter: title, code, studio, performer, tag, file" autocomplete="off"><button class="qx" id="qx" aria-label="Clear filter" title="Clear">×</button></span>
     <select class="ps" id="ps" aria-label="Performer group"></select>
   </div>
   <div class="ctl">
@@ -240,15 +244,15 @@ function openSheet(id){
   S.open=id;
   const stream=`${j.stash_url}/scene/${id}/stream${j.stream_key?'?apikey='+encodeURIComponent(j.stream_key):''}`;
   const pl=j.player||{}, one=pl.mode==='one'&&PLAYERS[pl.id];
-  const playBtn=one?`<a class="play" href="${esc(one.url(stream,id))}" title="Open in ${one.name}">▶ ${one.name}</a>`
-    :`<button class="play" id="playChoose" aria-label="Player">▶<span class="wide"> Player</span> ▾</button>`;
+  const ib=(icon,label)=>`<span class="ico">${ic(icon)}</span><span class="lb">${esc(label)}</span>`;
+  const playBtn=one?`<a class="ibtn" href="${esc(one.url(stream,id))}" title="Open in ${one.name}">${ib('player-play',one.name)}</a>`
+    :`<button class="ibtn" id="playChoose" title="Choose a player">${ib('player-play','Player')}</button>`;
   const kv=[['Release date',s.date],['Added',(s.added||'').replace('T',' ').slice(0,16)],['Updated',(s.updated||'').replace('T',' ').slice(0,16)],
     ['Length',s.dur?fmt(s.dur):''],['Rating',s.rating!=null?'★'+s.rating:''],
     ['Plays',j.has_play&&s.plays!=null?String(s.plays):''],['Last played',(s.last||'').replace('T',' ').slice(0,16)],
     ['O count',s.o?String(s.o):''],['Organized',s.organized?'Yes':''],['File',s.file]].filter(x=>x[1]);
-  $('#sheet').innerHTML=`<div class="sheettop"><a class="open" href="${j.stash_url}/scenes/${id}" target="_blank" rel="noopener" title="Open in Stash">Stash ↗</a>${playBtn}
-      <a class="play" href="/scene?id=${encodeURIComponent(id)}" title="All sprite frames of this scene" aria-label="Sprite">▦<span class="wide"> Sprite</span></a>
-      <span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">✕</button></div>
+  $('#sheet').innerHTML=`<div class="sheettop">${playBtn}<a class="ibtn" href="/scene?id=${encodeURIComponent(id)}" title="All sprite frames of this scene">${ib('layout-grid','Sprite')}</a><a class="ibtn" href="${j.stash_url}/scenes/${id}" target="_blank" rel="noopener" title="Open in Stash">${ib('external-link','Stash')}</a>
+      <span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">×</button></div>
     <div class="plist" id="plist" style="display:none">${Object.values(PLAYERS).map(p=>`<a href="${esc(p.url(stream,id))}">${p.name}</a>`).join('')}</div>
     <img class="hero" src="${shot(s)}" alt="">
     <h3>${esc(s.title||s.file||'Scene '+id)}</h3>
@@ -285,5 +289,6 @@ $('#refresh').onclick=async()=>{
 };
 load();
 </script>
+<script>/* ← Back: to the screen this came from (the main page when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>
 </body>
 </html>

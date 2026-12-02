@@ -261,3 +261,4 @@ class Dismissed:
         tmp.write_text(json.dumps(self.data, ensure_ascii=False), encoding="utf-8")
         tmp.replace(self.path)
         return len(cur)
+

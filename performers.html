@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Performers</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
 <style>
-:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--warn:#c2571a;--radius:12px}
-@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--chip:#2a2a2a;--warn:#f08a4b}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
-button,select,input{font:inherit;color:inherit}
+button,select{font:inherit;color:var(--ctl)} input{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);padding:10px 14px 0;padding-top:max(10px,env(safe-area-inset-top))}
 .bar{display:flex;align-items:center;gap:10px}
@@ -93,7 +93,7 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
 </head>
 <body>
 <header id="hdr">
-  <div class="bar"><a href="/">← Markers</a><h1>Performers</h1><a href="/scenes">Scenes</a><button class="btn" id="fetch">Fetch</button></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Performers</h1><a href="/scenes">Scenes</a><button class="btn" id="fetch">Fetch</button></div>
   <div class="stat" id="stat">Loading…</div>
   <nav>
     <button data-v="list" class="on">List</button>
@@ -197,7 +197,7 @@ const VIEW_NAMES={mix:'Mix',tags:'Scene tags',mtags:'Marker tags',studios:'Studi
 const ABBR={tags:'Tg',studios:'St',look:'Lk',text:'Tx'};
 const S={perfs:[],byId:{},views:[],weights:{},by:'mix',filt:'all',shown:0,rows:[],stash:'',key:'',stack:[],unratedOnly:false,
   sets:[],cg:{members:[],excluded:[],seen:[],setId:null},cMatch:'mean',cRes:[],picked:new Set()};
-function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),1800); }
+function toast(m){ const msg=m, t=$('#toast'); t.textContent=m; t.dataset.kind=/(could ?n.t|couldn|failed|refused|error|not saved|restart)/i.test(msg)?'bad':'done'; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),1800); }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,body){
   const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
@@ -301,7 +301,7 @@ async function openPerf(id, push=true){
       <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}</h2>
       <div class="muted">${esc(meta(p))}</div>
       <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div>
-      <div class="acts"><a class="open" href="${S.stash}/performers/${id}" target="_blank" rel="noopener">Open in Stash ↗</a>
+      <div class="acts"><a class="open" href="${S.stash}/performers/${id}" target="_blank" rel="noopener">Stash ↗</a>
         ${p.markers?`<a class="btn" style="text-decoration:none;color:var(--ink)" href="/?q=${encodeURIComponent(p.name)}" title="Show this performer's markers in Auto clusters">Markers (${p.markers})</a>`:''}
         ${p.lib_scenes?`<a class="btn" style="text-decoration:none;color:var(--ink)" href="/scenes?q=${encodeURIComponent(p.name)}" title="This performer's scenes in the Scenes module">Scenes (${p.lib_scenes})</a>`:''}
         ${p.markers>1?`<a class="btn" style="text-decoration:none;color:var(--ink)" href="/battle?pf=${encodeURIComponent(id)}" title="Winner stays on between this performer's markers (rated or not); the winner goes on to the rating battle">⚔ Battle</a>`:''}
@@ -310,7 +310,6 @@ async function openPerf(id, push=true){
     <div class="tools" style="margin-bottom:12px">
       <button class="btn" data-cg="new" data-id="${id}">New custom</button>
       ${S.cg.members.includes(id)?`<button class="btn" data-cg="rm" data-id="${id}">Remove</button>`:`<button class="btn" data-cg="add" data-id="${id}" ${S.cg.members.length?'':'disabled'}>Add to custom</button>`}
-      ${S.cg.excluded.includes(id)?`<button class="btn" data-cg="rm" data-id="${id}">Un-exclude</button>`:`<button class="btn" data-cg="exc" data-id="${id}" ${S.cg.members.length?'':'disabled'}>Exclude</button>`}
     </div>
     <div class="tools"><b style="font-size:14px">Similar · ${VIEW_NAMES[S.by]}</b><span style="flex:1"></span>
       <label class="chk"><input type="checkbox" id="uo" ${S.unratedOnly?'checked':''}> Unrated only</label></div>
@@ -359,7 +358,7 @@ function renderCustomHead(){
   $('#pInfo').textContent = c ? 'Saved · changes save automatically · usable as a performer filter in Markers and Sprite search'
     : (S.cg.members.length?'Unsaved · name it and tap Save to use it as a filter':'');
   $('#pMem').innerHTML=`<span class="lab">Members ${S.cg.members.length||''}</span>`+(S.cg.members.length?avatars(S.cg.members,false):'<span class="muted">Open a performer and tap “New custom”</span>');
-  $('#pExc').innerHTML=`<span class="lab">Excluded ${S.cg.excluded.length||''}</span>`+(S.cg.excluded.length?avatars(S.cg.excluded,true):'<span class="muted">None</span>');
+  $('#pExc').innerHTML=S.cg.excluded.length?`<span class="lab">Excluded ${S.cg.excluded.length}</span>`+avatars(S.cg.excluded,true):'';   // only old ones, to take them out
 }
 function renderPicked(){ const n=S.picked.size, b=$('#pUpd'); b.classList.toggle('on',n>0); b.textContent=`${n} selected · Update suggestions`; }
 function markSeen(){ const inG=new Set([...S.cg.members,...S.cg.excluded]), seen=new Set(S.cg.seen);
@@ -458,5 +457,6 @@ $('#fetch').onclick=async()=>{ const b=$('#fetch'); b.disabled=true; b.textConte
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
 load();
 </script>
+<script>/* ← Back: to the screen this came from (the main page when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>
 </body>
 </html>

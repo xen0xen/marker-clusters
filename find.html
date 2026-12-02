@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sprite search</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
 <style>
 .hit .pickMoment{position:absolute;top:0;right:0;width:40px;height:40px;border:0;background:transparent;color:white;font-size:24px;text-shadow:0 1px 3px #000;z-index:2;cursor:pointer}
 .hit.picked{outline:2px solid var(--acc);outline-offset:-2px}
 #refineBar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--panel);border-top:1px solid var(--line);padding:8px 12px max(8px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;justify-content:center}
 #refineBar[hidden]{display:none} #refineBar button{border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:var(--chip)} #refineGo{background:var(--acc)!important;color:var(--acc-ink)}
 
-:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--radius:12px}
-@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--chip:#2a2a2a}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
-button,select,input{font:inherit;color:inherit}
+button,select{font:inherit;color:var(--ctl)} input{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
   border-bottom:1px solid var(--line);padding:10px 14px 8px;padding-top:max(10px,env(safe-area-inset-top))}
 .bar{display:flex;align-items:center;gap:10px}
@@ -66,7 +66,7 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
 </head>
 <body>
 <header>
-  <div class="bar"><a href="/">← Markers</a><h1>Sprite search</h1><a href="/sprites">Sprite prep</a></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Sprite search</h1><a href="/sprites">Sprite search prep</a></div>
   <div class="src" id="src"></div>
   <div class="src" id="refineHint" style="white-space:normal;line-height:1.35">○ on good moments, then <b>Refine search</b>: they join the examples and the search runs again (nothing is saved).</div>
 </header>
@@ -78,18 +78,16 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
     <label class="chk"><input type="checkbox" id="hide" checked> Hide videos already in the cluster</label>
   </div>
   <div class="tools">
-    <input id="tq" type="text" enterkeyhint="search" placeholder="Text: describe the scene (titles &amp; details)" autocomplete="off"
-      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px">
-    <button id="tqx" style="border:0;background:var(--chip);border-radius:10px;padding:8px 12px">×</button>
+    <span class="qwrap"><input id="tq" type="text" enterkeyhint="search" placeholder="Text: describe the scene (titles &amp; details)" autocomplete="off"
+      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px"><button class="qx" id="tqx" aria-label="Clear filter" title="Clear">×</button></span>
   </div>
   <div class="tools" id="twRow" style="display:none">
     <span class="muted">Text strength</span>
     <div class="seg" id="tw"><button data-a="0.5">Light</button><button data-a="1" class="on">Normal</button><button data-a="2">Strong</button></div>
   </div>
   <div class="tools">
-    <input id="fq" type="text" enterkeyhint="search" placeholder="Filter: performer, title, studio, file" autocomplete="off"
-      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px">
-    <button id="fqx" style="border:0;background:var(--chip);border-radius:10px;padding:8px 12px">×</button>
+    <span class="qwrap"><input id="fq" type="text" enterkeyhint="search" placeholder="Filter: performer, title, studio, file" autocomplete="off"
+      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px"><button class="qx" id="fqx" aria-label="Clear filter" title="Clear">×</button></span>
     <select id="fps" aria-label="Performer group" style="max-width:36%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px"></select>
   </div>
   <button id="resetExamples" class="chip off" style="margin:8px 0;text-decoration:none;color:var(--ink)">Remove added examples</button>
@@ -168,9 +166,9 @@ function render(){
       <div class="b"><div class="t">${esc(g.title)}</div>
       <div class="m">${scoreText(g)}${g.frames>1?` · ${fmt(g.start)}–${fmt(g.end)}`:''}${g.studio?' · '+esc(g.studio):''}</div></div>
       <div class="pfs">${(g.performers||[]).map(n=>`<button data-pf="${esc(n)}">${esc(n)}</button>`).join('')||'<span class="muted">No performers</span>'}</div>
-      <div class="acts"><a class="st" href="${j.stash_url}/scenes/${g.scene_id}?t=${at}" target="_blank" rel="noopener">Open in Stash ↗</a>
+      <div class="acts"><a class="st" href="${j.stash_url}/scenes/${g.scene_id}?t=${at}" target="_blank" rel="noopener">Stash ↗</a>
         ${players.map(p=>`<a class="pl" href="${esc(p.url(stream,at,{sc:g.scene_id}))}">▶ ${p.name}</a>`).join('')}
-        <a class="pl" href="/scene?id=${encodeURIComponent(g.scene_id)}&t=${Math.floor(g.start??g.t)}&e=${Math.ceil(g.end??g.t)}" target="_blank" rel="noopener" title="All sprite frames of this scene, the matching ones marked (new tab: these results stay)">▦ Frames ↗</a>
+        <a class="pl" href="/scene?id=${encodeURIComponent(g.scene_id)}&t=${Math.floor(g.start??g.t)}&e=${Math.ceil(g.end??g.t)}" target="_blank" rel="noopener" title="All sprite frames of this scene, the matching ones marked (new tab: these results stay)">Sprite ↗</a>
         <a class="pl" href="/scenes?open=${encodeURIComponent(g.scene_id)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab: these results stay)">▤ Scene details ↗</a></div></div>`;
   }).join('') || '<div class="empty">No similar frames found</div>';
   // pages of 60 (each result shows a frame of a whole sprite sheet, which is heavy for a phone); the total is not known ahead
@@ -231,5 +229,6 @@ if(mem.tq) $('#tq').value=mem.tq;
 document.querySelectorAll('#tw button').forEach(b=>b.classList.toggle('on',Number(b.dataset.a)===S.alpha));
 run();
 </script>
+<script>/* ← Back: to the screen this came from (the main page when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>
 </body>
 </html>

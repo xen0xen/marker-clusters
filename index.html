@@ -4,21 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Marker Clusters</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
 <style>
-:root{
-  --bg:#f6f5f2; --panel:#fff; --ink:#1d1d1b; --sub:#6b6a66; --line:#e3e1dc;
-  --acc:#2f6fd6; --acc-ink:#fff; --off:#b8b6b0; --warn:#c2571a; --chip:#eeece7;
-  --radius:12px;
-}
-@media (prefers-color-scheme: dark){
-  :root{ --bg:#141414; --panel:#1e1e1e; --ink:#ecebe8; --sub:#9a9893; --line:#2e2e2e;
-         --acc:#5b93f0; --off:#5a5955; --warn:#f08a4b; --chip:#2a2a2a; }
-}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);
   font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;
   -webkit-tap-highlight-color:transparent}
-button{font:inherit;color:inherit}
+button,select{font:inherit;color:var(--ctl)}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);
   backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 14px 0;
   padding-top:max(10px,env(safe-area-inset-top))}
@@ -47,16 +40,29 @@ main{padding:12px 14px 80px;max-width:1200px;margin:0 auto}
 .search input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
   background:var(--panel);color:var(--ink);font-size:16px}
 .search .x{border:0;background:var(--chip);border-radius:10px;padding:0 12px;white-space:nowrap;font-size:14px}
+.search .x.opt,.search .x.rt{width:40px;padding:0;display:grid;place-items:center;font-size:19px;flex:none}
+.search .x.opt.on{width:auto;padding:0 10px;font-size:12px}
+.qwrap{position:relative;flex:1;min-width:0;display:flex}
+.qwrap input{flex:1;min-width:0;padding-right:34px!important}
+.qx{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:28px;height:28px;border:0;border-radius:50%;background:transparent;color:var(--sub);font-size:18px;line-height:1;cursor:pointer}
+.qwrap input:placeholder-shown+.qx{display:none}
 .search .x.rt{padding:0 11px;color:var(--sub)}
-.search .x.rt.on{background:color-mix(in srgb,var(--acc) 15%,var(--chip));color:var(--acc)}
-.search .x.on{background:color-mix(in srgb,var(--acc) 15%,var(--chip));color:var(--acc);font-weight:600;font-size:12px}
+.search .x.rt.on{background:var(--acc);color:var(--acc-ink)}
+.search .x.on{background:var(--acc);color:var(--acc-ink);font-weight:600;font-size:12px}
 .fmenu{position:absolute;top:calc(100% - 6px);left:0;right:0;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:12px;
   box-shadow:0 6px 24px rgba(0,0,0,.14);padding:10px 12px;display:grid;gap:8px}
-.fmenu .fm-clear{justify-self:start;border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--ink)}
+.fmenu .fm-clear{justify-self:start;display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--bad) 55%,transparent);background:transparent;border-radius:10px;padding:6px 12px;font-size:14px;color:var(--ctl)}
+.search .x.opt{position:relative}
+.search .x.opt.act::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.factive{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 8px}
+.factive:empty{display:none}
+.fchip{display:inline-flex;align-items:center;gap:5px;border:0;background:color-mix(in srgb,var(--acc) 22%,var(--chip));color:var(--ctl);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
+.fchip span{color:var(--sub);font-size:15px;line-height:1}
+.seedrow:empty{display:none}
 .fmenu .fm-h{font-size:12px;color:var(--sub)}
 .fmenu .fm-seg{display:flex;flex-wrap:wrap;gap:6px}
 .fmenu .fm-seg button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px}
-.fmenu .fm-seg button.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel))}
+.fmenu .fm-seg button.on{border-color:var(--acc);color:var(--acc-ink);background:var(--acc);font-weight:600}
 .fmenu .fm-r{justify-content:flex-start;font-size:14px}
 .search .ps{max-width:34%;min-width:0;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
 .search .ps.on{border-color:var(--acc);color:var(--acc)}
@@ -66,7 +72,7 @@ main{padding:12px 14px 80px;max-width:1200px;margin:0 auto}
 
 .seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;gap:2px}
 .seg button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--sub)}
-.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg button.on{background:var(--acc);color:var(--acc-ink);box-shadow:none;font-weight:600}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .tools .sp{flex:1}
 .pwf{display:grid;gap:6px}
@@ -125,7 +131,7 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 .local .hd{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:4px}
 .rate{display:flex;align-items:center;gap:4px}
 .rate .st{border:0;background:none;font-size:24px;line-height:1;padding:2px 1px;color:var(--line);cursor:pointer}
-.rate .st.on{color:#e8a317}
+.rate .st.on{color:var(--mark)}
 .rate b{font-variant-numeric:tabular-nums}
 .pedit .chip.sel{background:var(--acc);color:#fff}
 .pedit input{width:100%;margin-top:6px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px}
@@ -204,17 +210,37 @@ a.btn.simbtn{display:flex;justify-content:center;text-align:center;width:100%;te
 .pvt{color:#fff;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 2px #000}
 .pvseek{flex:1;accent-color:#fff;opacity:.85;height:22px;margin:0}
 .sheet video.pv{width:100%;aspect-ratio:16/9;border-radius:10px;display:block;background:#000;object-fit:contain}
+.cap1{display:flex;align-items:center;gap:6px}
+.cap1 h3{flex:1;min-width:0;margin:0;color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap1 .tm{color:var(--meta)}
+.spk{flex:none;width:34px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--sub);font-size:19px;display:grid;place-items:center;cursor:pointer}
+.spk.on{color:var(--acc)}
+.cap2{font-size:13px;color:var(--sub);margin-top:2px}
+.chip.hadd{box-shadow:inset 0 0 0 2px var(--win);color:var(--sub)}
+.atpanel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0}
+.atpanel .aphd{font-size:14px;font-weight:600;color:var(--head);margin:0 0 8px}
+.atpanel input{width:100%;margin:0 0 8px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--raised);color:var(--meta);font-size:16px;-webkit-appearance:none;appearance:none}
+.atpanel .atsel{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.atacts{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.chip.cand.on{background:var(--mark);color:var(--bg)}
+.chip.addt{display:inline-flex;align-items:center;gap:4px;margin-top:6px}
+.chip.hrm{box-shadow:inset 0 0 0 2px var(--bad);color:var(--sub)}
+.chip.hadd small,.chip.hrm small{opacity:.6}
 .sheet h3{margin:10px 0 2px;font-size:16px}
 .sheettop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 10px}
 .sheettop .sp{flex:1}
-.sheettop.mtop{flex-wrap:nowrap;gap:6px}
+.sheettop.mtop{flex-wrap:nowrap;gap:8px;align-items:flex-start}
+.ibtn{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--ctl);border:0;background:none;padding:0;cursor:pointer;flex:0 0 auto}
+.ibtn .ico{width:42px;height:38px;border-radius:10px;background:var(--chip);display:grid;place-items:center;font-size:19px}
+.ibtn .lb{font-size:11px;line-height:1.2;color:var(--sub);max-width:58px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibtn.opened{box-shadow:none!important}.ibtn.opened .ico{box-shadow:inset 0 0 0 2px var(--acc)}
 .sheettop.mtop .open,.sheettop.mtop .play{padding:8px 11px;white-space:nowrap;flex:0 0 auto}
 @media (max-width:389px){.sheettop.mtop .wide{display:none}.sheettop.mtop{gap:5px}.sheettop.mtop .open,.sheettop.mtop .play{padding:7px 8px;font-size:13px}.sheettop.mtop .xbtn{width:32px;height:32px}}
 .pvplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;border:0;
   background:rgba(0,0,0,.5);color:#fff;font-size:22px;padding-left:4px;cursor:pointer}
-.opened{box-shadow:inset 0 0 0 1.5px var(--acc)!important;color:var(--acc)!important}   /* the button whose menu is open: tap it again to close */
+.opened{box-shadow:inset 0 0 0 2px var(--acc)!important}   /* the button whose menu is open: tap it again to close */
 .sclink,.sclink:visited{color:var(--acc);text-decoration:none;white-space:nowrap;margin-left:4px;padding:2px 4px}
-.xbtn{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
+.xbtn{flex:0 0 auto;width:38px;height:38px;border-radius:10px;border:0;background:transparent;color:var(--sub);font-size:24px;line-height:1;cursor:pointer}
 .sheet .play{background:var(--chip);color:var(--ink);border:0;border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;text-decoration:none}
 .plist{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}
 .plist a{background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;text-decoration:none}
@@ -226,7 +252,7 @@ a.btn.simbtn{display:flex;justify-content:center;text-align:center;width:100%;te
 .spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;
   animation:sp 0.9s linear infinite;margin:0 auto 10px}
 @keyframes sp{to{transform:rotate(360deg)}}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);
+.toast{display:flex;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);
   padding:9px 14px;border-radius:10px;font-size:13px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.95}
 .empty{text-align:center;color:var(--sub);padding:40px 0}
@@ -305,9 +331,8 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 <main>
   <section class="view on" id="v-clusters">
     <div class="search">
-      <input id="cq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off">
-      <button class="x" data-clear="cq">×</button>
-      <button class="x rt" data-rated="cq" title="Rated markers only" aria-label="Rated markers only">★</button>
+      <span class="qwrap"><input id="cq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off"><button class="qx" data-qx="cq" aria-label="Clear filter" title="Clear filter">×</button></span>
+      <button class="x opt" data-clear="cq" aria-label="Filter options"></button>
       <select class="ps" id="cps" aria-label="Performer group"></select>
     </div>
     <div class="muted" style="margin:-4px 0 10px">Space = AND, <code>-word</code> = exclude</div>
@@ -319,7 +344,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <div class="setbar">
         <select id="setSel" aria-label="Custom clusters"></select>
         <button class="btn" id="setNew">New</button>
-        <a class="btn" id="setFind" href="#" style="text-decoration:none;color:var(--ink);white-space:nowrap" title="Search vectorized videos (sprites) for similar moments">Search sprites</a>
+        <a class="btn" id="setFind" href="#" style="text-decoration:none;white-space:nowrap" title="Search vectorized videos (sprites) for similar moments">Sprite search ↗</a>
         <button class="btn" id="setTag" data-bulk="custom" style="display:none;white-space:nowrap" title="Add a tag to every member in Stash">Tag all</button>
       </div>
       <div class="setbar">
@@ -345,9 +370,8 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <label class="chk" id="exFlipLab"><input type="checkbox" id="exFlip"> Flip-invariant</label>
     </div>
     <div class="search" style="position:relative;top:auto;padding:0 0 8px">
-      <input id="exq" type="text" enterkeyhint="search" placeholder="Filter suggestions: tag, performer, title" autocomplete="off">
-      <button class="x" data-clear="exq">×</button>
-      <button class="x rt" data-rated="exq" title="Rated markers only" aria-label="Rated markers only">★</button>
+      <span class="qwrap"><input id="exq" type="text" enterkeyhint="search" placeholder="Filter suggestions: tag, performer, title" autocomplete="off"><button class="qx" data-qx="exq" aria-label="Clear filter" title="Clear filter">×</button></span>
+      <button class="x opt" data-clear="exq" aria-label="Filter options"></button>
       <select class="ps" id="exps" aria-label="Performer group"></select>
     </div>
     <p class="muted" style="margin:-4px 0 8px">Suggestions · tap ○ to add</p>
@@ -358,8 +382,8 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 
   <section class="view" id="v-list">
     <div class="search">
-      <input id="lq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off">
-      <button class="x" data-clear="lq">×</button>
+      <span class="qwrap"><input id="lq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off"><button class="qx" data-qx="lq" aria-label="Clear filter" title="Clear filter">×</button></span>
+      <button class="x opt" data-clear="lq" aria-label="Filter options"></button>
       <select class="ps" id="lset" aria-label="Custom cluster"></select>
     </div>
     <div class="lctl">
@@ -412,8 +436,13 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <h2 class="sgh">Viewing</h2>
     <div class="set" style="margin-bottom:12px;padding:12px 14px">
       <label style="font-weight:600">Preview in marker details</label>
-      <p class="muted" style="margin:4px 0 8px">Animated image: the short webp, light. Video: Stash's marker preview video (more data). Tap the video to turn sound on or off.</p>
+      <p class="muted" style="margin:4px 0 8px">Animated image: the short webp, light. Video: Stash's marker preview video (more data), with a speaker button for sound.</p>
       <div class="seg" id="pvKind"><button data-pk="webp">Animated image</button><button data-pk="video">Video</button></div>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+      <label style="font-weight:600">Title on big views</label>
+      <p class="muted" style="margin:4px 0 8px">What marker details and battles show first, before the time. On this device.</p>
+      <div class="seg" id="bigTitle"><button data-bt="title">Marker title</button><button data-bt="perf">Performers</button><button data-bt="scene">Scene title</button><button data-bt="code">Studio code</button></div>
     </div>
     <div class="set" style="margin-bottom:12px;padding:12px 14px">
       <label style="font-weight:600">Thumbnail videos (Play rated)</label>
@@ -426,7 +455,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     </div>
     <div class="set" style="margin-bottom:12px;padding:12px 14px">
       <label style="font-weight:600">External player</label>
-      <p class="muted" style="margin:4px 0 8px">Adds a button next to “Open in Stash” in the marker details.</p>
+      <p class="muted" style="margin:4px 0 8px">Adds a button next to “Stash ↗” in the marker details.</p>
       <div class="tools" style="margin-bottom:6px">
         <div class="seg" id="plMode">
           <button data-pm="one">One player</button>
@@ -592,11 +621,11 @@ function hl(text, pq){
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fmtTime(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
   return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
-function toast(msg,undo){   // undo: a function → an Undo button in the toast (it stays a little longer)
-  const t=$('#toast'); t.textContent=msg;
+function toast(msg,undo,kind){   // undo: a function → an Undo button in the toast (it stays a little longer); kind: done / held / bad
+  const t=$('#toast'); t.textContent=msg; t.dataset.kind=kind||(/(could ?n.t|couldn|failed|refused|error|not saved|restart)/i.test(msg)?'bad':'done');
   if(undo){ const b=document.createElement('button'); b.textContent='Undo'; b.className='tundo';
     b.onclick=e=>{ e.stopPropagation(); t.classList.remove('on'); undo(); }; t.append(' ',b); }
-  t.classList.toggle('act',!!undo); t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),undo?6000:1600);
+  t.classList.toggle('act',!!undo); t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),undo?5500:1600);
 }
 
 /* ── Requests ── */
@@ -625,9 +654,10 @@ async function load(){
   S.defaults=j.defaults; S.result=j.result; S.stash=j.stash_url; S.blank=new Set(j.blank||[]); S.tv=j.tv||0;
   if(j.version&&j.version.running!==j.version.files&&!S._verWarned){ S._verWarned=1;
     setTimeout(()=>toast(`Updated to ${j.version.files}, but the server still runs ${j.version.running}: restart it (Settings → Restart server)`),800); }
+  S.heldT=S.heldT||{}; S.atSel=S.atSel||new Set();
   S.sets=j.sets||[]; S.scn=j.scn||{}; S.hidden=new Set(j.hidden||[]); S.flips=j.flips||0; S.restartable=!!j.restartable;
   S.perfSets=j.perf_sets||[]; renderPerfSets();
-  S.previewKind=j.preview_kind||'webp'; syncPk(); syncPlayMode();
+  S.previewKind=j.preview_kind||'webp'; syncPk(); syncPlayMode(); syncBigTitle();
   S.allowWrite=!!j.allow_write; $('#allowWrite').checked=S.allowWrite;
   S.player=j.player||{mode:'one',id:'infuse'}; S.streamKey=j.stream_key||'';
   S.model=j.model; S.models=j.models||[]; S.presets=j.presets||[];
@@ -735,12 +765,12 @@ function renderClusters(){
   const pq=parseQuery($('#cq').value);
   const psSel=$('#cps').value, psIds=psSel?S.perfSetMembers:null;
   if(!S.result){ box.innerHTML='<div class="empty">Not clustered yet</div>'; return; }
-  const ratedOnly=!!fopt('cq','rated');
-  const active = pq.inc.length || pq.exc.length || !!psIds || ratedOnly;
+  const rf=+fopt('cq','rated')||0;   // 1 rated only, 2 unrated only
+  const active = pq.inc.length || pq.exc.length || !!psIds || !!rf;
   const html=[];
   let shown=0;
   S.result.clusters.forEach((c,i)=>{
-    let mem=c.members.filter(id=>S.markers[id]&&!S.hidden.has(id)&&(!ratedOnly||S.markers[id].r!=null));
+    let mem=c.members.filter(id=>S.markers[id]&&!S.hidden.has(id)&&(!rf||(rf===1)===(S.markers[id].r!=null)));
     if(active){
       mem = mem.filter(id=>matches(hayOf(S.markers[id],'cq'),pq) && (!psIds || (S.markers[id].pi||[]).some(x=>psIds.has(x))));
       if(!mem.length) return;
@@ -751,7 +781,7 @@ function renderClusters(){
     const pages=Math.max(1,Math.ceil(mem.length/PAGE)), pg=exp?Math.min(S.clPage[key]||0,pages-1):0, from=exp?pg*PAGE:0, lim=exp?PAGE:12;
     const name = c.label===-1 ? 'Unclustered' : `#${i+1}`;
     html.push(`<div class="cl ${c.label===-1?'noise':''} ${exp?'exp':''}" id="cl-${key}">
-      <div class="clh"><b>${name}</b><span class="muted">${active?`${mem.length} match / `:''}${c.size} markers</span><a class="btn less" href="/find?auto=${c.label}${S.params.flip_invariant&&S.flips?'&flip=1':''}" title="Search vectorized videos (sprites) for similar moments">Search sprites</a>${S.allowWrite?`<button class="btn less" data-bulk="cl:${key}" data-name="${name}">Tag all</button>`:''}${exp?`<button class="btn less" data-exp="${key}">Show less</button>`:''}</div>
+      <div class="clh"><b>${name}</b><span class="muted">${active?`${mem.length} match / `:''}${c.size} markers</span><a class="btn less" href="/find?auto=${c.label}${S.params.flip_invariant&&S.flips?'&flip=1':''}" title="Search vectorized videos (sprites) for similar moments">Sprite search ↗</a>${S.allowWrite?`<button class="btn less" data-bulk="cl:${key}" data-name="${name}">Tag all</button>`:''}${exp?`<button class="btn less" data-exp="${key}">Show less</button>`:''}</div>
       <div class="chips">${c.tags.map(t=>`<button class="chip ${S.ignored.has(t.id)?'off':''}" data-tag="${escapeHtml(t.id)}">${hl(t.name,pq)}<small>${Math.round(t.share*100)}%</small></button>`).join('')}</div>
       ${c.scene_tags?.length?`<div class="chips sc"><span class="lab">Scene</span>${c.scene_tags.map(t=>`<button class="chip ${S.ignored.has(t.id)?'off':''}" data-tag="${escapeHtml(t.id)}">${hl(t.name,pq)}<small>${Math.round(t.share*100)}%</small></button>`).join('')}</div>`:''}
       <div class="grid">${mem.slice(from,from+lim).map(id=>thumb(id)).join('')}</div>
@@ -784,10 +814,15 @@ const fopt=(id,k)=>MEM.get(id+'_'+k);
 const hayOf=(m,id)=>{ const sc=fopt(id,'scope')||'all'; return (m._hs&&m._hs[sc])??m._hay; };
 function fbtnSync(){
   for(const id of ['cq','exq','lq']){ const b=document.querySelector(`[data-clear="${id}"]`); if(!b) continue;
-    const sc=fopt(id,'scope'), rated=id!=='lq'&&!!fopt(id,'rated');
+    const sc=fopt(id,'scope'), rv=id!=='lq'?+fopt(id,'rated')||0:0, rated=!!rv;
     const rb=document.querySelector(`[data-rated="${id}"]`); if(rb){ rb.classList.toggle('on',rated); rb.setAttribute('aria-pressed',rated); }
     const lab=sc&&sc!=='all'?SCOPE_SHORT[sc]:'';
-    b.textContent=lab||'×'; b.classList.toggle('on',!!lab);
+    b.innerHTML=ic('adjustments-horizontal'); b.classList.remove('on'); b.classList.toggle('act',!!lab||rated);
+    // the options in force, each with its own ×, under the row
+    const row=$('#'+id).closest('.search'); let fa=row.nextElementSibling;
+    if(!fa||!fa.classList.contains('factive')){ fa=document.createElement('div'); fa.className='factive'; row.after(fa); }
+    fa.dataset.for=id;
+    fa.innerHTML=(rated?`<button class="fchip" data-fx="rated">${ic('star')} ${rv===2?'Unrated':'Rated'} only <span>×</span></button>`:'')+(lab?`<button class="fchip" data-fx="scope">In: ${lab} <span>×</span></button>`:'');
     b.title=lab?'Filter options (searching in '+SCOPES.find(x=>x[0]===sc)[1]+')':'Clear, or choose what to search in';
     const inp=$('#'+id); inp.placeholder=inp.dataset.ph0||(inp.dataset.ph0=inp.placeholder);
     if(sc&&sc!=='all') inp.placeholder=`Filter: ${SCOPES.find(x=>x[0]===sc)[1].toLowerCase()} only`; }
@@ -796,7 +831,9 @@ function fmenu(id){
   document.querySelectorAll('.fmenu').forEach(x=>x.remove());
   const box=$('#'+id).closest('.search'), sc=fopt(id,'scope')||'all';
   const d=document.createElement('div'); d.className='fmenu'; d.dataset.for=id;
-  d.innerHTML=`<button class="fm-clear" data-fm="clear">Clear the text</button>
+  const rv=id!=='lq'?+fopt(id,'rated')||0:0;
+  d.innerHTML=`<button class="fm-clear" data-fm="clear">${ic('x')} Clear filter</button>
+    ${id!=='lq'?`<div class="fm-h">Show</div><div class="fm-seg"><button data-fm="rated" data-v="" class="${rv?'':'on'}">All markers</button><button data-fm="rated" data-v="1" class="${rv===1?'on':''}">${ic('star')} Rated only</button><button data-fm="rated" data-v="2" class="${rv===2?'on':''}">Unrated only</button></div>`:''}
     <div class="fm-h">Search in</div><div class="fm-seg">${SCOPES.map(([k,l])=>`<button data-fm="scope" data-v="${k}" class="${k===sc?'on':''}">${l}</button>`).join('')}</div>
 `;
   box.appendChild(d);
@@ -808,7 +845,8 @@ function fapply(id){   // re-run the list that filter box drives
 document.addEventListener('click',e=>{
   const m=e.target.closest('.fmenu');
   if(m){ const b=e.target.closest('[data-fm]'); if(!b) return; const id=m.dataset.for;
-    if(b.dataset.fm==='clear'){ const i=$('#'+id); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); m.remove(); return; }
+    if(b.dataset.fm==='clear'){ MEM.set(id+'_scope','all'); MEM.set(id+'_rated',0); const i=$('#'+id); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); m.remove(); fapply(id); return; }   // the whole filter: text and options
+    if(b.dataset.fm==='rated'){ MEM.set(id+'_rated',+b.dataset.v||0); m.querySelectorAll('[data-fm="rated"]').forEach(x=>x.classList.toggle('on',x===b)); fapply(id); return; }
     if(b.dataset.fm==='scope'){ MEM.set(id+'_scope',b.dataset.v); m.querySelectorAll('[data-fm="scope"]').forEach(x=>x.classList.toggle('on',x===b)); fapply(id); }
     return; }
   if(!e.target.closest('[data-clear]')) document.querySelectorAll('.fmenu').forEach(x=>x.remove());
@@ -839,10 +877,10 @@ function syncExploreControls(){
   $('#exFlipLab').title=S.flips?'Treat mirrored / upside-down frames as the same':'Tick Flip vectors in Settings and fetch first';
   $('#exFlipLab').style.opacity=S.flips?1:.45;
   const sel=$('#setSel');
-  sel.innerHTML=`<option value="rec" ${S.recView?'selected':''}>Recommended</option><option value="hidden" ${S.hidView?'selected':''}>Hidden · ${S.hidden.size}</option><option value="" ${!S.hidView&&!S.recView&&!S.setId?'selected':''}>Unsaved${draftN()?` · ${draftN()}`:''}</option>`+S.sets.map(x=>
+  sel.innerHTML=`<option value="rec" ${S.recView?'selected':''}>Recommended</option><option value="hidden" ${S.hidView?'selected':''}>Ignored · ${S.hidden.size}</option><option value="" ${!S.hidView&&!S.recView&&!S.setId?'selected':''}>Unsaved${draftN()?` · ${draftN()}`:''}</option>`+S.sets.map(x=>
     `<option value="${x.id}" ${!S.hidView&&!S.recView&&x.id===S.setId?'selected':''}>#${x.id} ${escapeHtml(x.name)} · ${x.pos.filter(i=>!S.hidden.has(String(i))).length}</option>`).join('');
   const special=S.hidView||S.recView;   // built in: no name, save or delete (Recommended has no members either)
-  const c=special?null:curSet(); $('#setName').value=S.hidView?'Hidden':S.recView?'Recommended':c?c.name:''; $('#setName').disabled=!!special; if($('#setSave')) $('#setSave').disabled=!!special; $('#setDel').disabled=!c;
+  const c=special?null:curSet(); $('#setName').value=S.hidView?'Ignored':S.recView?'Recommended':c?c.name:''; $('#setName').disabled=!!special; if($('#setSave')) $('#setSave').disabled=!!special; $('#setDel').disabled=!c;
   if($('#setReset')) $('#setReset').disabled=!!S.recView;
   const fb=$('#setFind'), can=!special&&S.seeds.pos.length>0;
   fb.href = can ? `/find?custom=${c?c.id:''}&match=${S.exMatch}${S.exFlip?'&flip=1':''}` : '#';
@@ -858,14 +896,14 @@ function renderSeeds(){
     $('#negRow').innerHTML=''; return; }
   if(S.hidView){   // the built-in cluster "Hidden": members (× brings one back); suggestions below are every other marker
     const ids=[...S.hidden].filter(id=>S.markers[id]);
-    $('#posRow').innerHTML=`<span class="lab">Hidden ${ids.length||''}</span>`+(ids.length?ids.map(id=>`<button class="sd" data-m="${id}"><img src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><i data-unhide="${id}" aria-label="Bring back">×</i></button>`).join('')
-      :'<span class="muted">None yet. Tap ○ on a marker below to hide it: it is left out of clustering and every other list.</span>');
+    $('#posRow').innerHTML=`<span class="lab">Ignored ${ids.length||''}</span>`+(ids.length?ids.map(id=>`<button class="sd" data-m="${id}"><img src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><i data-unhide="${id}" aria-label="Bring back">×</i></button>`).join('')
+      :'<span class="muted">None yet. Tap ○ on a marker below to ignore it: it is left out of clustering and every list.</span>');
     $('#negRow').innerHTML=''; return; }
   const vis=ids=>ids.filter(id=>!S.hidden.has(id));   // Hidden markers stay in the data but aren't shown here
   const row=(ids,neg)=>vis(ids).map(id=>`<button class="sd ${neg?'neg':''}" data-m="${id}"><img src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><i data-unseed="${id}" aria-label="Remove">×</i></button>`).join('');
   const np=vis(S.seeds.pos).length, nn=vis(S.seeds.neg).length;
   $('#posRow').innerHTML=`<span class="lab">Members ${np||''}</span>`+(np?row(S.seeds.pos,false):'<span class="muted">No members yet: all markers are listed below (rated first). Tap ○ to add one.</span>');
-  $('#negRow').innerHTML=`<span class="lab">Excluded ${nn||''}</span>`+(nn?row(S.seeds.neg,true):'<span class="muted">None</span>');
+  $('#negRow').innerHTML=nn?`<span class="lab">Excluded ${nn}</span>`+row(S.seeds.neg,true):'';   // left from before Exclude was removed: shown only to take them out
 }
 let exSaveTimer, exSavePending=null, exSaveChain=Promise.resolve();
 function flushExplore(){
@@ -915,7 +953,7 @@ async function runExplore(pageOnly=false){
       ? await fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},   // Recommended: predicted from the rated ones
           body:JSON.stringify({k:limit, filter:$('#exq').value, scope:fopt('exq','scope')||'all', perf_set:$('#exps').value||null})})
       : await fetch('/api/similar',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({scope:fopt('exq','scope')||'all',rated_only:!!fopt('exq','rated'),pos:S.hidView?[]:q.pos,neg:S.hidView?[]:q.neg,mode:S.exMode,match:S.exMatch,flip:S.exFlip,k:limit,hide_same_scene:$('#hideSame').checked,
+      body:JSON.stringify({scope:fopt('exq','scope')||'all',rated_only:+fopt('exq','rated')===1,unrated_only:+fopt('exq','rated')===2,pos:S.hidView?[]:q.pos,neg:S.hidView?[]:q.neg,mode:S.exMode,match:S.exMatch,flip:S.exFlip,k:limit,hide_same_scene:$('#hideSame').checked,
         filter:$('#exq').value, perf_set:$('#exps').value||null,
         ignored:[...S.ignored],params:S.params})});
     j=await r.json(); if(seq!==exSeq) return;
@@ -945,7 +983,7 @@ async function setHidden(ids,hide){
 function togglePick(id){
   if(S.hidView){ const hide=!S.hidden.has(id);
     setHidden([id],hide).then(ok=>{ if(!ok) return; document.querySelectorAll(`#exgrid [data-m="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',hide)); renderSeeds(); syncExploreControls();
-      toast(hide?'Hidden: left out of clustering and every other list':'Back: it shows everywhere again (re-cluster to put it into Auto clusters)'); });
+      toast(hide?'Ignored: left out of clustering and every list':'Back: it shows everywhere again (re-cluster to put it into Auto clusters)'); });
     return; }
   // don't reorder results right away (so cards don't move under the finger); "Update suggestions" searches again
   const P=S.seeds.pos, i=P.indexOf(id);
@@ -1001,7 +1039,7 @@ function seedAction(act,id){
   else {
     const target=$('#sheet .target'); if(target)target.innerHTML=customLabel();
     const btns=$('#sheet .target')?.nextElementSibling?.querySelectorAll('[data-seed]');
-    if(btns?.length===3){btns[1].dataset.seed=S.seeds.pos.includes(id)?'rm':'pos';btns[1].textContent=S.seeds.pos.includes(id)?'Remove':'Add to custom';btns[2].dataset.seed=S.seeds.neg.includes(id)?'rm':'neg';btns[2].textContent=S.seeds.neg.includes(id)?'Un-exclude':'Exclude';btns[2].disabled=!S.seeds.neg.includes(id)&&!S.seeds.pos.length;}
+    if(btns?.length===2){btns[1].dataset.seed=S.seeds.pos.includes(id)?'rm':'pos';btns[1].textContent=S.seeds.pos.includes(id)?'Remove':'Add to custom';}
     if(currentView==='explore'&&!S.recView&&!S.hidView){renderSeeds();document.querySelectorAll(`#exgrid [data-m="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',S.seeds.pos.includes(id)));}
     toast(act==='pos'?'Added to custom':act==='neg'?'Excluded':'Removed');
   }
@@ -1087,7 +1125,7 @@ function renderSettings(){
     `<div class="row"><label class="chk" style="font-weight:600;justify-content:flex-start;${S.flips?'':'opacity:.45'}"><input type="checkbox" id="flipInv" ${S.params.flip_invariant&&S.flips?'checked':''} ${S.flips?'':'disabled'}> Flip-invariant clustering</label>
       <p>Treat mirrored and upside-down versions of a frame as the same image. Clustering takes a little longer with this on. ${S.flips?`Flip vectors: ${S.flips} markers (new markers get them automatically).`:'Needs flip vectors first (slow the first time).'}</p>
       ${S.flips?'':'<button class="btn" id="flipMake" style="margin-top:6px">Make flip vectors</button>'}</div>`+
-    `<div class="row"><button class="btn" id="resetP">Reset to defaults</button></div>`;
+    `<div class="row"><button class="btn" id="resetP">Reset</button></div>`;
   const st=S.result?.stats;
   $('#timings').textContent = st ? 'Last run timings (s)\n'+Object.entries(st.timings).map(([k,v])=>`  ${k}: ${v}`).join('\n')
     + `\nMarkers with no tags (after ignoring): ${st.no_tag_rows}\nFeature tags: marker ${st.vocab} / scene ${st.scene_vocab??'-'}` : '';
@@ -1132,22 +1170,25 @@ function openSheet(id){
   $('#sheet').classList.remove('top');
   const m=S.markers[id]; const pq=parseQuery('');
   const url = (m.sc && !m.d) ? `${S.stash}/scenes/${m.sc}?t=${Math.floor(m.s)}` : '';
-  $('#sheet').innerHTML=`<div class="sheettop mtop">${url?`<a class="open" href="${url}" target="_blank" rel="noopener" title="Open in Stash">Stash ↗</a>${playBtn(m,id)}<a class="play" href="/scene?id=${encodeURIComponent(m.sc)}&m=${encodeURIComponent(id)}" title="All sprite frames of this scene" aria-label="Sprite">▦<span class="wide"> Sprite</span></a>${S.hidden.has(id)?'':`<button class="play" id="battleChoose" title="Rating battle: choose how to start" aria-label="Rating battle">⚔</button>`}`:(m.d?`<span class="muted">Deleted in Stash${typeof m.d==='string'?' · '+escapeHtml(m.d.slice(0,10)):''}</span>`:'')}<span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">✕</button></div><div class="plist" id="plist" style="display:none">${url?PLAYERS.map(p=>`<a href="${escapeHtml(playerLink(p,m,id))}" data-pl="${p.id}">${p.name}</a>`).join(''):''}</div>${S.hidden.has(id)||m.d?'':(()=>{ const n=sceneMates(id).length;
+  $('#sheet').innerHTML=`<div class="sheettop mtop">${url?`${playBtn(m,id)}<a class="ibtn" href="/scene?id=${encodeURIComponent(m.sc)}&m=${encodeURIComponent(id)}" title="All sprite frames of this scene">${ib('layout-grid','Sprite')}</a>${S.hidden.has(id)?'':`<button class="ibtn" id="battleChoose" title="Rating battle: choose how to start">${ib('swords','Battle')}</button>`}<a class="ibtn" href="${url}" target="_blank" rel="noopener" title="Open in Stash">${ib('external-link','Stash')}</a>`:(m.d?`<span class="muted">Deleted in Stash${typeof m.d==='string'?' · '+escapeHtml(m.d.slice(0,10)):''}</span>`:'')}<span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">×</button></div><div class="plist" id="plist" style="display:none">${url?PLAYERS.map(p=>`<a href="${escapeHtml(playerLink(p,m,id))}" data-pl="${p.id}">${p.name}</a>`).join(''):''}</div>${S.hidden.has(id)||m.d?'':(()=>{ const n=sceneMates(id).length;
     return `<div class="plist" id="blist" style="display:none"><a href="/battle?m=${encodeURIComponent(id)}" title="10 battles for this marker, then winner stays on">Rating battle</a>${n?`<a href="/battle?m=${encodeURIComponent(id)}&mode=scene" title="Winner stays on against the other ${n} marker${n>1?'s':''} of this scene (rated or not); the winner goes on to the 10 battles">Scene battle · ${n+1}</a>`:''}<a href="/battle?m=${encodeURIComponent(id)}&mode=challenge" title="Gem hunt: up to 10 unrated markers try to beat this one">Gem hunt</a></div>`; })()}<div class="pvbox" id="pvbox"><img id="sheetImg" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">${m.d?'':dlButton(id)}${stepNav(id)}</div>
-    <h3>${escapeHtml(m.t||m.p)}　<span class="muted">${fmtTime(m.s)}</span></h3>
-    <div class="muted" style="margin-bottom:${(m.pf||[]).length?4:10}px">${escapeHtml(m.st||m.f)}${m.sc&&!m.d?` <a class="sclink" href="/scenes?open=${encodeURIComponent(m.sc)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab)" aria-label="Scene details">↗</a>`:''}</div>
+    ${(()=>{ const [main,rest]=bigCap(m); return `<div class="cap1"><h3>${escapeHtml(main)} <span class="tm">· ${fmtTime(m.s)}</span></h3>${S.previewKind==='video'&&!m.d?`<button class="spk" id="spk" aria-label="Sound" title="Sound on / off">${ic('volume-off')}</button>`:''}</div>
+    <div class="cap2" style="margin-bottom:${(m.pf||[]).length?4:10}px">${escapeHtml(rest.join(' · '))}${m.sc&&!m.d?` <a class="sclink" href="/scenes?open=${encodeURIComponent(m.sc)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab)" aria-label="Scene details">↗</a>`:''}</div>`; })()}
     ${(m.pf||[]).length?`<div class="chips pfs">${m.pf.map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`:''}
     ${localBox(id)}
-    <div class="muted" style="margin-bottom:6px">${S.allowWrite?'Tap a tag to remove it from this marker in Stash':'Struck-through tags are ignored (change that on the Tags tab)'}</div>
-    <div class="chips">${m.g.map((g,i)=>{const t=S.tagById[g];return t?`<button class="chip ${S.ignored.has(g)?'off':''}" data-itag="${escapeHtml(g)}" ${i===0&&t.name===m.p?'data-prim="1"':`data-rmtag="${escapeHtml(g)}" data-mid="${escapeHtml(id)}"`}>${escapeHtml(t.name)}<small>${t.count}</small></button>`:''}).join('')}</div>
-    ${S.allowWrite&&!m.d?`<div class="addtag"><input id="atq" type="search" placeholder="Add tag… (type to narrow)" autocomplete="off" data-mid="${escapeHtml(id)}"><div class="chips" id="atc"></div></div>`:''}
+    <div class="muted" style="margin-bottom:6px">${S.allowWrite?'Tap a tag to remove it':'Struck-through tags are ignored (change that on the Tags tab)'}</div>
+    <div class="chips">${(()=>{ const H=S.heldT[id]||{}, gl=[...m.g,...Object.keys(H).filter(t=>H[t].op==='remove'&&!m.g.includes(t))];
+      return gl.map((g,i)=>{const t=S.tagById[g]; const h=H[g]; return t?`<button class="chip ${S.ignored.has(g)?'off':''} ${h?(h.op==='add'?'hadd':'hrm'):''}" data-itag="${escapeHtml(g)}" ${i===0&&t.name===m.p&&!h?'data-prim="1"':`data-rmtag="${escapeHtml(g)}" data-mid="${escapeHtml(id)}"`}>${escapeHtml(t.name)}<small>${t.count}</small></button>`:''}).join(''); })()}</div>
+    ${S.allowWrite&&!m.d?(S.atFor===id?`<div class="atpanel"><div class="aphd">Add tags</div><input id="atq" type="search" placeholder="Type to find tags in Stash" autocomplete="off" data-mid="${escapeHtml(id)}"><div class="chips" id="atc"></div>
+      ${S.atSel.size?`<div class="chips atsel">${[...S.atSel].map(t=>`<button class="chip cand on" data-addtag="${escapeHtml(t)}">${ic('check')} ${escapeHtml(tagName(t))}</button>`).join('')}</div>`:''}
+      <div class="atacts"><button class="btn" id="atCancel">Cancel</button><button class="btn primary" id="atAdd" ${S.atSel.size?'':'disabled'}>Add ${S.atSel.size||''}</button></div></div>`
+      :`<button class="chip addt" id="atOpen" data-mid="${escapeHtml(id)}">${ic('plus')} Tags</button>`):''}
     ${(m.sg||[]).length?`<div class="chips sc"><span class="lab">Scene</span>${m.sg.map(g=>{const t=S.tagById[g];return t?`<span class="chip ${S.ignored.has(g)?'off':''}" data-itag="${escapeHtml(g)}">${escapeHtml(t.name)}</span>`:''}).join('')}</div>`:''}
     ${S.blank.has(id)?'<div class="muted" style="margin-top:8px">Blank preview — not used in clusters</div>':`
     <div class="target">${customLabel()}</div>
     <div class="acts">
       <button class="btn" data-seed="only" data-id="${id}">New custom</button>
       ${S.seeds.pos.includes(id)?`<button class="btn" data-seed="rm" data-id="${id}">Remove</button>`:`<button class="btn" data-seed="pos" data-id="${id}">Add to custom</button>`}
-      ${S.seeds.neg.includes(id)?`<button class="btn" data-seed="rm" data-id="${id}">Un-exclude</button>`:`<button class="btn" data-seed="neg" data-id="${id}" ${S.seeds.pos.length?'':'disabled'}>Exclude</button>`}
     </div>
     ${m.d?'':`<a class="btn simbtn" href="/find?marker=${encodeURIComponent(id)}" title="Sprite search with this marker as the example">Similar moments</a>`}`}
     ${sameScene(id)}`;
@@ -1296,6 +1337,15 @@ function applyBattleRatings(){
   if($('#v-list').classList.contains('on')) renderList(true);
   if(S.sheetId&&o[S.sheetId]!==undefined&&$('#sheet').classList.contains('on')){ const y=$('#sheet').scrollTop; openSheet(S.sheetId); $('#sheet').scrollTop=y; }
 }
+// Tags added on the battle page (copied from the opponent): the markers' tags here too
+function applyHuntTags(){
+  let o; try{ o=JSON.parse(localStorage.getItem('mc.markerTags')||'null'); localStorage.removeItem('mc.markerTags'); }catch(e){ return; }
+  if(!o||!S.markers) return;
+  for(const [id,g] of Object.entries(o)){ const m=S.markers[id]; if(m){ m.g=g; mhay(m); } }
+  if(S.sheetId&&o[S.sheetId]&&$('#sheet').classList.contains('on')){ const y=$('#sheet').scrollTop; openSheet(S.sheetId); $('#sheet').scrollTop=y; }
+}
+addEventListener('pageshow',applyHuntTags);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyHuntTags(); });
 addEventListener('pageshow',applyBattleRatings);
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyBattleRatings(); });
 
@@ -1433,6 +1483,7 @@ function checkPlayLoad(again){
     const t=$('#toast'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),7000);
   }
 }
+function syncBigTitle(){ const v=bigTitle(); document.querySelectorAll('#bigTitle [data-bt]').forEach(b=>b.classList.toggle('on',b.dataset.bt===v)); }
 function syncPlayMode(){
   let m='auto'; try{ m=localStorage.getItem(PLAYMODE_KEY)||'auto'; }catch(e){}
   document.querySelectorAll('#playMode button').forEach(b=>b.classList.toggle('on',b.dataset.pm===m));
@@ -1466,11 +1517,11 @@ function dlButton(id){   // see-through download button with a choice of quality
 function videoControls(v,id){   // see-through seek bar and download button on the preview video
   const box=$('#pvbox'); if(!box) return;
   const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
-  box.insertAdjacentHTML('beforeend',`<div class="pvbar"><span class="pvt" id="pvt">0:00</span><input type="range" class="pvseek" id="pvseek" min="0" max="1000" value="0" aria-label="Seek"></div>`);
+  box.insertAdjacentHTML('beforeend',`<div class="vbar"><span class="vt" id="pvt">0:00</span><input type="range" id="pvseek" min="0" max="1000" value="0" aria-label="Seek"></div>`);
   const bar=$('#pvseek'), tl=$('#pvt'); let drag=false;
   v.addEventListener('timeupdate',()=>{ if(!drag&&v.duration){ bar.value=Math.round(v.currentTime/v.duration*1000); tl.textContent=`${fmt(v.currentTime)} / ${fmt(v.duration)}`; } });
-  bar.addEventListener('input',()=>{ drag=true; if(v.duration){ v.currentTime=bar.value/1000*v.duration; tl.textContent=`${fmt(v.currentTime)} / ${fmt(v.duration)}`; } });
-  bar.addEventListener('change',()=>{ drag=false; v.play().catch(()=>{}); });
+  bar.addEventListener('input',()=>{ drag=true; bar.parentElement.classList.add('drag'); if(v.duration){ v.currentTime=bar.value/1000*v.duration; tl.textContent=`${fmt(v.currentTime)} / ${fmt(v.duration)}`; } });
+  bar.addEventListener('change',()=>{ drag=false; bar.parentElement.classList.remove('drag'); v.play().catch(()=>{}); });
 }
 function tryPlay(v){   // autoplay refused (Low Power Mode etc.): a ▶ in the middle starts it with a tap
   const box=$('#pvbox'); const off=()=>box?.querySelector('.pvplay')?.remove();
@@ -1500,7 +1551,8 @@ async function tagCands(q, box, have, attr){   // q: input, box: where chips go,
     // most used first: markers with the tag, then markers whose scene has it, then name
     .map(t=>({...t,c:S.tagById[t.id]?.count||0,sc:S.tagById[t.id]?.scount||0}))
     .sort((a,b)=>b.c-a.c||b.sc-a.sc||a.name.localeCompare(b.name)).slice(0,15);
-  box.innerHTML=hits.length?hits.map(t=>`<button class="chip cand" ${attr}="${escapeHtml(t.id)}">＋ ${hl(t.name,pq)}${t.c?`<small>${t.c}</small>`:''}</button>`).join('')
+  const sel=attr==='data-addtag'?S.atSel:new Set();
+  box.innerHTML=hits.length?hits.map(t=>`<button class="chip cand ${sel.has(t.id)?'on':''}" ${attr}="${escapeHtml(t.id)}">${ic(sel.has(t.id)?'check':'plus')} ${hl(t.name,pq)}${t.c?`<small>${t.c}</small>`:''}</button>`).join('')
     :'<span class="muted">No matching tag in Stash</span>';
 }
 function renderTagCands(){
@@ -1645,20 +1697,48 @@ async function postJSON(url,body){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({error:'Bad response from the server'})); return [r.ok,j];
 }
-async function removeTag(mid,tid){   // marker details: tap a tag → confirm → removed in Stash (logged, can be undone)
-  if(!S.allowWrite){ toast('To remove tags, turn on Tag editing in Settings'); return; }
-  const name=S.tagById[tid]?.name||tagName(tid);
-  if(!confirm(`Remove “${name}” from this marker in Stash?`)) return;
-  const [ok,j]=await postJSON('/api/marker/tag_bulk',{ids:[mid],tag:tid,remove:true,label:'marker details'});
-  if(!ok){ toast(j.error||'Could not remove the tag'); return; }
-  applyTagResult(j); openSheet(mid); renderClusters();
-  if(j.changed.length) toast(`Removed “${name}” in Stash`,async()=>{ await undoEdit(j.edit.id,true); if(S.sheetId===mid&&$('#sheet').classList.contains('on')) openSheet(mid); }); else toast('It no longer has that tag');
+/* Marker details: adding or removing a tag shows at once; the PC holds the edit a few seconds (Undo in the toast
+   drops it, Stash never sees it), then writes it to Stash in the background. Other pages can be opened meanwhile. */
+function heldTags(mid,g){   // the marker's tags as the PC now has them (held edits included)
+  const m=S.markers[mid]; if(!m||!g) return; m.g=g; mhay(m); markDirty();
+  if(S.sheetId===mid&&$('#sheet').classList.contains('on')){ const y=$('#sheet').scrollTop; openSheet(mid); $('#sheet').scrollTop=y; }
+}
+function knowTag(tid){   // a tag new to Marker Clusters' markers (picked from Stash's list): keep its name
+  if(S.tagById[tid]) return; const t={id:tid,name:tagName(tid),count:0,scount:0}; S.tags.push(t); S.tagById[tid]=t;
+}
+// held edits shown on the chips until they are sent: S.heldT[marker][tag] = {op:'add'|'remove', job}
+function heldMark(mid,tags,op,job){
+  const h=S.heldT[mid]=S.heldT[mid]||{};
+  for(const t of tags) h[t]={op,job};
+  setTimeout(()=>{ let ch=false; for(const t of tags) if(h[t]&&h[t].job===job){ delete h[t]; ch=true; } if(ch) heldTags(mid,S.markers[mid].g); },5500);
+}
+function heldUnmark(mid,job){ const h=S.heldT[mid]||{}; for(const t of Object.keys(h)) if(h[t].job===job) delete h[t]; }
+async function heldUndo(mid,job){
+  const [ok2,u]=await postJSON('/api/tags/held/undo',{id:mid,job}); if(!ok2){ toast(u.error||'Could not undo'); return; }
+  if(u.undo!=='dropped'){ toast('Already sent to Stash: undo it in Settings → Recent edits'); return; }
+  heldUnmark(mid,job); if(u.g) heldTags(mid,u.g); toast('Undone (not sent to Stash)');
+}
+async function heldEdit(mid,body,msg){
+  if(!S.allowWrite){ toast('To edit tags, turn on Tag editing in Settings'); return; }
+  const m=S.markers[mid], was=[...m.g];
+  heldTags(mid,[...m.g.filter(t=>!(body.remove||[]).includes(t)),...(body.add||[]).filter(t=>!m.g.includes(t))]);   // show it now
+  const [ok,j]=await postJSON('/api/tags/held',{id:mid,label:'marker details',...body});
+  if(!ok){ heldTags(mid,was); toast(j.error||'Could not edit the tag'); return; }
+  heldMark(mid,body.add||[],'add',j.job); heldMark(mid,body.remove||[],'remove',j.job);
+  heldTags(mid,j.g);
+  toast(msg,()=>heldUndo(mid,j.job),'held');
+  const check=async n=>{ const [ok3,st]=await postJSON('/api/tags/held/state',{job:j.job});   // once written: tell if Stash refused
+    if(ok3&&st.job==='held'&&n<60){ setTimeout(()=>check(n+1),3000); return; }
+    if(ok3&&st.job==='failed'){ toast(st.err||'Stash refused the tag edit'); const r=await fetch('/api/state').then(r=>r.json()).catch(()=>null); if(r&&r.markers?.[mid]) heldTags(mid,r.markers[mid].g); } };
+  setTimeout(()=>check(0),(j.hold+2)*1000);
+}
+async function removeTag(mid,tid){   // marker details: tap a tag → removed (held, Undo in the toast); a tap on a held one takes it back
+  const h=(S.heldT[mid]||{})[tid]; if(h){ heldUndo(mid,h.job); return; }
+  heldEdit(mid,{remove:[tid]},`Removed “${S.tagById[tid]?.name||tagName(tid)}”`);
 }
 async function addTag(mid,tid){
-  const [ok,j]=await postJSON('/api/marker/add_tag',{id:mid,tag:tid});
-  if(!ok){ toast(j.error||'Could not add the tag'); return; }
-  applyTagResult(j); openSheet(mid);
-  toast(j.changed.length?`Added “${tagName(tid)}” in Stash`:'It already has that tag');
+  if(S.markers[mid]?.g.includes(tid)){ toast('It already has that tag'); return; }
+  knowTag(tid); heldEdit(mid,{add:[tid]},`Added “${tagName(tid)}”`);
   const q=$('#atq'); if(q) q.focus();
 }
 
@@ -1721,10 +1801,22 @@ function customLabel(){   // which custom cluster "Add to custom" goes to
   return `Custom cluster: ${c?`#${c.id} ${escapeHtml(c.name)}`:'Unsaved'} · ${n} member${n>1?'s':''}`;
 }
 function playBtn(m,id){
-  if(S.player.mode==='choose') return `<button class="play" id="playChoose" aria-label="Player">▶<span class="wide"> Player</span> ▾</button>`;
+  if(S.player.mode==='choose') return `<button class="ibtn" id="playChoose" title="Choose a player">${ib('player-play','Player')}</button>`;
   const p=PLAYERS.find(x=>x.id===S.player.id)||PLAYERS[0];
-  return `<a class="play" href="${escapeHtml(playerLink(p,m,id))}" title="Open in ${p.name}">▶ ${p.name}</a>`;
+  return `<a class="ibtn" href="${escapeHtml(playerLink(p,m,id))}" title="Open in ${p.name}">${ib('player-play',p.name)}</a>`;
 }
+// What line 1 of a big video's caption shows (Settings → Viewing → Title on big views, per device); the time is
+// always there. Performers are the chips under it in marker details, so line 2 leaves them out.
+const BIG_KEY='mc.bigTitle';
+function bigTitle(){ try{ return localStorage.getItem(BIG_KEY)||'title'; }catch(e){ return 'title'; } }
+function bigCap(m){
+  const pf=m.pf||[], perf=pf.length>2?pf.slice(0,2).join(', ')+' +'+(pf.length-2):pf.join(', ');
+  const parts={title:m.t||m.p, perf, scene:m.st||m.f, code:(S.scn[m.sc]||[])[1]||''};
+  let main=bigTitle(); if(!parts[main]) main='title';
+  return [parts[main], ['title','scene','code'].filter(k=>k!==main&&parts[k]).map(k=>parts[k])];
+}
+// an icon button with a small label under it (marker details actions)
+const ib=(icon,label)=>`<span class="ico">${ic(icon)}</span><span class="lb">${escapeHtml(label)}</span>`;
 function closeSheet(){
   $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); S.sheetId=null; S.sheetGen=(S.sheetGen||0)+1; document.body.classList.remove('sheet-open');
   document.querySelectorAll('#sheet video').forEach(v=>{ v.pause(); v.removeAttribute('src'); v.load(); });
@@ -1758,6 +1850,9 @@ document.addEventListener('click',e=>{
     if(closing){ const el=document.getElementById('cl-'+k);   // go back to the top of the collapsed cluster
       if(el) window.scrollTo(0, el.getBoundingClientRect().top + scrollY - $('#hdr').offsetHeight - 66); }
     return; }
+  const fx=e.target.closest('.fchip'); if(fx){ const id=fx.closest('.factive').dataset.for;   // take one option off
+    if(fx.dataset.fx==='rated') MEM.set(id+'_rated',0); else MEM.set(id+'_scope','all'); fapply(id); return; }
+  const qx=e.target.closest('[data-qx]'); if(qx){ const i=$('#'+qx.dataset.qx); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); return; }   // the × inside a search field
   const cl=e.target.closest('[data-clear]'); if(cl){ const id=cl.dataset.clear;
     if(id==='tq'){ const i=$('#'+id); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); return; }   // Tags tab: just clear
     if(document.querySelector(`.fmenu[data-for="${id}"]`)) document.querySelectorAll('.fmenu').forEach(x=>x.remove()); else fmenu(id); return; }
@@ -1790,6 +1885,7 @@ document.addEventListener('click',e=>{
   const lpg=e.target.closest('[data-lpg]'); if(lpg){ if(lpg.disabled) return; S.listPage=+lpg.dataset.lpg; renderList(true); scrollToEl($('#v-list')); return; }
   const xpg=e.target.closest('[data-xpg]'); if(xpg){ if(xpg.disabled) return; markSeen(); S.exPage=+xpg.dataset.xpg; runExplore(true); scrollToEl($('#exgrid')); return; }
   const cpg=e.target.closest('[data-cpg]'); if(cpg){ if(cpg.disabled) return; const k=cpg.closest('.cl').id.slice(3); S.clPage[k]=+cpg.dataset.cpg; renderClusters(); scrollToEl(document.getElementById('cl-'+k)); return; }
+  const btb=e.target.closest('#bigTitle [data-bt]'); if(btb){ try{ localStorage.setItem(BIG_KEY,btb.dataset.bt); }catch(_){} syncBigTitle(); return; }
   const pmb=e.target.closest('#playMode [data-pm]'); if(pmb){ try{ localStorage.setItem(PLAYMODE_KEY,pmb.dataset.pm); if(pmb.dataset.pm==='auto') localStorage.removeItem(PLAYAUTO_KEY); }catch(_){}
     syncPlayMode(); watchPlay(); return; }
   const pkb=e.target.closest('[data-pk]'); if(pkb){ S.previewKind=pkb.dataset.pk; syncPk();
@@ -1798,7 +1894,8 @@ document.addEventListener('click',e=>{
   const cd=e.target.closest('[data-clipdl]'); if(cd){ $('#pvmenu').style.display='none';
     toast(cd.dataset.clipdl==='wm'?'Making the watermarked clip… this can take up to a minute':'Cutting from the original video… the download starts in a few seconds'); return; }
   if(e.target.closest('.pvmenu a')){ $('#pvmenu').style.display='none'; return; }
-  const pv=e.target.closest('video.pv'); if(pv){ pv.muted=!pv.muted; if(pv.paused) pv.play().catch(()=>{}); toast(pv.muted?'Sound off':'Sound on'); return; }
+  const sp=e.target.closest('#spk'); if(sp){ const pv=document.querySelector('#sheet video.pv'); if(!pv){ toast('No video yet'); return; }
+    pv.muted=!pv.muted; if(pv.paused) pv.play().catch(()=>{}); sp.innerHTML=ic(pv.muted?'volume-off':'volume'); sp.classList.toggle('on',!pv.muted); return; }
   const bk=e.target.closest('[data-bulk]'); if(bk){
     if(bk.dataset.bulk==='list'){ openBulk(S.listIds||[], S.listLabel||'Wall'); return; }
     if(bk.dataset.bulk==='custom'){ const c=curSet(); openBulk(S.seeds.pos.filter(id=>!S.hidden.has(id)), c?`Custom #${c.id} ${c.name} · members`:'Unsaved custom cluster · members'); }
@@ -1809,7 +1906,12 @@ document.addEventListener('click',e=>{
   if(e.target.closest('[data-bulkgo]')){ bulkGo(); return; }
   const un=e.target.closest('[data-undo]'); if(un){ undoEdit(+un.dataset.undo,false); return; }
   const ul=e.target.closest('[data-undolog]'); if(ul){ undoEdit(+ul.dataset.undolog,true); return; }
-  const at=e.target.closest('[data-addtag]'); if(at){ addTag($('#atq').dataset.mid, at.dataset.addtag); return; }
+  const at=e.target.closest('[data-addtag]'); if(at){ const t=at.dataset.addtag; S.atSel.has(t)?S.atSel.delete(t):S.atSel.add(t); knowTag(t);   // pick several, then Add
+    const mid=$('#atq').dataset.mid, q=$('#atq').value, y=$('#sheet').scrollTop; openSheet(mid); $('#sheet').scrollTop=y; const qq=$('#atq'); if(qq){ qq.value=q; renderTagCands(); } return; }
+  if(e.target.closest('#atOpen')){ const mid=e.target.closest('#atOpen').dataset.mid; S.atFor=mid; S.atSel=new Set(); const y=$('#sheet').scrollTop; openSheet(mid); $('#sheet').scrollTop=y; setTimeout(()=>$('#atq')?.focus(),50); return; }
+  if(e.target.closest('#atCancel')){ const mid=S.atFor; S.atFor=null; S.atSel=new Set(); const y=$('#sheet').scrollTop; openSheet(mid); $('#sheet').scrollTop=y; return; }
+  if(e.target.closest('#atAdd')){ const mid=S.atFor, tags=[...S.atSel].filter(t=>!S.markers[mid].g.includes(t)); S.atFor=null; S.atSel=new Set();
+    if(tags.length) heldEdit(mid,{add:tags},tags.length===1?`Added “${tagName(tags[0])}”`:`Added ${tags.length} tags`); else openSheet(mid); return; }
   if(e.target.id==='resetP'){ S.params={...S.defaults}; markDirty(); renderSettings(); return; }
 });
 $('#sheetBg').onclick=closeSheet;

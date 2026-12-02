@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Scene frames</title>
+<title>Sprite</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
 <style>
-:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1f;--sub:#6b6b70;--line:#e3e1dc;--chip:#efede8;--acc:#2f6fd6;--acc-ink:#fff;--hl:#e8a317}
-@media (prefers-color-scheme:dark){:root{--bg:#161617;--panel:#212123;--ink:#ececee;--sub:#9a9aa0;--line:#333336;--chip:#2a2a2d;--acc:#6ea1ff;--acc-ink:#0b1730;--hl:#f0b43a}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
@@ -56,7 +56,7 @@ main{padding:10px 12px 120px}
 </head>
 <body>
 <header>
-  <div class="row"><a class="back" href="/" id="back">← Back</a><h1 id="title">Scene frames</h1></div>
+  <div class="row"><a class="back" href="/" id="back">← Back</a><h1 id="title">Sprite</h1></div>
   <div class="muted" id="info">Loading…</div>
   <div class="muted legend" id="legend" style="display:none"><span class="l1">this marker</span><span class="l2">other markers</span></div>
 </header>
@@ -83,7 +83,7 @@ async function load(){
   if(!SID){ $('#info').textContent='No scene given.'; return; }
   const r=await fetch('/api/scene_frames?id='+encodeURIComponent(SID)); const j=await r.json();
   if(!r.ok){ $('#info').textContent=j.error||'Could not load the scene.'; return; }
-  S.j=j; document.title=j.title+' · frames'; $('#title').textContent=j.title;
+  S.j=j; document.title='Sprite · '+j.title; $('#title').textContent='Sprite · '+j.title;
   const cur=j.markers.find(m=>m.id===MID);
   const T=P.get('t'), E=P.get('e');   // from Sprite search: the matching time span
   S.range=cur?[cur.s, cur.e&&cur.e>cur.s?cur.e:cur.s+20]:(T!=null?[+T, Math.max(+T+0.1, +(E??T))]:null);
@@ -140,7 +140,7 @@ function acts(t){
   const j=S.j;
   const stream=withKey(`${j.stash_url}/scene/${SID}/stream`,j.stream_key);
   const pl=j.player||{}, list=pl.mode==='one'&&PLAYERS[pl.id]?[PLAYERS[pl.id]]:Object.values(PLAYERS);
-  $('#barActs').innerHTML=`<a class="st" href="${j.stash_url}/scenes/${SID}?t=${t}" target="_blank" rel="noopener">Open in Stash ↗</a>`+
+  $('#barActs').innerHTML=`<a class="st" href="${j.stash_url}/scenes/${SID}?t=${t}" target="_blank" rel="noopener">Stash ↗</a>`+
     list.map(p=>`<a class="pl" href="${esc(p.url(stream,t))}">▶ ${p.name}</a>`).join('');
 }
 document.addEventListener('click',e=>{
