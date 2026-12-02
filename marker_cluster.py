@@ -32,6 +32,7 @@ import numpy as np
 import requests
 
 HERE = Path(__file__).resolve().parent
+PRIVACY_JS = HERE / "privacy.js"   # optional, not shipped: blur pictures and names for screenshots
 VERSION = (HERE / "VERSION.txt").read_text(encoding="utf-8").strip() if (HERE / "VERSION.txt").exists() else "dev"
 
 DEFAULT_PARAMS = {
@@ -2252,6 +2253,9 @@ def make_handler(app: App):
                 sys.stderr.write("[http] " + fmt % a + "\n")
 
         def send(self, code, body: bytes, ctype="application/json; charset=utf-8", cache=False):
+            if ctype.startswith("text/html") and PRIVACY_JS.exists():   # developer copy only: blur for screenshots
+                tag = b'<script src="/privacy.js"></script>'
+                body = body.replace(b"</body>", tag + b"</body>", 1) if b"</body>" in body else body + tag
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -2536,6 +2540,8 @@ def make_handler(app: App):
                     return f"/help_img/{mo.group(1)}?v={int(f.stat().st_mtime) if f.exists() else 0}\""
                 page = _re.sub(r'/help_img/([A-Za-z0-9_.-]+\.jpg)"', _ver, (HERE / "help.html").read_text(encoding="utf-8"))
                 return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            if path == "/privacy.js" and PRIVACY_JS.exists():
+                return self.send(200, PRIVACY_JS.read_bytes(), "text/javascript; charset=utf-8")
             if path.startswith("/help_img/"):
                 f = HERE / "help_img" / os.path.basename(path)
                 if f.suffix == ".jpg" and f.exists():

@@ -226,7 +226,7 @@ function render(keep){
         ${s._mk.length?`<span class="bd mk">◆ ${s._mk.length}</span>`:''}${s.rating!=null?`<span class="bd rt">★${s.rating}</span>`:''}
         ${s.dur?`<span class="bd du">${fmt(s.dur)}</span>`:''}</div>
       <div class="t">${esc(s.title||s.file||'Scene '+s.id)}</div>
-      <div class="m">${esc([sortDate(s),s.code,s.studio].filter(Boolean).join(' · '))}</div></button>`).join('')
+      <div class="m">${esc([s.code,(s.performers||[]).join(', '),sortDate(s),s.studio].filter(Boolean).join(' · '))}</div></button>`).join('')
     :(S.j.scenes.length?'<div class="empty">No scenes match.</div>':'');
   const pages=Math.max(1,Math.ceil(S.list.length/60));
   if(S.pg>=pages){ S.pg=pages-1; return render(true); }
