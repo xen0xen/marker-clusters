@@ -1,5 +1,6 @@
 # Builds the four zips and publishes a GitHub Release for the version in VERSION.txt:
-# run it from the Actions tab (Release → Run workflow), or push a tag such as v1.34.0.
+# runs by itself when VERSION.txt changes on main; also from the Actions tab (Release → Run workflow) or a tag such as v1.34.0.
+# If that version already has a release, it does nothing.
 #   marker-cluster-<ver>-<windows|mac>-<dist|update>.zip
 #     -> marker-cluster-<ver>-<sys>-<kind>/marker-cluster/<files>
 # dist includes a blank settings file (made from settings.example.*); update leaves it out.
@@ -9,6 +10,8 @@ name: Release
 on:
   workflow_dispatch:
   push:
+    branches: [main]
+    paths: [VERSION.txt]
     tags: ["v*"]
 
 permissions:
@@ -28,7 +31,7 @@ jobs:
           FILE_VER=$(tr -d '\r\n' < VERSION.txt)
           if [ "$GITHUB_REF_TYPE" = tag ]; then VER="${GITHUB_REF_NAME#v}"; else VER="$FILE_VER"; fi
           if [ "$VER" != "$FILE_VER" ]; then echo "Tag v$VER does not match VERSION.txt ($FILE_VER)"; exit 1; fi
-          if gh release view "v$VER" >/dev/null 2>&1; then echo "Release v$VER already exists"; exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VER" >/dev/null 2>&1; then echo "Release v$VER already exists: nothing to do"; echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; fi
           OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT/stage"
           for sys in windows mac; do
             for kind in dist update; do
@@ -51,6 +54,7 @@ jobs:
           echo "VER=$VER" >> "$GITHUB_ENV"
 
       - name: Publish release
+        if: env.SKIP != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
