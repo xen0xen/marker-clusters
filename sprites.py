@@ -1,0 +1,409 @@
+#!/usr/bin/env python3
+"""
+Vectorize scene sprites (the thumbnail grid Stash generates), to search for timestamps
+
+    python sprites.py scenes                       # get the scene list from Stash (seconds)
+    python sprites.py build --ids-file queue.json  # vectorize only the chosen scenes (skips done ones)
+
+- Each frame's time is read from the VTT generated with the sprite, so scenes with different settings work
+- Vectors per model in cache/sprites/<model>/v/<scene ID>.npz (seconds and float16 vectors)
+- Uses the same image model as the markers (needed to compare with clusters)
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import marker_cluster as mc  # noqa: E402
+from marker_cluster import Stash, FileLock, read_json, write_json, replace_file, log, model_key  # noqa: E402
+
+FIELDS_FULL = "id title code date created_at updated_at play_count last_played_at o_counter rating100 organized"
+FIELDS_BASIC = "id title code date created_at updated_at o_counter rating100 organized"
+SCENE_QUERY = """
+query { findScenes(filter: {per_page: -1}) { count scenes {
+  %FIELDS%
+  files { duration path }
+  paths { screenshot sprite vtt }
+  scene_markers { id }
+  studio { name }
+  performers { id name }
+  tags { id name }
+} } }
+"""
+DEFAULT_SPEED = 35.0   # frames per second (a guess until measured)
+
+
+def root(cache_dir) -> Path:
+    d = Path(cache_dir) / "sprites"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def model_dir(cache_dir, model, pretrained) -> Path:
+    d = root(cache_dir) / model_key(model, pretrained)
+    (d / "v").mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def path_only(url):
+    from urllib.parse import urlparse
+    p = urlparse(url or "")
+    return p.path + (("?" + p.query) if p.query else "")
+
+
+def fetch_scenes(stash: Stash):
+    """Play count / last played exist only in newer Stash, so retry with the basic fields if missing"""
+    try:
+        data = stash.gql(SCENE_QUERY.replace("%FIELDS%", FIELDS_FULL))
+        has_play = True
+    except RuntimeError as e:
+        if "play_count" not in str(e) and "last_played_at" not in str(e):
+            raise
+        data = stash.gql(SCENE_QUERY.replace("%FIELDS%", FIELDS_BASIC))
+        has_play = False
+    out = []
+    for s in data["findScenes"]["scenes"]:
+        files = s.get("files") or []
+        paths = s.get("paths") or {}
+        out.append({
+            "id": str(s["id"]), "title": s.get("title") or "", "date": s.get("date") or "",
+            "code": s.get("code") or "", "updated": (s.get("updated_at") or "")[:19],
+            "added": (s.get("created_at") or "")[:19], "plays": s.get("play_count"),
+            "last": (s.get("last_played_at") or "")[:19] or None,
+            "o": s.get("o_counter") or 0, "rating": s.get("rating100"), "organized": bool(s.get("organized")),
+            "dur": float(files[0].get("duration") or 0) if files else 0.0,
+            "markers": len(s.get("scene_markers") or []),
+            "studio": (s.get("studio") or {}).get("name", ""),
+            "performers": [p["name"] for p in s.get("performers") or []],
+            "pids": [str(p["id"]) for p in s.get("performers") or []],
+            "tags": [t["name"] for t in s.get("tags") or []],
+            "tids": [str(t["id"]) for t in s.get("tags") or []],
+            "shot": path_only(paths.get("screenshot")),
+            "sprite": path_only(paths.get("sprite")), "vtt": path_only(paths.get("vtt")),
+            "file": os.path.basename(files[0].get("path", "")) if files and files[0].get("path") else "",
+        })
+    return out, has_play
+
+
+def cmd_scenes(args):
+    t = time.time()
+    scenes, has_play = fetch_scenes(Stash(args.stash_url, args.api_key))
+    write_json(root(args.cache_dir) / "scenes.json", {"scenes": scenes, "has_play": has_play,
+                                                      "fetched": time.strftime("%Y-%m-%d %H:%M:%S")})
+    log(f"Got {len(scenes)} scenes ({time.time() - t:.1f}s)" + ("" if has_play else " Note: this Stash has no play count / last played"))
+
+
+# ───────────────────────────── VTT ─────────────────────────────
+
+_TIME = re.compile(r"(?:(\d+):)?(\d+):(\d+)(?:[.,](\d+))?")
+
+
+def _sec(t):
+    m = _TIME.fullmatch(t.strip())
+    if not m:
+        raise ValueError(t)
+    h, mi, s, frac = m.groups()
+    return int(h or 0) * 3600 + int(mi) * 60 + int(s) + (float("0." + frac) if frac else 0.0)
+
+
+def parse_vtt(text):
+    """[(start sec, end sec, x, y, w, h)]"""
+    cues, lines = [], [l.strip() for l in text.splitlines()]
+    for i, l in enumerate(lines):
+        if "-->" in l and i + 1 < len(lines):
+            a, b = [x.strip().split(" ")[0] for x in l.split("-->")]
+            m = re.search(r"#xywh=(\d+),(\d+),(\d+),(\d+)", lines[i + 1])
+            if m:
+                cues.append((_sec(a), _sec(b), *[int(x) for x in m.groups()]))
+    return cues
+
+
+# ───────────────────────────── Vectorizing ─────────────────────────────
+
+def cmd_build(args):
+    from PIL import Image
+    r = root(args.cache_dir)
+    lock = FileLock(r / "build.lock")
+    if not lock.acquire():
+        log("Another sprite vectorizing run is in progress. Run again after it finishes.")
+        sys.exit(2)
+    d = model_dir(args.cache_dir, args.model, args.pretrained)
+    idx_path = d / "index.json"
+    index = read_json(idx_path, {})
+    scenes = {s["id"]: s for s in read_json(r / "scenes.json", {}).get("scenes", [])}
+    ids = [str(x) for x in json.loads(Path(args.ids_file).read_text(encoding="utf-8"))]
+    stash = Stash(args.stash_url, args.api_key)
+    log(f"Model: {args.model} / {args.pretrained} · {len(ids)} scenes")
+
+    embedder = None  # load CLIP only if a scene actually needs new vectors
+    t_all, frames_total, t_embed = time.time(), 0, 0.0
+    skipped = missing = 0
+    dirty = False
+    for n, sid in enumerate(ids, 1):
+        s = scenes.get(sid)
+        if not s:
+            continue
+        vtt = stash.get_bytes(s["vtt"]) if s.get("vtt") else None
+        if vtt is None:
+            dirty = True
+            index[sid] = {"missing": True, "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+            missing += 1
+        else:
+            h = hashlib.sha1(vtt).hexdigest()
+            cur = index.get(sid)
+            if not args.force and cur and cur.get("vtt") == h and (d / "v" / f"{sid}.npz").exists():
+                skipped += 1   # done (sprite unchanged)
+            else:
+                dirty = True
+                try:
+                    cues = parse_vtt(vtt.decode("utf-8", "replace"))
+                    data = stash.get_bytes(s["sprite"]) if cues else None
+                    if not cues or data is None:
+                        raise RuntimeError("sprite image or VTT cues missing")
+                    sheet = Image.open(io.BytesIO(data)).convert("RGB")
+                    crops = [sheet.crop((x, y, x + w, y + hh)) for _, _, x, y, w, hh in cues]
+                    t = time.time()
+                    if embedder is None:
+                        embedder = mc.Embedder(args.model, args.pretrained, args.device)
+                    E = np.concatenate([embedder.embed(crops[b:b + args.batch]) for b in range(0, len(crops), args.batch)])
+                    t_embed += time.time() - t
+                    frames_total += len(crops)
+                    tmp = d / "v" / f"{sid}.tmp.npz"
+                    np.savez(tmp, t=np.array([c[0] for c in cues], np.float32), v=E.astype(np.float16))
+                    replace_file(tmp, d / "v" / f"{sid}.npz")
+                    index[sid] = {"vtt": h, "n": len(cues), "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+                except Exception as e:
+                    index[sid] = {"missing": True, "error": str(e)[:200], "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+                    missing += 1
+                    log(f"  ! {sid} {e}")
+        if n % 5 == 0 or n == len(ids):
+            if dirty:
+                write_json(idx_path, index)
+                dirty = False
+            el = time.time() - t_all
+            log(f"  {n}/{len(ids)}  elapsed {el:.0f}s  eta {el / n * (len(ids) - n):.0f}s  ({frames_total} frames)")
+    if dirty or not idx_path.exists():
+        write_json(idx_path, index)
+    if frames_total and t_embed > 0:
+        speed = frames_total / max(time.time() - t_all, 1e-6)   # wall time including downloads
+        sp = read_json(d / "speed.json", {})
+        old = sp.get("img_per_s")
+        sp["img_per_s"] = round(speed if not old else old * 0.5 + speed * 0.5, 2)
+        write_json(d / "speed.json", sp)
+        log(f"Speed: {speed:.1f} frames per second (including downloads)")
+    log(f"Done: {len(ids)} scenes (skipped as done {skipped}, no sprite / failed {missing}, {frames_total} new frames)"
+        f" {time.time() - t_all:.0f}s")
+
+
+# ───────────────────────────── Search ─────────────────────────────
+
+class SpriteIndex:
+    """Holds all vectorized frames (as float16; converted to float32 only for computing)"""
+    def __init__(self, cache_dir, model, pretrained):
+        d = model_dir(cache_dir, model, pretrained)
+        self.index_path = d / "index.json"
+        index = read_json(self.index_path, {})
+        self.mtime = self.index_path.stat().st_mtime if self.index_path.exists() else 0
+        self.scene_ids = []
+        entries = [(sid, info, d / "v" / f"{sid}.npz") for sid, info in index.items()
+                   if not info.get("missing") and (d / "v" / f"{sid}.npz").exists()]
+        # Current index.json already has frame counts. Allocate once and copy one scene at a time.
+        # Legacy/inconsistent counts fall back to the original loader, not a network rebuild.
+        if entries and all(isinstance(info.get("n"), int) and info["n"] > 0 for _, info, _ in entries):
+            total = sum(info["n"] for _, info, _ in entries)
+            try:
+                with np.load(entries[0][2]) as z:
+                    dim = z["v"].shape[1]
+                self.V = np.empty((total, dim), np.float16)
+                self.t = np.empty(total, np.float32)
+                self.scene = np.empty(total, np.int32)
+                self.frame = np.empty(total, np.int32)
+                offset = 0
+                bounds = [0]
+                for k, (sid, info, f) in enumerate(entries):
+                    with np.load(f) as z:
+                        v, t = z["v"], z["t"]
+                    n = info["n"]
+                    if len(t) != n or v.shape != (n, dim) or v.dtype != np.float16 or t.dtype != np.float32:
+                        raise ValueError("Sprite count mismatch")
+                    end = offset + n
+                    self.V[offset:end] = v; self.t[offset:end] = t
+                    self.scene[offset:end] = k; self.frame[offset:end] = np.arange(n, dtype=np.int32)
+                    self.scene_ids.append(sid); bounds.append(end); offset = end
+                self._bounds = np.asarray(bounds, dtype=np.int64)
+                return
+            except ValueError:
+                for key in ("V", "t", "scene", "frame"):
+                    self.__dict__.pop(key, None)
+                self.scene_ids = []
+        vs, ts, sc, fn, bounds = [], [], [], [], [0]
+        for sid, info, f in entries:
+            with np.load(f) as z:
+                v, t = z["v"], z["t"]
+            if not len(t): continue
+            k = len(self.scene_ids); self.scene_ids.append(sid)
+            vs.append(v); ts.append(t); sc.append(np.full(len(t), k, np.int32))
+            fn.append(np.arange(len(t), dtype=np.int32)); bounds.append(bounds[-1]+len(t))
+        if vs:
+            self.V = np.concatenate(vs); self.t = np.concatenate(ts)
+            self.scene = np.concatenate(sc); self.frame = np.concatenate(fn)
+        else:
+            self.V = np.zeros((0, 1), np.float16)
+            self.t = self.scene = self.frame = np.zeros(0)
+        self._bounds = np.asarray(bounds, dtype=np.int64)
+
+    def scene_bounds(self):
+        if not hasattr(self, "_bounds"):
+            self._bounds = (np.r_[0, np.flatnonzero(np.diff(self.scene)) + 1, len(self.V)]
+                            if len(self.V) else np.array([0], dtype=np.int64))
+        return self._bounds
+
+    def score(self, Q, QF=None, N=None, NF=None, match="mean", neg_weight=0.5, chunk=20000, exclude_scenes=()):
+        """Score eligible frames only, preserving old Average/Any and flip semantics.
+        Convert a frame block to float32 once for both positive and negative comparisons.
+        """
+        def prepare(M, MF):
+            if M is None or not len(M): return None
+            if match != "max" and MF is None: return (M.mean(axis=0), 0, len(M))
+            A = M if MF is None else np.concatenate([M[:, None, :], MF], axis=1).reshape(-1, M.shape[1])
+            return A, 1 if MF is None else 4, len(M)
+        def aggregate(V, prep):
+            A, groups, count = prep
+            if groups == 0: return V @ A
+            val = np.full(len(V), -np.inf if match == "max" else 0, np.float32)
+            for j in range(0, count, 64):
+                S = V @ A[j*groups:min(j+64,count)*groups].T
+                if groups != 1: S = S.reshape(len(V), -1, groups).max(axis=2)
+                if match == "max": np.maximum(val, S.max(axis=1), out=val)
+                else: val += S.sum(axis=1)
+            return val if match == "max" else val / count
+        pos, neg = prepare(Q, QF), prepare(N, NF)
+        # No-flip Average: combine positive and negative centroids before the single matrix-vector product.
+        if neg is not None and pos[1] == neg[1] == 0:
+            pos = (pos[0]-neg_weight*neg[0], 0, pos[2]); neg = None
+        out = np.full(len(self.V), -np.inf, np.float32)
+        ex = set(exclude_scenes)
+        bounds = self.scene_bounds()
+        # Coalesce neighbouring eligible scenes: avoid thousands of tiny BLAS calls.
+        spans = []
+        for i, sid in enumerate(self.scene_ids):
+            if sid in ex: continue
+            lo, hi = int(bounds[i]), int(bounds[i+1])
+            if spans and spans[-1][1] == lo: spans[-1] = (spans[-1][0], hi)
+            else: spans.append((lo, hi))
+        for lo, hi in spans:
+            for i in range(lo, hi, chunk):
+                end = min(i+chunk, hi); V = self.V[i:end].astype(np.float32)
+                val = aggregate(V, pos)
+                if neg is not None: val -= neg_weight * aggregate(V, neg)
+                out[i:end] = val
+        return out
+
+    def segments(self, score, k=60, per_scene=3, exclude_scenes=(), pool=4000):
+        """Collect high-scoring frames, merging adjacent frames of the same scene into one segment"""
+        if not len(score):
+            return []
+        exs = set(exclude_scenes)
+        ex = {i for i, sid in enumerate(self.scene_ids) if sid in exs}
+        # Select only the top pool eligible rows in linear time, then sort those rows.
+        # Deterministic tie policy: lower frame row first (the old quicksort order was unspecified).
+        eligible = np.arange(len(score)) if not ex else np.flatnonzero(~np.isin(self.scene, list(ex)))
+        if not len(eligible): return []
+        vals = score[eligible]
+        if len(vals) > pool:
+            boundary = np.partition(vals, len(vals)-pool)[len(vals)-pool]
+            above = np.flatnonzero(vals > boundary)
+            ties = np.flatnonzero(vals == boundary)[:pool-len(above)]
+            eligible = eligible[np.concatenate((above, ties))]
+        order = eligible[np.lexsort((eligible, -score[eligible]))]
+        picked = {}
+        for i in order:
+            s_i = int(self.scene[i])
+            picked.setdefault(s_i, []).append(int(i))
+        segs = []
+        for s_i, rows in picked.items():
+            rows.sort(key=lambda r: self.frame[r])
+            cur = [rows[0]]
+            for r in rows[1:]:
+                if self.frame[r] == self.frame[cur[-1]] + 1:
+                    cur.append(r)
+                else:
+                    segs.append((s_i, cur))
+                    cur = [r]
+            segs.append((s_i, cur))
+        out = []
+        for s_i, rows in segs:
+            best = max(rows, key=lambda r: score[r])
+            out.append({"scene_id": self.scene_ids[s_i], "score": round(float(score[best]), 3),
+                        "t": float(self.t[best]), "start": float(self.t[rows[0]]), "end": float(self.t[rows[-1]]),
+                        "frame": int(self.frame[best]), "frames": len(rows)})
+        out.sort(key=lambda x: -x["score"])
+        cnt, res = {}, []
+        for x in out:
+            if cnt.get(x["scene_id"], 0) >= per_scene:
+                continue
+            cnt[x["scene_id"]] = cnt.get(x["scene_id"], 0) + 1
+            res.append(x)
+            if len(res) >= k:
+                break
+        return res
+
+
+
+
+def scene_results(index: "SpriteIndex", order, k=60, exclude_scenes=(), scores=None):
+    """Without a cluster: one entry per scene (a middle frame), in the given order"""
+    exs = set(exclude_scenes)
+    bounds = index.scene_bounds()
+    pos = {sid: k_ for k_, sid in enumerate(index.scene_ids)}
+    out = []
+    for sid in order:
+        s_i = pos.get(sid)
+        if s_i is None or sid in exs:
+            continue
+        mid = (int(bounds[s_i]) + int(bounds[s_i+1])) // 2
+        out.append({"scene_id": sid, "score": round(float(scores.get(sid, 0)), 3) if scores else None,
+                    "t": float(index.t[mid]), "start": float(index.t[mid]), "end": float(index.t[mid]),
+                    "frame": int(index.frame[mid]), "frames": 1})
+        if len(out) >= k:
+            break
+    return out
+
+
+def status(cache_dir, model, pretrained):
+    d = model_dir(cache_dir, model, pretrained)
+    return read_json(d / "index.json", {}), read_json(d / "speed.json", {}).get("img_per_s") or DEFAULT_SPEED
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Sprite vectorizing")
+    ap.add_argument("--stash-url", default=os.environ.get("STASH_URL", "http://localhost:9999"))
+    ap.add_argument("--api-key", default=os.environ.get("STASH_API_KEY"))
+    ap.add_argument("--cache-dir", default=str(HERE / "cache"))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("scenes").set_defaults(func=cmd_scenes)
+    b = sub.add_parser("build")
+    b.add_argument("--ids-file", required=True)
+    b.add_argument("--model", default=mc.DEFAULT_MODEL[0])
+    b.add_argument("--pretrained", default=mc.DEFAULT_MODEL[1])
+    b.add_argument("--device", default="auto")
+    b.add_argument("--batch", type=int, default=64)
+    b.add_argument("--force", action="store_true", help="re-process even if done and unchanged")
+    b.set_defaults(func=cmd_build)
+    args = ap.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

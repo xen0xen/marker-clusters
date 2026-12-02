@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scene frames</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1f;--sub:#6b6b70;--line:#e3e1dc;--chip:#efede8;--acc:#2f6fd6;--acc-ink:#fff;--hl:#e8a317}
+@media (prefers-color-scheme:dark){:root{--bg:#161617;--panel:#212123;--ink:#ececee;--sub:#9a9aa0;--line:#333336;--chip:#2a2a2d;--acc:#6ea1ff;--acc-ink:#0b1730;--hl:#f0b43a}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+header .row{display:flex;align-items:center;gap:8px}
+header a.back{color:var(--acc);text-decoration:none;font-size:14px;white-space:nowrap}
+header h1{font-size:16px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muted{color:var(--sub);font-size:13px}
+main{padding:10px 12px 120px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.fr{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--chip);border-radius:8px;cursor:pointer;border:0;padding:0;display:block}
+.fr div{position:absolute;left:0;top:0;transform-origin:0 0;background-repeat:no-repeat}
+.fr .tm{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;padding:1px 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+.fr .mk{position:absolute;left:4px;top:4px;max-width:calc(100% - 8px);background:rgba(0,0,0,.62);color:#fff;font-size:11px;padding:1px 6px;border-radius:6px;
+  white-space:nowrap;display:flex;gap:4px;align-items:center}
+.fr .mk .nm{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fr .mk .more{flex:none;font-weight:600;font-size:10px;opacity:.85}
+.mks{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.mks button{all:unset;cursor:pointer;font-size:13px;padding:3px 0;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mks button .tt{color:var(--sub);font-variant-numeric:tabular-nums;margin-right:6px}
+.mks button.on{color:var(--acc)}
+.fr::after{content:"";position:absolute;inset:0;border-radius:8px;pointer-events:none;z-index:3}
+.fr.in::after{box-shadow:inset 0 0 0 3px var(--hl)}
+.fr.in .mk.cur{background:var(--hl);color:#000}
+.fr.sel::after{box-shadow:inset 0 0 0 3px var(--acc)}
+.fr .mk,.fr .tm{z-index:2}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:none}
+.bar.on{display:block}
+.bar .t{font-weight:600;font-variant-numeric:tabular-nums}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acts a{flex:1;min-width:120px;text-align:center;text-decoration:none;padding:9px 10px;border-radius:10px;font-size:14px}
+.acts a.st{background:var(--acc);color:var(--acc-ink)}
+.acts a.pl{background:var(--chip);color:var(--ink)}
+.empty{padding:40px 10px;text-align:center;color:var(--sub)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.legend .l1::before{background:var(--hl)}
+.legend .l2::before{background:rgba(0,0,0,.62)}
+/* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  main{max-width:1680px;margin:0 auto;padding:14px 24px 120px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+}
+</style>
+<script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+</head>
+<body>
+<header>
+  <div class="row"><a class="back" href="/" id="back">← Back</a><h1 id="title">Scene frames</h1></div>
+  <div class="muted" id="info">Loading…</div>
+  <div class="muted legend" id="legend" style="display:none"><span class="l1">this marker</span><span class="l2">other markers</span></div>
+</header>
+<main><div class="grid" id="grid"></div></main>
+<div class="bar" id="bar"><div class="t" id="barT"></div><div class="mks" id="barMk"></div><div class="acts" id="barActs"></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const P=new URLSearchParams(location.search), SID=P.get('id'), MID=P.get('m');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
+// external players (called the same way as on the main page; Stashy first)
+const PLAYERS={stashy:{name:'Stashy',url:(u,t)=>`stashy://scene/${encodeURIComponent(SID)}?t=${Math.max(0,Math.floor(t))}`},
+  infuse:{name:'Infuse',url:(u,t)=>`infuse://x-callback-url/play?url=${encodeURIComponent(u)}&position=${Math.max(0,Math.floor(t))}`},
+  vlc:{name:'VLC',url:u=>`vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(u)}`},
+  nplayer:{name:'nPlayer',url:u=>`nplayer-${encodeURI(u)}`},
+  iina:{name:'IINA',url:u=>`iina://weblink?url=${encodeURIComponent(u)}&new_window=1`},
+  potplayer:{name:'PotPlayer',url:(u,t)=>{const ms=Math.round(t*1000),p=n=>String(n).padStart(2,'0');return `potplayer://${encodeURI(u)} /seek=${p(Math.floor(ms/36e5))}:${p(Math.floor(ms%36e5/6e4))}:${p(Math.floor(ms%6e4/1e3))}.${String(ms%1e3).padStart(3,'0')}`;}},
+  mpchc:{name:'MPC-HC',url:u=>`mpc-hc://${u}`}};
+const withKey=(url,key)=>key?url+(url.includes('?')?'&':'?')+'apikey='+encodeURIComponent(key):url;
+const S={};
+if(document.referrer && new URL(document.referrer).origin===location.origin) $('#back').onclick=e=>{ e.preventDefault(); history.back(); };
+
+async function load(){
+  if(!SID){ $('#info').textContent='No scene given.'; return; }
+  const r=await fetch('/api/scene_frames?id='+encodeURIComponent(SID)); const j=await r.json();
+  if(!r.ok){ $('#info').textContent=j.error||'Could not load the scene.'; return; }
+  S.j=j; document.title=j.title+' · frames'; $('#title').textContent=j.title;
+  const cur=j.markers.find(m=>m.id===MID);
+  const T=P.get('t'), E=P.get('e');   // from Sprite search: the matching time span
+  S.range=cur?[cur.s, cur.e&&cur.e>cur.s?cur.e:cur.s+20]:(T!=null?[+T, Math.max(+T+0.1, +(E??T))]:null);
+  if(!j.has_sprite){
+    $('#info').textContent=`${fmt(j.dur)} · ${j.markers.length} markers`;
+    $('#grid').innerHTML=`<div class="empty">This scene has no sprite yet. Generate sprites in Stash (Settings → Tasks → Generate → Sprites), then reload.</div>`;
+    return;
+  }
+  const step=j.cues.length>1?j.cues[1][0]-j.cues[0][0]:0;
+  $('#info').textContent=`${fmt(j.dur)} · ${j.cues.length} frames${step?` every ${Math.round(step)} s`:''} · ${j.markers.length} marker${j.markers.length===1?'':'s'}${j.studio?' · '+j.studio:''}${cur?` · marker at ${fmt(cur.s)}`:T!=null?` · match at ${fmt(+T)}`:''}`;
+  $('#legend').style.display=cur||T!=null||j.markers.length?'':'none';
+  if(!cur&&T!=null) document.querySelector('#legend .l1').textContent='the match';
+  const sprite=`/sprite/${encodeURIComponent(SID)}.jpg?v=${j.sv||0}`;
+  // which markers start inside each frame's time span; markers outside every frame go to the nearest one
+  const mk=j.cues.map(()=>[]);
+  for(const m of j.markers){
+    let k=j.cues.findIndex(c=>m.s>=c[0]&&m.s<c[1]);
+    if(k<0&&j.cues.length){ k=0; j.cues.forEach((c,i)=>{ const d=x=>m.s<x[0]?x[0]-m.s:Math.max(0,m.s-x[1]); if(d(c)<d(j.cues[k])) k=i; }); }
+    if(k>=0) mk[k].push(m);
+  }
+  mk.forEach(a=>a.sort((x,y)=>(y.id===MID)-(x.id===MID)||x.s-y.s));   // the open marker first, then by time
+  S.mk=mk;
+  $('#grid').innerHTML=j.cues.map((c,i)=>{
+    const inR=S.range&&c[1]>S.range[0]&&c[0]<S.range[1];
+    const m=mk[i][0], n=mk[i].length;
+    const lab=m?`<span class="mk ${m.id===MID?'cur':''}"><span class="nm">${esc(m.t||'marker')} · ${fmt(m.s)}</span>${n>1?`<span class="more">+${n-1}</span>`:''}</span>`:'';
+    return `<button class="fr ${inR?'in':''}" data-i="${i}" aria-label="Frame at ${fmt(c[0])}">
+      <div style="background-image:url('${sprite}');background-position:-${c[2]}px -${c[3]}px;width:${c[4]}px;height:${c[5]}px"></div>
+      ${lab}<span class="tm">${fmt(c[0])}</span></button>`;
+  }).join('');
+  fit();
+  if(S.range&&!document.querySelector('.fr.in')){   // marker outside the sprite's frames: mark the nearest one
+    let best=0; j.cues.forEach((c,i)=>{ if(Math.abs(c[0]-S.range[0])<Math.abs(j.cues[best][0]-S.range[0])) best=i; });
+    document.querySelector(`.fr[data-i="${best}"]`).classList.add('in');
+  }
+  const first=document.querySelector('.fr.in');
+  if(first) setTimeout(()=>first.scrollIntoView({block:'center'}),50);
+}
+function fit(){   // scale each sprite frame to its tile
+  document.querySelectorAll('.fr').forEach(f=>{ const d=f.firstElementChild; const w=parseFloat(d.style.width)||160;
+    d.style.transform=`scale(${f.clientWidth/w})`; });
+}
+function pick(i){
+  const j=S.j, c=j.cues[i], t=Math.floor(c[0]);
+  document.querySelectorAll('.fr.sel').forEach(x=>x.classList.remove('sel'));
+  document.querySelector(`.fr[data-i="${i}"]`).classList.add('sel');
+  $('#barT').textContent=`${fmt(t)}${S.range&&c[1]>S.range[0]&&c[0]<S.range[1]?' · inside this marker':''}`;
+  const ms=S.mk[i]||[];
+  $('#barMk').innerHTML=ms.length>1?ms.map(m=>`<button data-t="${Math.floor(m.s)}" class="${m.id===MID?'on':''}"><span class="tt">${fmt(m.s)}</span>${esc(m.t||'marker')}</button>`).join(''):'';
+  acts(t);
+  $('#bar').classList.add('on');
+}
+function acts(t){
+  const j=S.j;
+  const stream=withKey(`${j.stash_url}/scene/${SID}/stream`,j.stream_key);
+  const pl=j.player||{}, list=pl.mode==='one'&&PLAYERS[pl.id]?[PLAYERS[pl.id]]:Object.values(PLAYERS);
+  $('#barActs').innerHTML=`<a class="st" href="${j.stash_url}/scenes/${SID}?t=${t}" target="_blank" rel="noopener">Open in Stash ↗</a>`+
+    list.map(p=>`<a class="pl" href="${esc(p.url(stream,t))}">▶ ${p.name}</a>`).join('');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('#barMk button');
+  if(b){ const t=+b.dataset.t; document.querySelectorAll('#barMk button').forEach(x=>x.classList.toggle('on',x===b));
+    $('#barT').textContent=fmt(t); acts(t); return; }
+  const f=e.target.closest('.fr'); if(f) pick(+f.dataset.i); });
+addEventListener('resize',fit);
+load();
+</script>
+</body>
+</html>

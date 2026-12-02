@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sprite search prep</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--ok:#2e8b57;--warn:#c2571a;--radius:12px}
+@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--chip:#2a2a2a;--ok:#5cc28a;--warn:#f08a4b}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 14px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{font-size:16px;margin:0;flex:1;line-height:1.2}
+.bar a{color:var(--acc);text-decoration:none;font-size:14px}
+.stat{font-size:12px;color:var(--sub);margin-top:2px}
+.lead{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.35}
+main{padding:12px 14px 60px;max-width:1000px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.tools:last-child{margin-bottom:0}
+.lab{font-size:12px;color:var(--sub)}
+.pair{display:inline-flex;align-items:center;gap:6px}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 9px;border-radius:8px;font-size:13px;color:var(--sub)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+select,input[type=text],input[type=number]{min-width:0;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:16px}
+input[type=number]{width:90px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;font-size:14px}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.btn[disabled]{opacity:.45}
+.muted{color:var(--sub);font-size:13px}
+.sum{font-size:14px;margin:2px 0 8px}
+.sum b{font-variant-numeric:tabular-nums}
+pre.log{font-size:12px;color:var(--sub);white-space:pre-wrap;max-height:140px;overflow:auto;margin:8px 0 0}
+.row{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px;margin-bottom:6px;align-items:center}
+.row img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:var(--chip);flex:none}
+.row .b{min-width:0;flex:1}
+.row .t{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .m{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .k{font-size:11px;padding:2px 7px;border-radius:999px;flex:none;border:1px solid var(--line);color:var(--sub)}
+.row .k.done{color:var(--ok);border-color:var(--ok)}
+.row .k.missing{color:var(--warn);border-color:var(--warn)}
+.row .n{font-size:11px;color:var(--sub);width:22px;text-align:right;flex:none;font-variant-numeric:tabular-nums}
+.row{cursor:pointer;align-items:flex-start}
+.row .ra{display:none;gap:6px;margin-top:6px;flex-wrap:wrap}
+.row.open .ra{display:flex}
+.row .ra .btn{font-size:12px;padding:5px 9px;text-decoration:none;color:var(--ink)}
+.empty{text-align:center;color:var(--sub);padding:30px 0}
+.pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
+.pager:empty{display:none}
+.pager button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+.pager button[disabled]{opacity:.4;cursor:default}
+.pager select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
+</style>
+<script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+</head>
+<body>
+<header>
+  <div class="bar"><a href="/">← Markers</a><h1>Sprite search prep</h1><a href="/find">Search</a><button class="btn" id="refresh" title="Get the video list from Stash again">Refresh</button></div>
+  <div class="lead">Turns every sprite frame into an image vector, so Sprite search can find similar frames anywhere in whole videos.</div>
+  <div class="stat" id="stat">Loading…</div>
+</header>
+<main>
+  <div class="card">
+    <div class="tools">
+      <div class="seg" id="st">
+        <button data-s="todo" class="on">Not done</button>
+        <button data-s="done">Done</button>
+        <button data-s="missing">No sprite</button>
+        <button data-s="all">All</button>
+      </div>
+    </div>
+    <div class="tools">
+      <span class="pair"><span class="lab">Markers</span>
+      <select id="mk"><option value="">Any</option><option value="0">None</option><option value="1">1+</option><option value="5">5+</option><option value="10">10+</option></select></span>
+      <span class="pair play"><span class="lab">Plays</span>
+      <select id="pl"><option value="">Any</option><option value="0">0</option><option value="1">≤1</option><option value="3">≤3</option></select></span>
+      <span class="pair play"><span class="lab">Last played</span>
+      <select id="lp"><option value="">Any</option><option value="never">Never</option><option value="30">30+ days ago</option><option value="90">90+ days ago</option><option value="365">1+ year ago</option></select></span>
+    </div>
+    <div class="tools">
+      <input type="text" id="q" placeholder="Title, studio, performer, file" autocomplete="off" style="flex:1;min-width:150px">
+      <select id="sort">
+        <option value="added_desc">Added · newest</option>
+        <option value="added_asc">Added · oldest</option>
+        <option value="last_asc" class="play">Last played · oldest (never first)</option>
+        <option value="plays_asc" class="play">Plays · fewest</option>
+        <option value="markers_desc">Markers · most</option>
+        <option value="markers_asc">Markers · fewest</option>
+        <option value="o_desc">O count · most</option>
+        <option value="rating_desc">Rating · highest</option>
+        <option value="dur_desc">Length · longest</option>
+        <option value="dur_asc">Length · shortest</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="sum" id="sum"></div>
+    <div class="tools">
+      <span class="lab">Vectorize the top</span>
+      <input type="number" id="n" value="200" min="1" step="50">
+      <span class="lab">scenes of this list</span>
+      <select id="doneMode" title="What to do with scenes that are already vectorized">
+        <option value="skip">Skip done</option>
+        <option value="recheck">Re-check done (redo if sprite changed)</option>
+        <option value="force">Redo done</option>
+      </select>
+      <button class="btn pri" id="run">Start</button>
+      <button class="btn" id="stop" style="display:none">Stop</button>
+    </div>
+    <div class="muted" id="jobStat"></div>
+    <pre class="log" id="jobLog" style="display:none"></pre>
+  </div>
+
+  <div id="list"></div>
+  <div class="pager" id="pager"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const S={scenes:[],status:{},frames:{},speed:35,stash:'',key:'',st:'todo',rows:[],shown:0,hasPlay:true};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j;
+}
+const fmtDur=s=>{s=Math.round(s||0);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}h${String(m).padStart(2,'0')}m`:`${m}m`;};
+const fmtTime=s=>{s=Math.round(s);if(s<90)return `${s}s`;const m=Math.round(s/60);return m<90?`${m} min`:`${(m/60).toFixed(1)} h`;};
+const statusOf=sc=>S.status[sc.id]||'todo';
+// actual frame count if done; otherwise an estimate from the current Stash setting (every 30 s, 10–500 frames)
+const framesOf=sc=>S.frames[sc.id] || Math.min(500,Math.max(10,Math.round((sc.dur||0)/30)));
+
+async function load(){
+  const j=await api('/api/sprites/state');
+  S.scenes=j.scenes; S.status=j.status; S.frames=j.frames; S.speed=j.speed; S.stash=j.stash_url; S.key=j.stream_key; S.hasPlay=j.has_play;
+  for(const sc of S.scenes) sc._q=[sc.title,sc.studio,sc.file,...sc.performers].join(' ').normalize('NFKC').toLowerCase();
+  document.querySelectorAll('.play').forEach(e=>e.style.display=S.hasPlay?'':'none');  // hide play-count items on older Stash
+  const done=Object.values(S.status).filter(x=>x==='done').length;
+  $('#stat').textContent = S.scenes.length
+    ? `${S.scenes.length} scenes · ${done} vectorized · model ${j.model} · list fetched ${j.fetched||'-'}`
+    : 'No scene list yet. Tap Refresh.';
+  renderJob(j.job); if(j.job.running) poll();
+  render();
+}
+function filtered(){
+  const q=$('#q').value.normalize('NFKC').toLowerCase().trim(), mk=$('#mk').value, pl=$('#pl').value, lp=$('#lp').value;
+  const now=Date.now();
+  let rows=S.scenes.filter(sc=>{
+    const st=statusOf(sc);
+    if(S.st!=='all' && st!==S.st) return false;
+    if(mk!=='' && (mk==='0' ? sc.markers>0 : sc.markers<Number(mk))) return false;
+    if(S.hasPlay && pl!=='' && (sc.plays??0)>Number(pl)) return false;
+    if(S.hasPlay && lp){ if(lp==='never'){ if(sc.last) return false; }
+      else if(sc.last && (now-Date.parse(sc.last))/864e5 < Number(lp)) return false; }
+    if(q && !sc._q.includes(q)) return false;
+    return true;
+  });
+  const [k,dir]=$('#sort').value.split('_'), sign=dir==='asc'?1:-1;
+  const val={added:sc=>sc.added||'', last:sc=>sc.last||'', plays:sc=>sc.plays??0, markers:sc=>sc.markers, o:sc=>sc.o,
+             rating:sc=>sc.rating??-1, dur:sc=>sc.dur}[k];
+  rows.sort((a,b)=>{const x=val(a),y=val(b); return (x<y?-1:x>y?1:0)*sign || (b.added>a.added?1:-1);});
+  return rows;
+}
+function render(){
+  S.rows=filtered(); S.pg=0; page(); summary();
+  if(!S.rows.length) $('#list').innerHTML='<div class="empty">No scenes match</div>';
+}
+function pick(n){   // what to run; doneMode decides whether done scenes are included
+  const mode=$('#doneMode').value;
+  return S.rows.slice(0,n).filter(sc=>mode!=='skip' || statusOf(sc)!=='done');
+}
+function summary(){
+  const n=Math.max(1,Number($('#n').value)||1), top=pick(n);
+  const fr=top.reduce((a,sc)=>a+framesOf(sc),0);
+  const recheck=$('#doneMode').value==='recheck', nd=top.filter(sc=>statusOf(sc)==='done').length;
+  const frEst=recheck ? top.filter(sc=>statusOf(sc)!=='done').reduce((a,sc)=>a+framesOf(sc),0) : fr;
+  $('#sum').innerHTML=`<b>${S.rows.length}</b> scenes in this list · top ${Math.min(n,S.rows.length)}: <b>${top.length}</b> to process${nd?` (${nd} done${recheck?', redone only if changed':''})`:''}, ≈ <b>${frEst.toLocaleString()}</b> frames, ≈ <b>${fmtTime(frEst/S.speed)}</b>`;
+  $('#run').disabled=!top.length;
+}
+function row(sc,i){
+  const st=statusOf(sc), meta=[sc.studio, sc.added?`added ${sc.added.slice(0,10)}`:'', S.hasPlay?`▶ ${sc.plays??0}`:'',
+    S.hasPlay&&sc.last?`last ${sc.last.slice(0,10)}`:'', fmtDur(sc.dur), `${sc.markers} mk`, sc.rating!=null?`★${(sc.rating/20).toFixed(1)}`:''].filter(Boolean).join(' · ');
+  const label={done:`✓ ${S.frames[sc.id]||''}`,missing:'No sprite',todo:`≈${framesOf(sc)}`}[st];
+  return `<div class="row"><span class="n">${i+1}</span><img loading="lazy" src="${S.stash}/scene/${sc.id}/screenshot${S.key?`?apikey=${encodeURIComponent(S.key)}`:''}" alt="" onerror="this.style.visibility='hidden'">
+    <div class="b"><div class="t">${esc(sc.title||sc.file||sc.id)}</div><div class="m">${esc(meta)}</div>
+      <div class="ra"><button class="btn" data-redo="${sc.id}">${st==='done'?'Redo this scene':'Vectorize this scene'}</button>
+        <a class="btn" href="${S.stash}/scenes/${sc.id}" target="_blank" rel="noopener">Open in Stash ↗</a></div></div>
+    <span class="k ${st}">${label}</span></div>`;
+}
+/* Pages instead of an ever-longer list: only one page of pictures is in the page at a time */
+function pager(el,page,pages,go){
+  if(pages<=1){ el.innerHTML=''; return; }
+  el.innerHTML=`<button data-pg="${page-1}" ${page?'':'disabled'}>‹ Prev</button><select aria-label="Page">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===page?'selected':''}>${i+1}</option>`).join('')}</select><span style="color:var(--sub)">of ${pages}</span><button data-pg="${page+1}" ${page<pages-1?'':'disabled'}>Next ›</button>`;
+  const to=p=>{ go(p); const y=el.parentElement.getBoundingClientRect().top+scrollY-80; if(scrollY>y) scrollTo(0,Math.max(0,y)); };
+  el.onclick=e=>{ const b=e.target.closest('[data-pg]'); if(b&&!b.disabled) to(+b.dataset.pg); };
+  el.querySelector('select').onchange=e=>to(+e.target.value);
+}
+function page(){
+  const pages=Math.max(1,Math.ceil(S.rows.length/100)); S.pg=Math.min(S.pg||0,pages-1); const off=S.pg*100;
+  $('#list').innerHTML=S.rows.slice(off,off+100).map((sc,j)=>row(sc,off+j)).join('');
+  pager($('#pager'),S.pg,pages,p=>{ S.pg=p; page(); });
+}
+
+function renderJob(f){
+  if(!f) return;
+  $('#run').disabled=f.running||$('#run').disabled; $('#stop').style.display=f.running?'':'none';
+  const lg=$('#jobLog'); if(f.lines&&f.lines.length){ lg.style.display=''; lg.textContent=f.lines.join('\n'); lg.scrollTop=lg.scrollHeight; }
+  let st='';
+  if(f.running) st=f.progress?`Running… ${f.progress[0]} / ${f.progress[1]} scenes (${Math.round(f.progress[0]/f.progress[1]*100)}%) · started ${f.started}`:`Running… started ${f.started}`;
+  else if(f.ended) st=f.code===0?`Finished at ${f.ended}`:f.code===2?'Another run is already going.':`Stopped at ${f.ended} (code ${f.code}). Progress so far is kept.`;
+  $('#jobStat').textContent=st;
+}
+let pt; async function poll(){
+  clearTimeout(pt);
+  try{ const j=await api('/api/sprites/state'); renderJob(j.job);
+    S.status=j.status; S.frames=j.frames; S.speed=j.speed;
+    if(j.job.running){ pt=setTimeout(poll,2000); return; }
+    load();
+  }catch(e){ pt=setTimeout(poll,3000); }
+}
+/* Remember filters, sort and run options on this device (restored after a reload) */
+const MEM={k:'mc.sprites', all(){ try{ return JSON.parse(localStorage.getItem(this.k)||'{}'); }catch(e){ return {}; } },
+  set(n,v){ try{ const o=this.all(); o[n]=v; localStorage.setItem(this.k,JSON.stringify(o)); }catch(e){} }};
+{ const mem=MEM.all();
+  for(const id of ['mk','pl','lp','sort','q','n','doneMode']) if(mem[id]!=null && $('#'+id)){
+    const el=$('#'+id); if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===mem[id])) el.value=mem[id]; }
+  if(mem.st){ S.st=mem.st; document.querySelectorAll('#st button').forEach(x=>x.classList.toggle('on',x.dataset.s===S.st)); }
+  for(const ev of ['input','change']) document.addEventListener(ev,e=>{ if(['mk','pl','lp','sort','q','n','doneMode'].includes(e.target.id)) MEM.set(e.target.id,e.target.value); }); }
+document.addEventListener('click',e=>{
+  const b=e.target.closest('#st button'); if(b){ S.st=b.dataset.s; MEM.set('st',S.st); document.querySelectorAll('#st button').forEach(x=>x.classList.toggle('on',x===b)); render(); }
+});
+['mk','pl','lp','sort'].forEach(id=>$('#'+id).onchange=render);
+let qt; $('#q').addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(render,150); });
+$('#n').addEventListener('input',summary);
+$('#doneMode').onchange=summary;
+async function start(ids, force, label){
+  try{ renderJob(await api('/api/sprites/build',{ids,force})); poll(); window.scrollTo(0,0); }catch(e){ alert(e.message); }
+}
+$('#run').onclick=async()=>{
+  const n=Math.max(1,Number($('#n').value)||1), top=pick(n), ids=top.map(sc=>sc.id), force=$('#doneMode').value==='force';
+  const fr=top.reduce((a,sc)=>a+framesOf(sc),0);
+  if(!ids.length) return;
+  if(!confirm(`Process ${ids.length} scenes (≈ ${fr.toLocaleString()} frames at most, ≈ ${fmtTime(fr/S.speed)})? You can stop any time; finished scenes are kept.`)) return;
+  start(ids, force);
+};
+document.addEventListener('click',e=>{   // redo a single scene
+  const rd=e.target.closest('[data-redo]'); if(rd){ e.stopPropagation();
+    if(confirm('Re-download and re-vectorize this scene\'s sprite?')) start([rd.dataset.redo], true); return; }
+  const r=e.target.closest('.row'); if(r && !e.target.closest('a')) r.classList.toggle('open');
+});
+$('#stop').onclick=async()=>{ if(!confirm('Stop? Finished scenes are kept.')) return; await api('/api/sprites/stop',{}); setTimeout(poll,800); };
+$('#refresh').onclick=async()=>{ const b=$('#refresh'); b.disabled=true; b.textContent='Refreshing…';
+  try{ await api('/api/sprites/refresh',{}); await load(); }catch(e){ alert(e.message); } b.disabled=false; b.textContent='Refresh'; };
+load();
+</script>
+</body>
+</html>

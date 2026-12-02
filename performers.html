@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Performers</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--warn:#c2571a;--radius:12px}
+@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--chip:#2a2a2a;--warn:#f08a4b}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 14px 0;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar a{color:var(--acc);text-decoration:none;font-size:14px;white-space:nowrap}
+.bar .btn{white-space:nowrap;flex:0 0 auto}
+@media (max-width:374px){.bar{gap:8px}.bar a{font-size:13px}}
+.stat{font-size:12px;color:var(--sub);margin:2px 0 6px}
+nav{display:flex;gap:4px}
+nav button{flex:1;border:0;background:none;padding:10px 0;border-bottom:2px solid transparent;color:var(--sub);font-weight:600}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:none;padding:6px 9px;border-radius:8px;font-size:13px;color:var(--sub)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg button[disabled]{opacity:.35}
+select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:16px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;font-size:14px}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.muted{color:var(--sub);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.pc{border:0;padding:0;background:var(--panel);border-radius:10px;overflow:hidden;text-align:left;cursor:pointer;border:1px solid var(--line)}
+.pc img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block;background:var(--chip)}
+.pc .n{font-size:13px;font-weight:600;padding:5px 7px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .m{font-size:11px;color:var(--sub);padding:0 7px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .x{font-size:11px;color:var(--acc);padding:0 7px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+.grp{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:12px}
+.grp h3{font-size:14px;margin:0 0 8px}
+.near{margin-top:8px;font-size:12px;color:var(--sub)}
+.near button{border:0;background:var(--chip);border-radius:999px;padding:3px 9px;font-size:12px;margin:2px 4px 0 0}
+.empty{text-align:center;color:var(--sub);padding:30px 0}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--bg);border-radius:16px 16px 0 0;max-height:90vh;max-height:90dvh;overflow:auto;
+  padding:14px 14px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .2s,visibility .2s;visibility:hidden;max-width:900px;margin:0 auto}
+.sheet.on{transform:none;visibility:visible}.sheet-bg.on{display:block}
+.shead{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.shead img{width:84px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--chip)}
+.shead h2{font-size:17px;margin:0}
+.shead .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.shead a.open{background:var(--acc);color:var(--acc-ink);border-radius:10px;padding:7px 12px;text-decoration:none;font-weight:600;font-size:14px}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px}
+.vb{font-size:10px;color:var(--sub);padding:0 7px 6px;margin-top:-4px;line-height:1.35}
+.busy{opacity:.5;pointer-events:none}
+.cbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px}
+.mrow{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:4px 0;min-height:52px}
+.mrow .lab{font-size:12px;color:var(--sub);width:80px;flex:none;white-space:nowrap}
+.av{position:relative;flex:none;width:40px;height:52px;border:0;padding:0;border-radius:6px;overflow:hidden;background:var(--chip)}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.av.neg{outline:2px solid var(--warn)}
+.av i{position:absolute;top:1px;right:1px;width:16px;height:16px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-style:normal;font-size:11px;line-height:16px;text-align:center}
+.pc{position:relative}
+.pc .ck{position:absolute;top:0;right:0;width:44px;height:44px;display:flex;justify-content:flex-end;padding:5px;cursor:pointer}
+.pc .ck b{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);background:rgba(0,0,0,.15);display:block}
+.pc.sel{outline:3px solid var(--acc);outline-offset:-3px}
+.pc.sel .ck b{background:var(--acc);border-color:#fff}
+.upd{position:sticky;bottom:12px;z-index:6;display:none;width:100%;margin-top:10px;border:0;background:var(--acc);color:var(--acc-ink);padding:12px;border-radius:12px;font-weight:600}
+.upd.on{display:block}
+.target{font-size:12px;color:var(--sub);margin:-4px 0 6px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:.95}
+.wcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin-bottom:10px}
+.wrow{display:grid;grid-template-columns:70px 1fr 36px;gap:10px;align-items:center;padding:4px 0}
+.wrow span{font-size:13px}.wrow output{font-size:13px;color:var(--acc);text-align:right;font-variant-numeric:tabular-nums}
+.wrow input{width:100%}
+.wrow.na{opacity:.4}
+.wrow.look{grid-template-columns:70px 1fr auto}
+.pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
+.pager:empty{display:none}
+.pager button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+.pager button[disabled]{opacity:.4;cursor:default}
+.pager select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
+/* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  main{max-width:1680px;padding:14px 24px 60px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+}
+</style>
+<script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+</head>
+<body>
+<header id="hdr">
+  <div class="bar"><a href="/">← Markers</a><h1>Performers</h1><a href="/scenes">Scenes</a><button class="btn" id="fetch">Fetch</button></div>
+  <div class="stat" id="stat">Loading…</div>
+  <nav>
+    <button data-v="list" class="on">List</button>
+    <button data-v="discover">Discover</button>
+    <button data-v="groups">Groups</button>
+    <button data-v="custom">Custom</button>
+  </nav>
+</header>
+<main>
+  <div class="tools">
+    <span class="muted">Compare by</span>
+    <div class="seg" id="by"></div>
+    <button class="btn" id="wBtn" title="Weights used by Mix">Mix weights</button>
+  </div>
+  <div class="wcard" id="wcard" style="display:none"></div>
+
+  <section class="view on" id="v-list">
+    <div class="tools">
+      <input type="text" id="q" placeholder="Name" autocomplete="off" style="flex:1;min-width:120px">
+      <select id="sort">
+        <option value="lib_scenes">Scenes</option>
+        <option value="markers">Markers</option>
+        <option value="mk_max">Best marker rating</option>
+        <option value="mk_rated">Rated markers</option>
+        <option value="sc_avg">Scene rating (avg)</option>
+        <option value="gem">Gem score (rare &amp; good)</option>
+        <option value="o">O count</option>
+        <option value="rating">Rating</option>
+        <option value="name">Name</option>
+        <option value="random">Random</option>
+      </select>
+    </div>
+    <div class="tools">
+      <div class="seg" id="filt">
+        <button data-f="all" class="on">All</button>
+        <button data-f="rated">Rated</button>
+        <button data-f="unrated">Unrated</button>
+        <button data-f="fav">Favorites</button>
+      </div>
+      <span class="muted" id="count"></span>
+    </div>
+    <div class="grid" id="list"></div>
+    <div class="pager" id="pager"></div>
+  </section>
+
+  <section class="view" id="v-discover">
+    <div class="tools">
+      <span class="muted">Unrated performers close to those rated</span>
+      <select id="minr">
+        <option value="100">★5</option><option value="90">★4.5+</option><option value="80" selected>★4+</option>
+        <option value="60">★3+</option>
+      </select>
+    </div>
+    <div class="grid" id="disc"></div>
+  </section>
+
+  <section class="view" id="v-groups">
+    <div class="tools">
+      <span class="muted">Min size</span>
+      <select id="gsize"><option>3</option><option selected>5</option><option>8</option><option>12</option></select>
+      <span class="muted">Min scenes</span>
+      <select id="gscenes"><option>1</option><option selected>2</option><option>3</option><option>5</option></select>
+      <button class="btn pri" id="grun">Group</button>
+    </div>
+    <div class="muted" id="ginfo" style="margin-bottom:8px">Each “Compare by” gives a different grouping, so the same performer can belong to several groups.</div>
+    <div id="groups"></div>
+  </section>
+
+  <section class="view" id="v-custom">
+    <div class="cbox">
+      <div class="tools">
+        <select id="pSel" style="flex:1" aria-label="Saved groups"></select>
+        <button class="btn" id="pNew">New</button>
+      </div>
+      <div class="tools">
+        <input type="text" id="pName" placeholder="Name" autocomplete="off" style="flex:1">
+        <button class="btn" id="pSave">Save</button>
+        <button class="btn" id="pDel">Delete</button>
+      </div>
+      <div class="muted" id="pInfo" style="margin:-2px 0 6px"></div>
+      <div class="mrow" id="pMem"></div>
+      <div class="mrow" id="pExc"></div>
+    </div>
+    <div class="tools">
+      <div class="seg" id="pMatch"><button data-m="mean" class="on">Average</button><button data-m="max">Any</button></div>
+      <label class="chk"><input type="checkbox" id="pUnr"> Unrated only</label>
+    </div>
+    <p class="muted" style="margin:-4px 0 8px">Suggestions · tap ○ to add</p>
+    <div class="grid" id="pSug"></div>
+    <button class="upd" id="pUpd"></button>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="sheet-bg" id="sbg"></div>
+<div class="sheet" id="sheet"></div>
+<script>
+const $=s=>document.querySelector(s);
+let ALL_VIEWS=['tags','mtags','studios','look','text'];   // Look is left out while the server has it off
+const VIEW_NAMES={mix:'Mix',tags:'Scene tags',mtags:'Marker tags',studios:'Studios',look:'Look',text:'Text'};
+const ABBR={tags:'Tg',studios:'St',look:'Lk',text:'Tx'};
+const S={perfs:[],byId:{},views:[],weights:{},by:'mix',filt:'all',shown:0,rows:[],stash:'',key:'',stack:[],unratedOnly:false,
+  sets:[],cg:{members:[],excluded:[],seen:[],setId:null},cMatch:'mean',cRes:[],picked:new Set()};
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),1800); }
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j;
+}
+const stars=r=>r==null?'':`★${(r/20).toFixed(r%20?1:0)}`;
+const img=id=>`${S.stash}/performer/${id}/image${S.key?`?apikey=${encodeURIComponent(S.key)}`:''}`;
+function weights(){   // even when comparing by one view, Look's split (markers / sprites) follows the setting
+  return S.by==='mix' ? S.weights : {...Object.fromEntries(ALL_VIEWS.map(v=>[v,v===S.by?1:0])), look_sprites:S.weights.look_sprites}; }
+
+function lookLabel(x){ return `M ${Math.round((1-x)*100)} / S ${Math.round(x*100)}`; }
+function renderWeights(){
+  const both=S.lookParts.length===2, ls=S.weights.look_sprites??0.5;
+  $('#wcard').innerHTML=ALL_VIEWS.map(v=>`<div class="wrow ${S.views.includes(v)?'':'na'}"><span>${VIEW_NAMES[v]}</span>
+      <input type="range" min="0" max="2" step="0.25" value="${S.weights[v]??0}" data-w="${v}" ${S.views.includes(v)?'':'disabled'}>
+      <output>${(S.weights[v]??0).toFixed(2)}</output></div>`).join('')+
+    (!ALL_VIEWS.includes('look')?'':`<div class="wrow look ${both?'':'na'}"><span style="font-size:12px">Look mix</span>
+      <input type="range" min="0" max="1" step="0.1" value="${ls}" data-ls ${both?'':'disabled'}>
+      <output style="width:auto;white-space:nowrap">${lookLabel(ls)}</output></div>
+     <div class="muted" style="margin:-2px 0 4px 80px;font-size:12px">${both?'Markers (scenes you picked) ↔ Sprites (whole scenes). Performers with only one use that one.':
+       S.lookParts.length?`Look uses ${S.lookParts[0]} only for now.`:'No image data yet.'}</div>`)+
+    `<div class="tools" style="margin:6px 0 0"><span class="muted" style="flex:1">Mix averages only the views both performers have data for. 0 turns a view off.</span>
+      <button class="btn" id="wReset">Reset</button></div>`;
+}
+let wt;
+function saveWeights(){ clearTimeout(wt); wt=setTimeout(()=>{
+  fetch('/api/perf/weights',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weights:S.weights})});
+  if(S.by==='mix' || S.by==='look') refreshCurrent(); },400); }
+function refreshCurrent(){
+  if($('#sheet').classList.contains('on') && S.stack.length) openPerf(S.stack[S.stack.length-1], false);
+  if(curView()==='discover') runDiscover();
+  if(curView()==='groups' && $('#groups').children.length) runGroups();
+  if(curView()==='custom' && S.cg.members.length) runCustom();
+}
+/* Remember filters, sort, "Compare by" and the open tab on this device (restored after a reload) */
+const MEM={k:'mc.performers', all(){ try{ return JSON.parse(localStorage.getItem(this.k)||'{}'); }catch(e){ return {}; } },
+  set(n,v){ try{ const o=this.all(); o[n]=v; localStorage.setItem(this.k,JSON.stringify(o)); }catch(e){} }};
+const MEM_IDS=['q','sort','minr','gsize','gscenes'];
+{ const mem=MEM.all();
+  for(const id of MEM_IDS) if(mem[id]!=null&&$('#'+id)){ const el=$('#'+id); if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===mem[id])) el.value=mem[id]; }
+  if(mem.by) S.by=mem.by;
+  if(mem.filt){ S.filt=mem.filt; document.querySelectorAll('#filt button').forEach(b=>b.classList.toggle('on',b.dataset.f===S.filt)); }
+  for(const ev of ['input','change']) document.addEventListener(ev,e=>{ if(MEM_IDS.includes(e.target.id)) MEM.set(e.target.id,e.target.value); }); }
+async function load(){
+  const j=await api('/api/perf/state');
+  S.stash=j.stash_url; S.key=j.stream_key;
+  if(j.error){ $('#stat').textContent=j.error; $('#list').innerHTML='<div class="empty">Tap Fetch to load performers from Stash.</div>'; return; }
+  S.perfs=j.performers; S.byId=Object.fromEntries(S.perfs.map(p=>[p.id,p])); S.views=j.views; S.weights=j.weights;
+  for(const p of S.perfs) p._n=(p.name+' '+p.dis).normalize('NFKC').toLowerCase();
+  const rated=S.perfs.filter(p=>p.rating!=null).length;
+  $('#stat').textContent=`${S.perfs.length} performers · ${rated} rated · views: ${S.views.join(', ')||'none'}${j.text_model?` (text: ${j.text_model})`:''} · image: ${j.image_model}`;
+  S.defaults=j.default_weights; S.lookParts=j.look_parts||[]; S.sets=j.sets||[];
+  if(!S.views.includes('look')) ALL_VIEWS=ALL_VIEWS.filter(v=>v!=='look');
+  if(S.by!=='mix'&&!S.views.includes(S.by)) S.by='mix';   // a saved view that has no data now
+  $('#by').innerHTML=['mix',...ALL_VIEWS].map(v=>`<button data-by="${v}" class="${v===S.by?'on':''}" ${v==='mix'||S.views.includes(v)?'':'disabled'}>${VIEW_NAMES[v]}</button>`).join('');
+  renderWeights();
+  renderList();
+  const tab=MEM.all().tab; if(tab&&tab!=='list'&&!S._tabDone&&$('#v-'+tab)) showTab(tab);
+  S._tabDone=1;
+}
+function meta(p){
+  const k=$('#sort').value;
+  const ext=k==='mk_max'&&p.mk_max!=null?`best mk ${p.mk_max}`:k==='mk_rated'?`${p.mk_rated} rated mk`:k==='sc_avg'&&p.sc_avg!=null?`sc avg ${p.sc_avg}`:k==='gem'&&p.gem!=null?`gem ${p.gem}`:'';
+  return [stars(p.rating), `${p.lib_scenes} sc`, `${p.markers} mk`, p.o?`O ${p.o}`:'', ext].filter(Boolean).join(' · '); }
+function card(p, extra, vb){
+  return `<button class="pc" data-p="${p.id}"><img loading="lazy" src="${img(p.id)}" alt="">
+    <div class="n">${p.fav?'♥ ':''}${esc(p.name)}</div><div class="m">${esc(meta(p))}</div>${extra?`<div class="x">${extra}</div>`:''}${vb?`<div class="vb">${vb}</div>`:''}</button>`;
+}
+function renderList(){
+  const q=$('#q').value.normalize('NFKC').toLowerCase().trim(), key=$('#sort').value;
+  let rows=S.perfs.filter(p=>p.lib_scenes>0||p.scenes>0);
+  if(S.filt==='rated') rows=rows.filter(p=>p.rating!=null);
+  if(S.filt==='unrated') rows=rows.filter(p=>p.rating==null);
+  if(S.filt==='fav') rows=rows.filter(p=>p.fav);
+  if(q) rows=rows.filter(p=>p._n.includes(q));
+  if(key==='random'&&!S.shuffled){ for(const p of S.perfs) p._rnd=Math.random(); S.shuffled=1; }   // a new order each time Random is chosen
+  rows=[...rows].sort(key==='name'?(a,b)=>a.name.localeCompare(b.name,'ja'):key==='random'?(a,b)=>a._rnd-b._rnd
+    :(a,b)=>((b[key]??-1)-(a[key]??-1))||(b.lib_scenes-a.lib_scenes));
+  S.rows=rows; S.pg=0; $('#count').textContent=`${rows.length}`; page();
+}
+/* Pages instead of an ever-longer list: only one page of pictures is in the page at a time */
+function pager(el,page,pages,go){
+  if(pages<=1){ el.innerHTML=''; return; }
+  el.innerHTML=`<button data-pg="${page-1}" ${page?'':'disabled'}>‹ Prev</button><select aria-label="Page">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===page?'selected':''}>${i+1}</option>`).join('')}</select><span style="color:var(--sub)">of ${pages}</span><button data-pg="${page+1}" ${page<pages-1?'':'disabled'}>Next ›</button>`;
+  const to=p=>{ go(p); const y=el.parentElement.getBoundingClientRect().top+scrollY-80; if(scrollY>y) scrollTo(0,Math.max(0,y)); };
+  el.onclick=e=>{ const b=e.target.closest('[data-pg]'); if(b&&!b.disabled) to(+b.dataset.pg); };
+  el.querySelector('select').onchange=e=>to(+e.target.value);
+}
+function page(){
+  const pages=Math.max(1,Math.ceil(S.rows.length/60)); S.pg=Math.min(S.pg||0,pages-1);
+  $('#list').innerHTML=S.rows.slice(S.pg*60,S.pg*60+60).map(p=>card(p)).join('');
+  pager($('#pager'),S.pg,pages,p=>{ S.pg=p; page(); });
+}
+
+async function openPerf(id, push=true){
+  const p=S.byId[id]; if(!p) return;
+  if(push) S.stack.push(id);
+  const sh=$('#sheet');
+  sh.innerHTML=`<div class="shead"><img src="${img(id)}" alt=""><div style="flex:1;min-width:0">
+      <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}</h2>
+      <div class="muted">${esc(meta(p))}</div>
+      <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div>
+      <div class="acts"><a class="open" href="${S.stash}/performers/${id}" target="_blank" rel="noopener">Open in Stash ↗</a>
+        ${p.markers?`<a class="btn" style="text-decoration:none;color:var(--ink)" href="/?q=${encodeURIComponent(p.name)}" title="Show this performer's markers in Auto clusters">Markers (${p.markers})</a>`:''}
+        ${p.lib_scenes?`<a class="btn" style="text-decoration:none;color:var(--ink)" href="/scenes?q=${encodeURIComponent(p.name)}" title="This performer's scenes in the Scenes module">Scenes (${p.lib_scenes})</a>`:''}
+        ${p.markers>1?`<a class="btn" style="text-decoration:none;color:var(--ink)" href="/battle?pf=${encodeURIComponent(id)}" title="Winner stays on between this performer's markers (rated or not); the winner goes on to the rating battle">⚔ Battle</a>`:''}
+        ${S.stack.length>1?'<button class="btn" id="back">Back</button>':''}<button class="btn" id="close">Close</button></div></div></div>
+    <div class="target">${cLabel()}</div>
+    <div class="tools" style="margin-bottom:12px">
+      <button class="btn" data-cg="new" data-id="${id}">New custom</button>
+      ${S.cg.members.includes(id)?`<button class="btn" data-cg="rm" data-id="${id}">Remove</button>`:`<button class="btn" data-cg="add" data-id="${id}" ${S.cg.members.length?'':'disabled'}>Add to custom</button>`}
+      ${S.cg.excluded.includes(id)?`<button class="btn" data-cg="rm" data-id="${id}">Un-exclude</button>`:`<button class="btn" data-cg="exc" data-id="${id}" ${S.cg.members.length?'':'disabled'}>Exclude</button>`}
+    </div>
+    <div class="tools"><b style="font-size:14px">Similar · ${VIEW_NAMES[S.by]}</b><span style="flex:1"></span>
+      <label class="chk"><input type="checkbox" id="uo" ${S.unratedOnly?'checked':''}> Unrated only</label></div>
+    <div class="grid" id="simg"><div class="empty">…</div></div>`;
+  sh.classList.add('on'); $('#sbg').classList.add('on'); sh.scrollTop=0;
+  try{
+    const j=await api('/api/perf/similar',{id,weights:weights(),k:80});
+    let res=j.results; if(S.unratedOnly) res=res.filter(r=>S.byId[r.id]&&S.byId[r.id].rating==null);
+    $('#simg').innerHTML=res.slice(0,40).map(r=>card(S.byId[r.id], r.score.toFixed(2),
+      S.by==='mix'?Object.entries(r.views).map(([v,x])=>`${ABBR[v]} ${x.toFixed(2).replace(/^0/,'')}`).join(' '):'')).join('') || '<div class="empty">No similar performers (not enough data)</div>';
+  }catch(e){ $('#simg').innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+}
+function closeSheet(){ $('#sheet').classList.remove('on'); $('#sbg').classList.remove('on'); S.stack=[]; }
+
+async function runDiscover(){
+  const g=$('#disc'); g.classList.add('busy');
+  try{ const j=await api('/api/perf/discover',{weights:weights(),min_rating:Number($('#minr').value)});
+    g.innerHTML=j.results.map(r=>card(S.byId[r.id], `${r.score.toFixed(2)} · like ${esc(S.byId[r.like]?.name||'')}`)).join('') || '<div class="empty">No results</div>';
+  }catch(e){ g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+  g.classList.remove('busy');
+}
+async function runGroups(){
+  const box=$('#groups'); box.classList.add('busy'); $('#ginfo').textContent='Grouping…';
+  try{ const j=await api('/api/perf/groups',{weights:weights(),min_size:Number($('#gsize').value),min_scenes:Number($('#gscenes').value)});
+    $('#ginfo').textContent=`${VIEW_NAMES[S.by]} · ${j.groups.length} groups from ${j.N} performers · ${j.unclustered} ungrouped · ${j.sec}s. Other “Compare by” choices give other groupings.`;
+    S.lastGroups=j.groups;
+    box.innerHTML=j.groups.map((g,i)=>`<div class="grp"><h3 style="display:flex;align-items:center;gap:8px"><span style="flex:1">Group ${i+1} · ${g.members.length}</span>
+      <button class="btn" data-usegrp="${i}" title="Save these performers as a filter for Markers and Sprite search">Use as filter</button>
+      <button class="btn" data-editgrp="${i}" title="Open as a custom group to edit">Edit</button></h3>
+      <div class="grid">${g.members.slice(0,24).map(id=>card(S.byId[id])).join('')}</div>
+      ${g.members.length>24?`<div class="muted" style="margin-top:6px">+${g.members.length-24} more</div>`:''}
+      ${g.near.length?`<div class="near">Also close: ${g.near.map(id=>`<button data-p="${id}">${esc(S.byId[id]?.name||id)}</button>`).join('')}</div>`:''}</div>`).join('') || '<div class="empty">No groups. Try a smaller Min size.</div>';
+  }catch(e){ box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; $('#ginfo').textContent=''; }
+  box.classList.remove('busy');
+}
+/* ── Custom (groups started from one performer) ── */
+const curSet=()=>S.sets.find(x=>x.id===S.cg.setId)||null;
+function cLabel(){ const c=curSet(), n=S.cg.members.length;
+  return n ? `Custom group: ${c?`#${c.id} ${esc(c.name)}`:'Unsaved'} · ${n} member${n>1?'s':''}` : 'Custom group: none open'; }
+function avatars(ids,neg){ return ids.map(id=>`<button class="av ${neg?'neg':''}" data-p="${id}"><img src="${img(id)}" alt=""><i data-unc="${id}">×</i></button>`).join(''); }
+function renderCustomHead(){
+  const c=curSet();
+  $('#pSel').innerHTML=`<option value="">Unsaved${!c&&S.cg.members.length?` · ${S.cg.members.length}`:''}</option>`+
+    S.sets.map(x=>`<option value="${x.id}" ${x.id===S.cg.setId?'selected':''}>#${x.id} ${esc(x.name)} · ${x.members.length}</option>`).join('');
+  $('#pName').value=c?c.name:''; $('#pDel').disabled=!c;
+  $('#pInfo').textContent = c ? 'Saved · changes save automatically · usable as a performer filter in Markers and Sprite search'
+    : (S.cg.members.length?'Unsaved · name it and tap Save to use it as a filter':'');
+  $('#pMem').innerHTML=`<span class="lab">Members ${S.cg.members.length||''}</span>`+(S.cg.members.length?avatars(S.cg.members,false):'<span class="muted">Open a performer and tap “New custom”</span>');
+  $('#pExc').innerHTML=`<span class="lab">Excluded ${S.cg.excluded.length||''}</span>`+(S.cg.excluded.length?avatars(S.cg.excluded,true):'<span class="muted">None</span>');
+}
+function renderPicked(){ const n=S.picked.size, b=$('#pUpd'); b.classList.toggle('on',n>0); b.textContent=`${n} selected · Update suggestions`; }
+function markSeen(){ const inG=new Set([...S.cg.members,...S.cg.excluded]), seen=new Set(S.cg.seen);
+  for(const r of S.cRes) if(!inG.has(r.id)) seen.add(r.id); for(const id of inG) seen.delete(id); S.cg.seen=[...seen]; }
+let cSaveT;
+function autosave(){ const c=curSet(); if(!c) return; clearTimeout(cSaveT);
+  cSaveT=setTimeout(async()=>{ const j=await api('/api/perf/sets/save',{id:c.id,name:c.name,members:S.cg.members,excluded:S.cg.excluded,seen:S.cg.seen,source:c.source||'custom'});
+    S.sets=j.sets; renderCustomHead(); },400); }
+async function runCustom(){
+  renderCustomHead(); S.picked.clear(); renderPicked(); autosave();
+  const g=$('#pSug'); if(!S.cg.members.length){ g.innerHTML=''; S.cRes=[]; return; }
+  g.classList.add('busy');
+  try{ const j=await api('/api/perf/suggest',{members:S.cg.members,excluded:S.cg.excluded,weights:weights(),match:S.cMatch,k:60,unrated_only:$('#pUnr').checked});
+    S.cRes=j.results;
+    g.innerHTML=j.results.map(r=>{ const p=S.byId[r.id]; if(!p) return '';
+      return card(p, r.score.toFixed(2)).replace('<button class="pc"', '<button class="pc"').replace('</button>', `<em class="ck" data-pick="${r.id}" role="button" tabindex="0" aria-label="Add to members"><b></b></em></button>`); }).join('') || '<div class="empty">No suggestions</div>';
+  }catch(e){ g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+  g.classList.remove('busy');
+}
+function togglePick(id){
+  const M=S.cg.members, i=M.indexOf(id);
+  if(i>=0){ M.splice(i,1); S.picked.delete(id); } else { M.push(id); S.cg.excluded=S.cg.excluded.filter(x=>x!==id); S.picked.add(id); }
+  document.querySelectorAll(`#pSug [data-p="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',i<0));
+  renderCustomHead(); renderPicked(); autosave();
+}
+function cgAction(act,id){
+  if(act==='new' && !S.cg.setId && S.cg.members.length>1 && !confirm(`Discard the unsaved custom group (${S.cg.members.length} members)?`)) return;
+  const M=S.cg.members, X=S.cg.excluded, rm=a=>{const i=a.indexOf(id); if(i>=0) a.splice(i,1);};
+  if(act==='new'){ S.cg={members:[id],excluded:[],seen:[],setId:null}; }
+  if(act==='add'){ rm(X); if(!M.includes(id)) M.push(id); }
+  if(act==='exc'){ rm(M); if(!X.includes(id)) X.push(id); }
+  if(act==='rm'){ rm(M); rm(X); }
+  markSeen(); closeSheet(); showTab('custom'); runCustom();
+}
+async function saveCustom(){
+  if(!S.cg.members.length){ toast('Add at least one member first'); return; }
+  const c=curSet();
+  const j=await api('/api/perf/sets/save',{id:S.cg.setId,name:$('#pName').value,members:S.cg.members,excluded:S.cg.excluded,seen:S.cg.seen,source:c?c.source:'custom'});
+  S.sets=j.sets; S.cg.setId=j.set.id; renderCustomHead(); toast(`Saved #${j.set.id} ${j.set.name}`);
+}
+function loadCustom(id){
+  const c=S.sets.find(x=>x.id===id);
+  S.cg = c ? {members:[...c.members],excluded:[...(c.excluded||[])],seen:[...(c.seen||[])],setId:id} : {members:[],excluded:[],seen:[],setId:null};
+  runCustom();
+}
+function showTab(v){
+  MEM.set('tab',v);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  if(v==='discover' && !$('#disc').children.length) runDiscover();
+  if(v==='custom') renderCustomHead();
+  window.scrollTo(0,0);
+}
+function curView(){ return document.querySelector('nav button.on').dataset.v; }
+document.addEventListener('click',e=>{
+  const pk=e.target.closest('[data-pick]'); if(pk){ e.stopPropagation(); togglePick(pk.dataset.pick); return; }
+  const un=e.target.closest('[data-unc]'); if(un){ e.stopPropagation(); const id=un.dataset.unc;
+    S.cg.members=S.cg.members.filter(x=>x!==id); S.cg.excluded=S.cg.excluded.filter(x=>x!==id); markSeen(); runCustom(); return; }
+  const cg=e.target.closest('[data-cg]'); if(cg){ cgAction(cg.dataset.cg, cg.dataset.id); return; }
+  const ug=e.target.closest('[data-usegrp]'); if(ug){ const g=S.lastGroups[Number(ug.dataset.usegrp)];
+    const name=`Group ${Number(ug.dataset.usegrp)+1} · ${VIEW_NAMES[S.by]} · ${new Date().toISOString().slice(5,10)}`;
+    api('/api/perf/sets/save',{name,members:g.members,source:'group'}).then(j=>{ S.sets=j.sets; toast(`Saved “${j.set.name}” as a filter`); }); return; }
+  const eg=e.target.closest('[data-editgrp]'); if(eg){ const g=S.lastGroups[Number(eg.dataset.editgrp)];
+    if(!S.cg.setId && S.cg.members.length>1 && !confirm('Discard the unsaved custom group?')) return;
+    S.cg={members:[...g.members],excluded:[],seen:[],setId:null}; showTab('custom'); runCustom(); return; }
+  const pm=e.target.closest('#pMatch button'); if(pm){ S.cMatch=pm.dataset.m; document.querySelectorAll('#pMatch button').forEach(b=>b.classList.toggle('on',b===pm)); runCustom(); return; }
+  const pc=e.target.closest('[data-p]'); if(pc){ openPerf(pc.dataset.p); return; }
+  if(e.target.id==='close'){ closeSheet(); return; }
+  if(e.target.id==='back'){ S.stack.pop(); openPerf(S.stack[S.stack.length-1], false); return; }
+  const nv=e.target.closest('nav button'); if(nv){ showTab(nv.dataset.v); return; }
+  const by=e.target.closest('#by button'); if(by && !by.disabled){ S.by=by.dataset.by; MEM.set('by',S.by);
+    document.querySelectorAll('#by button').forEach(b=>b.classList.toggle('on',b===by));
+    refreshCurrent(); return; }
+  const f=e.target.closest('#filt button'); if(f){ S.filt=f.dataset.f; MEM.set('filt',S.filt); document.querySelectorAll('#filt button').forEach(b=>b.classList.toggle('on',b===f)); renderList(); return; }
+});
+$('#sbg').onclick=closeSheet;
+$('#pNew').onclick=()=>{ S.cg={members:[],excluded:[],seen:[],setId:null}; runCustom(); };
+$('#pSel').onchange=e=>loadCustom(e.target.value?Number(e.target.value):null);
+$('#pSave').onclick=saveCustom;
+$('#pName').addEventListener('change',()=>{ if(curSet()) saveCustom(); });
+$('#pDel').onclick=async()=>{ const c=curSet(); if(!c || !confirm(`Delete #${c.id} ${c.name}? It will no longer be available as a filter.`)) return;
+  S.sets=(await api('/api/perf/sets/delete',{id:c.id})).sets; S.cg.setId=null; renderCustomHead(); toast('Deleted'); };
+$('#pUnr').onchange=runCustom;
+$('#pUpd').onclick=()=>{ markSeen(); runCustom(); window.scrollTo(0,0); };
+$('#wBtn').onclick=()=>{ const c=$('#wcard'); c.style.display=c.style.display==='none'?'':'none'; };
+document.addEventListener('input',e=>{ if(e.target.dataset && e.target.dataset.ls!==undefined){
+    S.weights.look_sprites=Number(e.target.value); e.target.nextElementSibling.textContent=lookLabel(S.weights.look_sprites); saveWeights(); return; }
+  const v=e.target.dataset&&e.target.dataset.w; if(!v) return;
+  S.weights[v]=Number(e.target.value); e.target.nextElementSibling.textContent=S.weights[v].toFixed(2); saveWeights(); });
+document.addEventListener('click',e=>{ if(e.target.id==='wReset'){ S.weights={...S.defaults}; renderWeights(); saveWeights(); } });
+document.addEventListener('change',e=>{ if(e.target.id==='uo'){ S.unratedOnly=e.target.checked; openPerf(S.stack[S.stack.length-1], false); } });
+let qt; $('#q').addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(renderList,150); });
+$('#sort').onchange=()=>{ S.shuffled=0; renderList(); }; $('#minr').onchange=runDiscover; $('#grun').onclick=runGroups;
+$('#fetch').onclick=async()=>{ const b=$('#fetch'); b.disabled=true; b.textContent='Fetching…';
+  try{ await api('/api/perf/build',{}); await load(); }catch(e){ alert(e.message); } b.disabled=false; b.textContent='Fetch'; };
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
+load();
+</script>
+</body>
+</html>

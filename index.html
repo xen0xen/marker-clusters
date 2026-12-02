@@ -1,0 +1,1989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marker Clusters</title>
+<style>
+:root{
+  --bg:#f6f5f2; --panel:#fff; --ink:#1d1d1b; --sub:#6b6a66; --line:#e3e1dc;
+  --acc:#2f6fd6; --acc-ink:#fff; --off:#b8b6b0; --warn:#c2571a; --chip:#eeece7;
+  --radius:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#141414; --panel:#1e1e1e; --ink:#ecebe8; --sub:#9a9893; --line:#2e2e2e;
+         --acc:#5b93f0; --off:#5a5955; --warn:#f08a4b; --chip:#2a2a2a; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;
+  -webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 14px 0;
+  padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{font-size:16px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.help{display:inline-block;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);color:var(--sub);
+  font-size:12px;line-height:18px;text-align:center;text-decoration:none;vertical-align:2px;margin-left:4px;font-weight:500}
+.stat{font-size:12px;color:var(--sub);margin:2px 0 8px}
+.mod{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--sub);margin-left:-4px}
+.mod svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mod:active{background:var(--chip)}
+@media (max-width:359px){.mod{width:32px;height:32px}.bar{gap:8px}}
+.run{border:0;background:var(--acc);color:var(--acc-ink);padding:9px 14px;border-radius:999px;
+  font-weight:600;position:relative;white-space:nowrap}
+.run[disabled]{opacity:.5}
+.run .dot{position:absolute;top:-2px;right:-2px;width:11px;height:11px;border-radius:50%;
+  background:var(--warn);border:2px solid var(--bg);display:none}
+.run.dirty .dot{display:block}
+nav{display:flex;gap:4px}
+nav button{flex:1;border:0;background:none;padding:10px 0;border-bottom:2px solid transparent;color:var(--sub);font-weight:600}
+nav button.on{color:var(--ink);border-color:var(--acc)}
+main{padding:12px 14px 80px;max-width:1200px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+
+.search{display:flex;gap:8px;position:sticky;top:var(--hdr,104px);z-index:5;background:var(--bg);padding:4px 0 10px}
+.search input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;
+  background:var(--panel);color:var(--ink);font-size:16px}
+.search .x{border:0;background:var(--chip);border-radius:10px;padding:0 12px;white-space:nowrap;font-size:14px}
+.search .x.rt{padding:0 11px;color:var(--sub)}
+.search .x.rt.on{background:color-mix(in srgb,var(--acc) 15%,var(--chip));color:var(--acc)}
+.search .x.on{background:color-mix(in srgb,var(--acc) 15%,var(--chip));color:var(--acc);font-weight:600;font-size:12px}
+.fmenu{position:absolute;top:calc(100% - 6px);left:0;right:0;z-index:20;background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 6px 24px rgba(0,0,0,.14);padding:10px 12px;display:grid;gap:8px}
+.fmenu .fm-clear{justify-self:start;border:1px solid var(--line);background:var(--chip);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--ink)}
+.fmenu .fm-h{font-size:12px;color:var(--sub)}
+.fmenu .fm-seg{display:flex;flex-wrap:wrap;gap:6px}
+.fmenu .fm-seg button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px}
+.fmenu .fm-seg button.on{border-color:var(--acc);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--panel))}
+.fmenu .fm-r{justify-content:flex-start;font-size:14px}
+.search .ps{max-width:34%;min-width:0;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
+.search .ps.on{border-color:var(--acc);color:var(--acc)}
+#v-list input:disabled,#v-list select:disabled{opacity:.4}
+#lscene:empty{display:none}
+#unscene{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--acc);background:transparent;color:var(--acc);border-radius:999px;padding:3px 10px;font-size:13px;cursor:pointer;margin-right:4px}
+
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--sub)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.tools .sp{flex:1}
+.pwf{display:grid;gap:6px}
+a.btn{text-decoration:none;color:var(--ink);display:inline-block}
+.vz{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
+.vz .hd2{font-size:13px;color:var(--sub);margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.vz .hd2 .sp{flex:1}
+.vzc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:6px 10px 6px 6px;margin-bottom:6px;cursor:pointer;color:var(--ink)}
+.vzc.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.vzc[disabled]{opacity:.55;cursor:default}
+.sheet .vzc img,.sheet .vzc .nf{width:40px;height:40px;max-width:none;aspect-ratio:auto;margin:0;display:block;border-radius:50%;object-fit:cover;flex:0 0 auto;background:var(--chip)}
+.vzc .tx{flex:1;min-width:0}.vzc .tx b{font-weight:600}.vzc .tx small{display:block;color:var(--sub);font-size:12px}
+.vzc .vtag{font-size:11px;border-radius:999px;padding:1px 8px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.vzc .vtag.in{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}
+.vzc .ck{font-size:16px;color:var(--acc);width:18px;text-align:center}
+.vz .sub{font-size:12px;color:var(--sub);margin:8px 0 4px}
+.autos{display:grid;gap:8px}
+.autos .chk{align-items:flex-start;justify-content:flex-start;gap:8px;font-size:14px;line-height:1.4}
+.autos .chk input{margin-top:3px;flex:0 0 auto}
+.autos .chk .muted{font-size:12px}
+.pwf input{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:16px}
+.dev{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.dev:first-of-type{margin-top:10px}
+.dev div{flex:1;min-width:0}.dev .muted{font-size:12px}
+.dev b{font-weight:600}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 11px;font-size:13px}
+.muted{color:var(--sub);font-size:13px}
+
+/* tags */
+.taglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.tag{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel);text-align:left;cursor:pointer;min-height:44px;user-select:none}
+.tag .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag .c{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.tag .r{font-size:10px;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.tag.off{background:transparent;border-style:dashed;color:var(--off)}
+.tag.off .n{text-decoration:line-through}
+.tag mark,.chip mark{background:color-mix(in srgb,var(--acc) 28%,transparent);color:inherit;border-radius:3px}
+
+/* clusters */
+.cl{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:12px}
+.clh{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.cl.exp .clh{position:sticky;top:calc(var(--hdr,104px) + var(--srch,58px));z-index:4;background:var(--panel);
+  margin:-12px -12px 8px;padding:10px 12px;border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}
+.clh .less{padding:5px 10px;font-size:13px;text-decoration:none;color:var(--ink)}
+.clh b{font-size:15px}.clh .muted{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{border:0;background:var(--chip);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer}
+.chip small{color:var(--sub);margin-left:4px}
+.chips .chip.pf{background:transparent;outline:1px solid var(--acc);color:var(--acc)}
+.addtag{margin:-2px 0 10px}
+.lctl select.on{border-color:var(--acc);color:var(--acc)}
+.lctl{display:flex;gap:6px;margin-bottom:6px}.lctl select{flex:1;min-width:0;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
+.th .rk{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:8px}
+.local{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:4px 0 10px}
+.local .hd{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:4px}
+.rate{display:flex;align-items:center;gap:4px}
+.rate .st{border:0;background:none;font-size:24px;line-height:1;padding:2px 1px;color:var(--line);cursor:pointer}
+.rate .st.on{color:#e8a317}
+.rate b{font-variant-numeric:tabular-nums}
+.pedit .chip.sel{background:var(--acc);color:#fff}
+.pedit input{width:100%;margin-top:6px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px}
+.sdrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.sheet .sdrow img{width:62px;height:35px;object-fit:cover;border-radius:5px;margin:0}
+.tlog{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+.tlog.undone{opacity:.5}
+.btn.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+.addtag input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px}
+.addtag .chips{margin:6px 0 0}
+.addtag .chip.cand{background:transparent;outline:1px dashed var(--acc);color:var(--ink)}
+.chips.sc .chip{background:transparent;outline:1px solid var(--line);color:var(--sub)}
+.chips .lab{font-size:11px;color:var(--sub);align-self:center;margin-right:2px}
+.chip.off{background:transparent;outline:1px dashed var(--off);color:var(--off);text-decoration:line-through}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.th{position:relative;border:0;padding:0;background:var(--chip);border-radius:8px;overflow:hidden;aspect-ratio:16/10;cursor:pointer}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+/* Wall tab, Large: one column on a phone (a few on a wide screen) */
+#lrow .chk,#lrow .btn{white-space:nowrap;flex:none}
+#lgrid.big{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+#lgrid.big .th{aspect-ratio:16/9;border-radius:10px}
+#lgrid.big .th span{font-size:13px;padding:18px 8px 5px}
+#lgrid.big .th .rk{font-size:13px;top:6px;left:6px}
+.th video.lv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:transparent}
+.th .rk{z-index:2}
+.th span{z-index:2;position:absolute;left:0;right:0;bottom:0;font-size:11px;color:#fff;padding:12px 6px 3px;
+  background:linear-gradient(transparent,rgba(0,0,0,.7));text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{width:100%;margin-top:8px}
+.pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
+.pager:empty{display:none}
+.pager select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
+.pager .btn[disabled]{opacity:.4}
+.noise{opacity:.92}
+
+/* settings */
+.sgh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:22px 2px 8px}
+.sgh:first-of-type{margin-top:4px}
+.sgh small{font-weight:500;text-transform:none;letter-spacing:0}
+details.adv>summary{cursor:pointer;font-size:15px;font-weight:600;padding:10px 2px;list-style-position:inside}
+details.adv[open]>summary{margin-bottom:8px}
+.set{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:4px 14px}
+.row{padding:12px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border:0}
+.row label{display:flex;justify-content:space-between;font-weight:600}
+.row output{font-variant-numeric:tabular-nums;color:var(--acc)}
+.row input[type=range]{width:100%;margin:8px 0 2px}
+.row p{margin:0;color:var(--sub);font-size:13px}
+pre.t{font-size:12px;color:var(--sub);white-space:pre-wrap;margin:12px 0}
+
+/* sheet */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--panel);border-radius:16px 16px 0 0;
+  max-height:88vh;max-height:88dvh;overflow:auto;padding:14px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);
+  transition:transform .2s ease,visibility .2s;max-width:720px;margin:0 auto;visibility:hidden}
+.sheet.on{transform:none;visibility:visible}.sheet-bg.on{display:block}
+/* Tag-picking sheets open from the top so the list stays above the iPhone keyboard */
+.sheet.top{top:0;bottom:auto;border-radius:0 0 16px 16px;transform:translateY(-105%);
+  padding:calc(14px + env(safe-area-inset-top)) 16px 16px;max-height:80vh;max-height:80dvh}
+.sheet.top.on{transform:none}
+.sheet img{width:100%;border-radius:10px;display:block;background:var(--chip)}
+.sheet .samesc .th img{border-radius:6px}
+.pvbox{position:relative}
+.pvdl{position:absolute;top:8px;right:8px;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:20px;text-decoration:none;backdrop-filter:blur(2px)}
+.pvmenu{position:absolute;top:50px;right:8px;z-index:2;background:rgba(20,20,22,.88);border-radius:12px;padding:4px;min-width:210px;backdrop-filter:blur(4px)}
+.pvmenu a{display:block;color:#fff;text-decoration:none;padding:9px 12px;border-radius:8px}
+.pvmenu a+a{border-top:1px solid rgba(255,255,255,.12)}
+.pvmenu small{display:block;color:rgba(255,255,255,.65);font-size:12px}
+.pvdl{border:0;cursor:pointer;z-index:2}
+.pvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:52px;border:0;border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2;padding:0}
+.pvnav.l{left:6px}.pvnav.r{right:6px}.pvnav:disabled{opacity:.2;cursor:default}
+.pvpos{position:absolute;top:8px;left:8px;font-size:11px;color:#fff;background:rgba(0,0,0,.35);padding:2px 7px;border-radius:9px;z-index:2;pointer-events:none}
+a.btn.simbtn{display:flex;justify-content:center;text-align:center;width:100%;text-decoration:none;color:var(--ink);margin-top:8px}
+.pvbar{position:absolute;left:8px;right:8px;bottom:6px;display:flex;align-items:center;gap:8px;padding:2px 8px;border-radius:12px;background:rgba(0,0,0,.28)}
+.pvt{color:#fff;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 0 2px #000}
+.pvseek{flex:1;accent-color:#fff;opacity:.85;height:22px;margin:0}
+.sheet video.pv{width:100%;aspect-ratio:16/9;border-radius:10px;display:block;background:#000;object-fit:contain}
+.sheet h3{margin:10px 0 2px;font-size:16px}
+.sheettop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 10px}
+.sheettop .sp{flex:1}
+.sheettop.mtop{flex-wrap:nowrap;gap:6px}
+.sheettop.mtop .open,.sheettop.mtop .play{padding:8px 11px;white-space:nowrap;flex:0 0 auto}
+@media (max-width:389px){.sheettop.mtop .wide{display:none}.sheettop.mtop{gap:5px}.sheettop.mtop .open,.sheettop.mtop .play{padding:7px 8px;font-size:13px}.sheettop.mtop .xbtn{width:32px;height:32px}}
+.pvplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:56px;height:56px;border-radius:50%;border:0;
+  background:rgba(0,0,0,.5);color:#fff;font-size:22px;padding-left:4px;cursor:pointer}
+.opened{box-shadow:inset 0 0 0 1.5px var(--acc)!important;color:var(--acc)!important}   /* the button whose menu is open: tap it again to close */
+.sclink,.sclink:visited{color:var(--acc);text-decoration:none;white-space:nowrap;margin-left:4px;padding:2px 4px}
+.xbtn{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:16px;line-height:1;cursor:pointer}
+.sheet .play{background:var(--chip);color:var(--ink);border:0;border-radius:10px;padding:8px 14px;font-weight:600;font-size:14px;text-decoration:none}
+.plist{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 10px}
+.plist a{background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;text-decoration:none}
+.sheet .open{background:var(--acc);color:var(--acc-ink);border-radius:10px;padding:8px 14px;text-decoration:none;font-weight:600;font-size:14px}
+
+.busy{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
+.busy.on{display:flex}
+.busy div{background:var(--panel);padding:18px 22px;border-radius:14px;text-align:center;min-width:200px}
+.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;
+  animation:sp 0.9s linear infinite;margin:0 auto 10px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:9px 14px;border-radius:10px;font-size:13px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:.95}
+.empty{text-align:center;color:var(--sub);padding:40px 0}
+.seeds{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;margin-bottom:10px}
+.seedrow{display:flex;align-items:center;gap:6px;overflow-x:auto;padding:4px 0;min-height:52px}
+.seedrow .lab{font-size:12px;color:var(--sub);width:80px;flex:none;white-space:nowrap}
+.sd{position:relative;flex:none;width:72px;aspect-ratio:16/10;border-radius:6px;overflow:hidden;border:0;padding:0;background:var(--chip)}
+.sd img{width:100%;height:100%;object-fit:cover;display:block}
+.sd.neg{outline:2px solid var(--warn)}
+.sd i{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;
+  font-style:normal;font-size:12px;line-height:18px;text-align:center}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px}
+.setbar{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.setbar select,.setbar input{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:16px}
+.toast.act.on{pointer-events:auto}
+.tundo{border:0;background:transparent;color:var(--acc);font-weight:700;margin-left:8px;cursor:pointer;font-size:inherit}
+.th .why{position:absolute;left:0;right:0;top:0;padding:3px 5px 8px;font-style:normal;font-size:10px;line-height:1.25;color:#fff;
+  background:linear-gradient(rgba(0,0,0,.6),transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.setbar select{flex:1}.setbar input{flex:1;padding:7px 9px}
+.setbar .btn{flex:none;padding:7px 10px;font-size:14px;white-space:nowrap}
+.setinfo{font-size:12px;color:var(--sub);margin:-2px 0 6px}
+.th .ck{position:absolute;top:0;right:0;width:44px;height:44px;display:flex;align-items:flex-start;justify-content:flex-end;padding:5px;cursor:pointer}
+.th .ck b{width:20px;height:20px;border-radius:50%;border:1.5px solid rgba(255,255,255,.45);background:transparent;display:block}
+.th.sel{outline:3px solid var(--acc);outline-offset:-3px}
+.th.sel .ck b{background:var(--acc);border-color:#fff}
+.th.sel .ck b::after{content:"";display:block;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:translate(6px,2px) rotate(45deg)}
+.upd{position:sticky;bottom:12px;z-index:6;display:none;width:100%;margin-top:10px;border:0;background:var(--acc);color:var(--acc-ink);
+  padding:12px;border-radius:12px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.upd.on{display:block}
+.target{font-size:12px;color:var(--sub);margin-top:14px}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.acts .btn[disabled]{opacity:.4}
+.acts .btn{padding:12px 6px;font-size:14px}
+table.nc{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.nc th,table.nc td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+table.nc th:first-child,table.nc td:first-child{text-align:left}
+.big{font-size:15px;margin:8px 0 4px}
+/* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  main{max-width:1680px;padding:16px 24px 80px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+  .th span{font-size:13px;padding:18px 8px 5px}
+  .th .rk{font-size:12px}
+  #lgrid.big{grid-template-columns:repeat(auto-fill,minmax(460px,1fr));gap:14px}
+  .taglist{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+  /* details open as a panel on the right; the list stays usable on the left (tap another marker to switch) */
+  .sheet,.sheet.top{left:auto;right:0;top:0;bottom:0;width:clamp(420px,34vw,560px);max-width:none;max-height:none;margin:0;
+    border-radius:0;border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.12);transform:translateX(105%);
+    padding:16px 18px 24px}
+  .sheet.on,.sheet.top.on{transform:none}
+  .sheet-bg.on{display:none}
+  body.sheet-open main,body.sheet-open header{margin-right:clamp(420px,34vw,560px)}
+  body.sheet-open main{padding-right:24px}
+}
+</style>
+<script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+</head>
+<body>
+<header id="hdr">
+  <div class="bar">
+    <h1>Marker Clusters <a class="help" href="/help" target="_blank" rel="noopener" aria-label="Help">?</a></h1>
+    <a class="mod" href="/scenes" aria-label="Scenes" title="Scenes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/></svg></a>
+    <a class="mod" href="/performers" aria-label="Performers" title="Performers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-3.9 3.8-6 7.5-6s6.7 2.1 7.5 6"/></svg></a>
+    <button class="run" id="run">Re-cluster<i class="dot"></i></button>
+  </div>
+  <div class="stat" id="stat">Loading…</div>
+  <nav>
+    <button data-v="clusters" class="on">Auto</button>
+    <button data-v="explore">Custom</button>
+    <button data-v="list">Wall</button>
+    <button data-v="tags">Tags <span id="ignCount" class="muted"></span></button>
+    <button data-v="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+  <section class="view on" id="v-clusters">
+    <div class="search">
+      <input id="cq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off">
+      <button class="x" data-clear="cq">×</button>
+      <button class="x rt" data-rated="cq" title="Rated markers only" aria-label="Rated markers only">★</button>
+      <select class="ps" id="cps" aria-label="Performer group"></select>
+    </div>
+    <div class="muted" style="margin:-4px 0 10px">Space = AND, <code>-word</code> = exclude</div>
+    <div id="clusters"></div>
+  </section>
+
+  <section class="view" id="v-explore">
+    <div class="seeds">
+      <div class="setbar">
+        <select id="setSel" aria-label="Custom clusters"></select>
+        <button class="btn" id="setNew">New</button>
+        <a class="btn" id="setFind" href="#" style="text-decoration:none;color:var(--ink);white-space:nowrap" title="Search vectorized videos (sprites) for similar moments">Search sprites</a>
+        <button class="btn" id="setTag" data-bulk="custom" style="display:none;white-space:nowrap" title="Add a tag to every member in Stash">Tag all</button>
+      </div>
+      <div class="setbar">
+        <input id="setName" type="text" placeholder="Name" autocomplete="off">
+        <button class="btn" id="setSave">Save</button>
+        <button class="btn" id="setReset" title="Remove every member (and excluded one) from this cluster">Reset</button>
+        <button class="btn" id="setDel">Delete</button>
+      </div>
+      <div class="setinfo" id="setInfo"></div>
+      <div class="seedrow" id="posRow"></div>
+      <div class="seedrow" id="negRow"></div>
+    </div>
+    <div class="tools">
+      <div class="seg" id="exmode">
+        <button data-x="image" class="on">Image</button>
+        <button data-x="combined">Image + tags</button>
+      </div>
+      <div class="seg" id="exmatch">
+        <button data-mt="mean" class="on">Average</button>
+        <button data-mt="max">Any</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="hideSame" checked> Hide same video</label>
+      <label class="chk" id="exFlipLab"><input type="checkbox" id="exFlip"> Flip-invariant</label>
+    </div>
+    <div class="search" style="position:relative;top:auto;padding:0 0 8px">
+      <input id="exq" type="text" enterkeyhint="search" placeholder="Filter suggestions: tag, performer, title" autocomplete="off">
+      <button class="x" data-clear="exq">×</button>
+      <button class="x rt" data-rated="exq" title="Rated markers only" aria-label="Rated markers only">★</button>
+      <select class="ps" id="exps" aria-label="Performer group"></select>
+    </div>
+    <p class="muted" style="margin:-4px 0 8px">Suggestions · tap ○ to add</p>
+    <div class="grid" id="exgrid"></div>
+    <div class="pager" id="exPager"></div>
+    <button class="upd" id="exUpd"></button>
+  </section>
+
+  <section class="view" id="v-list">
+    <div class="search">
+      <input id="lq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off">
+      <button class="x" data-clear="lq">×</button>
+      <select class="ps" id="lset" aria-label="Custom cluster"></select>
+    </div>
+    <div class="lctl">
+      <select id="lsort" aria-label="Sort">
+        <option value="r-">Rating: high first</option><option value="r+">Rating: low first</option>
+        <option value="new">Newest markers</option><option value="old">Oldest markers</option>
+        <option value="scene">Scene title</option><option value="time">Time in video</option></select>
+      <select id="lshow" aria-label="Show">
+        <option value="all">All markers</option><option value="rated">Rated</option><option value="unrated">Unrated</option>
+        <option value="po">Performers edited</option></select>
+      <select id="lps" aria-label="Performer group"></select>
+    </div>
+    <div id="lscene" style="margin:2px 0 4px"></div>
+    <div id="lrow" style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><span class="muted" id="lsum" style="min-width:0;font-size:13px"></span><span class="sp" style="flex:1"></span>
+      <label class="chk" style="font-size:13px"><input type="checkbox" id="lbig"> Large</label>
+      <label class="chk" style="font-size:13px"><input type="checkbox" id="lplay"> Play rated</label></div>
+    <div class="grid" id="lgrid"></div>
+    <div class="pager" id="lPager"></div>
+  </section>
+
+  <section class="view" id="v-tags">
+    <div class="search">
+      <input id="tq" type="text" enterkeyhint="search" placeholder="Search tags" autocomplete="off">
+      <button class="x" data-clear="tq">×</button>
+    </div>
+    <div class="muted" style="margin:-4px 0 10px;display:flex;gap:10px;align-items:baseline"><span style="flex:1">Space = AND, <code>-word</code> = exclude. Tap a tag to ignore / activate it.</span><a href="/pairing" style="color:var(--acc);text-decoration:none;white-space:nowrap" title="Choose tags, get the markers or scenes that probably need them">Missing tags ↗</a></div>
+    <div class="tools">
+      <div class="seg" id="tfilter">
+        <button data-f="all" class="on">All</button>
+        <button data-f="on">Active</button>
+        <button data-f="off">Ignored</button>
+      </div>
+      <div class="seg" id="tsort">
+        <button data-s="count" class="on">By count</button>
+        <button data-s="name">By name</button>
+      </div>
+      <span class="sp"></span>
+      <span class="muted" id="tinfo"></span>
+    </div>
+    <div class="tools">
+      <button class="btn" id="bulkOff">Ignore all shown</button>
+      <button class="btn" id="bulkOn">Activate all shown</button>
+    </div>
+    <div class="taglist" id="taglist"></div>
+    <div id="tagSentinel" style="height:40px"></div>
+  </section>
+
+  <section class="view" id="v-settings">
+    <h2 class="sgh">Viewing</h2>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+      <label style="font-weight:600">Preview in marker details</label>
+      <p class="muted" style="margin:4px 0 8px">Animated image: the short webp, light. Video: Stash's marker preview video (more data). Tap the video to turn sound on or off.</p>
+      <div class="seg" id="pvKind"><button data-pk="webp">Animated image</button><button data-pk="video">Video</button></div>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+      <label style="font-weight:600">Thumbnail videos (Play rated)</label>
+      <p class="muted" style="margin:4px 0 8px">Tiny videos of rated markers (240p, 15 s from the marker time, no sound), made one at a time in the background with ffmpeg, so a whole page can play at once in Wall's Play rated. Until one is made, Stash's preview is used.</p>
+      <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="mcpAuto"> Make one when a marker gets a rating</label>
+      <div style="margin-top:10px;font-size:14px;font-weight:600">Play rated on this device</div>
+      <div class="seg" id="playMode" style="margin-top:4px"><button data-pm="auto">Auto</button><button data-pm="page">Whole page</button><button data-pm="screen">On screen</button></div>
+      <p class="muted" id="playModeNote" style="margin:4px 0 0;font-size:12px"></p>
+      <div class="tools" style="margin:8px 0 0"><button class="btn" id="mcpAll">Make for all rated markers</button><span class="muted" id="mcpStat"></span></div>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+      <label style="font-weight:600">External player</label>
+      <p class="muted" style="margin:4px 0 8px">Adds a button next to “Open in Stash” in the marker details.</p>
+      <div class="tools" style="margin-bottom:6px">
+        <div class="seg" id="plMode">
+          <button data-pm="one">One player</button>
+          <button data-pm="choose">Choose each time</button>
+        </div>
+        <select id="plSel" style="padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px"></select>
+      </div>
+      <p class="muted" style="margin:0">Infuse (8.4.7 or later), Stashy and PotPlayer start at the marker time. The others start from the beginning (or where the player last stopped).</p>
+    </div>
+    <h2 class="sgh">Stash</h2>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="fetchBox">
+      <label style="font-weight:600">Fetch from Stash</label>
+      <p class="muted" style="margin:4px 0 8px">Gets new and changed markers. Only markers whose preview changed are processed again; tag edits are picked up in seconds. With the Stash plugin (below) this happens by itself.</p>
+      <div class="tools" style="margin-bottom:6px">
+        <button class="btn" id="fetchRun">Fetch from Stash</button>
+        <button class="btn" id="fetchStop" style="display:none">Stop</button>
+        <label class="chk" id="fFlipsLab" style="display:none"><input type="checkbox" id="fFlips"> Flip vectors</label>
+        <label class="chk" style="display:none"><input type="checkbox" id="fBlank"> Re-fetch blank previews</label>
+      </div>
+      <div class="muted" id="fetchStat"></div>
+      <pre class="t" id="fetchLog" style="max-height:180px;overflow:auto;margin:6px 0 0;display:none"></pre>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="autoBox">
+      <label style="font-weight:600">Automation (Stash plugin)</label>
+      <p class="muted" style="margin:4px 0 4px">Needs the Marker Clusters plugin in Stash (see README → Automation); without it, use Fetch from Stash.</p>
+      <p class="muted" style="margin:0 0 8px" id="autoHook">Loading…</p>
+      <div class="autos">
+        <label class="chk"><input type="checkbox" data-auto="marker_fetch"><span><b>Fetch changed markers</b><br><span class="muted">Like Fetch from Stash, for the changes only. Waits about 20 s after the last change.</span></span></label>
+        <label class="chk"><input type="checkbox" data-auto="gen_previews"><span><b>Generate previews for new markers</b><br><span class="muted">Asks Stash to make the previews of just those markers (files in Stash's generated folder; no data changes), then fetches them when Stash is done.</span></span></label>
+        <label class="chk"><input type="checkbox" data-auto="scene_list"><span><b>Refresh the scene list</b><br><span class="muted">For Scenes and Sprite search prep, when scenes are added or edited.</span></span></label>
+        <label class="chk"><input type="checkbox" data-auto="sprite_vec"><span><b>Vectorize sprites of new scenes</b><br><span class="muted">Only scenes added from now on, once Stash has generated their sprites. Uses the CPU for a while.</span></span></label>
+      </div>
+      <div class="muted" id="autoAct" style="margin-top:6px"></div>
+      <p class="muted" style="margin:6px 0 0">Clustering never runs by itself: Re-cluster gets a dot when new markers arrive.</p>
+      <details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Recent automatic actions</summary><div id="autoLog" class="muted" style="margin-top:4px;font-size:13px"></div></details>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+      <label class="chk" style="font-weight:600;justify-content:flex-start"><input type="checkbox" id="allowWrite"> Tag editing (writes to Stash)</label>
+      <p class="muted" style="margin:4px 0 0">Lets Marker Clusters change marker tags in Stash: Add tag and tap-to-remove in the marker details, Tag all, and saving in Missing tags. Every change is logged and can be undone below. Off by default.</p>
+      <details id="tagLogBox" style="margin-top:8px"><summary style="cursor:pointer;font-size:14px">Recent edits (undo)</summary><div id="tagLog" style="margin-top:6px"></div></details>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+      <label style="font-weight:600">Search preparation (optional, slow)</label>
+      <p class="muted" style="margin:4px 0 8px">Not needed for clusters, ratings or battles. Each runs by hand and can be stopped and continued later.</p>
+      <div style="display:grid;gap:6px;font-size:14px">
+        <div><a href="/sprites" style="color:var(--acc)">Sprite search prep ↗</a> <span class="muted">— lets Search sprites find similar moments anywhere in whole videos. Hours for a large library.</span></div>
+        <div><a href="/text" style="color:var(--acc)">Semantic search prep ↗</a> <span class="muted">— lets searches match titles and descriptions by meaning.</span></div>
+      </div>
+    </div>
+    <h2 class="sgh">Your data</h2>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="bkBox">
+      <label style="font-weight:600">Backup</label>
+      <p class="muted" style="margin:4px 0 8px"><b>Data</b> (small): ratings, battles, Custom and Auto clusters, performers, settings, tag edit log and the like, plus settings.bat with the Stash API key (keep it private). <b>Full</b> (large): also markers, vectors and thumbnails, so nothing has to be rebuilt. A Data backup is also made each time the server starts (the last 10 are kept).</p>
+      <div class="tools" style="margin-bottom:6px;align-items:center">
+        <span class="muted" style="min-width:96px">Save on the PC</span>
+        <button class="btn" data-bksave="0">Data</button>
+        <button class="btn" data-bksave="1">Full</button>
+      </div>
+      <div class="tools" style="margin-bottom:6px;align-items:center">
+        <span class="muted" style="min-width:96px">Download</span>
+        <a class="btn" href="/api/backup/download" id="bkData">Data</a>
+        <a class="btn" href="/api/backup/download?full=1" id="bkFull">Full</a>
+      </div>
+      <div class="tools" style="margin-bottom:6px">
+        <label class="btn" style="cursor:pointer">Restore from a file…<input type="file" id="bkFile" accept=".zip,application/zip" style="display:none"></label>
+      </div>
+      <div class="muted" id="bkStat"></div>
+      <details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Backup folder on the PC</summary>
+        <div class="tools" style="margin:6px 0 4px">
+          <input id="bkDir" type="text" placeholder="Default: the program's backups folder" autocomplete="off" style="flex:1;min-width:0">
+          <button class="btn" id="bkDirSet">Set</button>
+        </div>
+        <div class="muted" id="bkDirNote" style="font-size:12px">Another drive or a synced folder keeps backups safe if the program's folder is lost. The automatic backups at server start go there too.</div>
+      </details>
+      <details id="bkListBox" style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Backups on the PC</summary><div id="bkList" style="margin-top:6px"></div></details>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="pwBox">
+      <label style="font-weight:600">Access password</label>
+      <p class="muted" style="margin:4px 0 8px" id="pwState">Loading…</p>
+      <div class="pwf" id="pwf"></div>
+      <div class="tools" style="margin:8px 0 0"><button class="btn" id="pwSet">Set password</button><button class="btn" id="pwOff">Remove password</button></div>
+      <div id="devList"></div>
+    </div>
+    <h2 class="sgh">Clustering</h2>
+    <details class="adv" id="advBox"><summary>Values, image model and checks <span class="muted">(advanced · take effect on Re-cluster)</span></summary>
+    <div class="set" id="settings"></div>
+    <div class="set" style="margin:12px 0;padding:12px 14px">
+      <label style="font-weight:600">Image model</label>
+      <p class="muted" style="margin:4px 0 8px">Vectors are kept per model, so you can switch back and forth. Clusters, Custom and the neighbor check use the model selected here. Sprite search needs the sprites vectorized with the same model, so a new model also means running Sprite search prep again (hours for a large library).</p>
+      <div class="tools" style="margin-bottom:8px">
+        <select id="modelSel" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px"></select>
+      </div>
+      <label style="font-weight:600;font-size:13px">Build vectors for another model</label>
+      <div class="tools" style="margin:6px 0 4px">
+        <select id="buildSel" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:15px"></select>
+        <label class="chk"><input type="checkbox" id="buildFlips"> + flip vectors</label>
+        <button class="btn" id="buildRun">Build</button>
+      </div>
+      <p class="muted" style="margin:0">Uses the frames saved on this PC when available, so Stash is only asked for markers without saved frames. Progress shows under Fetch from Stash.</p>
+    </div>
+    <div class="set" style="margin-top:12px;padding:12px 14px">
+      <label style="font-weight:600">Image neighbor check</label>
+      <p class="muted" style="margin:4px 0 8px">For each marker, how many of its 10 nearest markers by image share its primary tag, compared with picking 10 at random.</p>
+      <button class="btn" id="ncRun">Run check</button>
+      <div id="ncOut"></div>
+    </div>
+    <pre class="t" id="timings"></pre>
+    </details>
+    <h2 class="sgh">Other</h2>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="vzSet">
+      <label style="font-weight:600">Face recognition (Visage)</label>
+      <p class="muted" style="margin:4px 0 8px">Adds <b>Identify</b> to the performers in the marker details: frames of the marker are sent to the face recognition backend, and the scene's performers it finds are suggested. Results are saved only when you tap one, and only here (not in Stash).</p>
+      <div class="pwf">
+        <select id="vzKind" style="padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font-size:15px"></select>
+        <input type="url" id="vzUrl" placeholder="Address" autocomplete="off">
+      </div>
+      <p class="muted" id="vzNote" style="margin:6px 0 0;font-size:12px"></p>
+      <div class="tools" style="margin:8px 0 0"><button class="btn" id="vzSave">Save</button><button class="btn" id="vzTest">Test connection</button><span class="muted" id="vzTestRes"></span></div>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+      <label style="font-weight:600">Server</label>
+      <div class="tools" style="margin:6px 0 0">
+        <button class="btn" id="restartBtn">Restart server</button>
+        <span class="muted" id="restartNote">Only needed after replacing the program files.</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="sheet-bg" id="sheetBg"></div>
+<div class="sheet" id="sheet"></div>
+<div class="busy" id="busy"><div><div class="spin"></div><div id="busyText">Clustering…</div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const S = { hidden:new Set(), hidView:false, clMem:{}, markers:{}, tags:[], tagById:{}, ignored:new Set(), params:{}, defaults:{}, result:null,
+            stash:'', dirty:false, tagFilter:'all', tagSort:'count', tagShown:0, tagRows:[],
+            expanded:new Set(), blank:new Set(),
+            seeds:{pos:[],neg:[]}, seen:[], exMode:'image', exMatch:'mean', exPage:0, clPage:{}, exResults:[],
+            sets:[], setId:null, picked:new Set(), exFlip:false, flips:0 };
+
+/* ── String normalizing (ignores width and case) ── */
+const norm = s => (s||'').normalize('NFKC').toLowerCase();
+function parseQuery(q){
+  const terms = norm(q).split(/\s+/).filter(Boolean);
+  return { inc: terms.filter(t=>!t.startsWith('-')), exc: terms.filter(t=>t.startsWith('-') && t.length>1).map(t=>t.slice(1)) };
+}
+function matches(hay, pq){
+  return pq.inc.every(t=>hay.includes(t)) && !pq.exc.some(t=>hay.includes(t));
+}
+function hl(text, pq){
+  const esc = escapeHtml(text);
+  if(!pq || !pq.inc.length) return esc;
+  // NFKC can change string length, so highlight only on a plain match
+  let out = esc;
+  for(const t of pq.inc){
+    const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'ig');
+    out = out.replace(re, m=>`<mark>${m}</mark>`);
+  }
+  return out;
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fmtTime(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
+  return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+function toast(msg,undo){   // undo: a function → an Undo button in the toast (it stays a little longer)
+  const t=$('#toast'); t.textContent=msg;
+  if(undo){ const b=document.createElement('button'); b.textContent='Undo'; b.className='tundo';
+    b.onclick=e=>{ e.stopPropagation(); t.classList.remove('on'); undo(); }; t.append(' ',b); }
+  t.classList.toggle('act',!!undo); t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),undo?6000:1600);
+}
+
+/* ── Requests ── */
+/* ── Remember filters, sort orders and the open tab on this device (restored after a reload; a ?q= link still wins) ── */
+const MEM={k:'mc.markers', all(){ try{ return JSON.parse(localStorage.getItem(this.k)||'{}'); }catch(e){ return {}; } },
+  get(n){ return this.all()[n]; }, set(n,v){ try{ const o=this.all(); o[n]=v; localStorage.setItem(this.k,JSON.stringify(o)); }catch(e){} }};
+const MEM_FIELDS=['cq','exq','lq','lsort','lshow','tq'];   // restored before the first render
+const MEM_LATE=['cps','exps','lps','lset'];                // dropdowns filled later: restored once their options exist
+function memRestore(){
+  for(const id of MEM_FIELDS){ const v=MEM.get(id); if(v!=null&&$('#'+id)) $('#'+id).value=v; }
+  const tf=MEM.get('tfilter'), ts=MEM.get('tsort');
+  if(tf){ S.tagFilter=tf; document.querySelectorAll('#tfilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===tf)); }
+  if(ts){ S.tagSort=ts; document.querySelectorAll('#tsort button').forEach(b=>b.classList.toggle('on',b.dataset.s===ts)); }
+}
+function memLate(el, fire){   // once per page load: put back the saved choice if it still exists
+  if(el.dataset.memDone) return; el.dataset.memDone=1;
+  const v=MEM.get(el.id); if(!v||el.value===v||![...el.options].some(o=>o.value===v)) return;
+  el.value=v; el.classList.toggle('on',true); if(fire) setTimeout(()=>el.dispatchEvent(new Event('change')),0);
+}
+for(const ev of ['input','change']) document.addEventListener(ev,e=>{ const id=e.target.id; if(MEM_FIELDS.includes(id)||MEM_LATE.includes(id)) MEM.set(id,e.target.value); });
+
+async function load(){
+  if(!S._memDone){ S._memDone=1; memRestore(); fbtnSync(); }
+  const r = await fetch('/api/state'); const j = await r.json();
+  exCache=null; S.exResults=[]; S.markers=j.markers; S.tags=j.tags; S.ignored=new Set(j.ignored); S.params={...j.params};
+  S.defaults=j.defaults; S.result=j.result; S.stash=j.stash_url; S.blank=new Set(j.blank||[]); S.tv=j.tv||0;
+  if(j.version&&j.version.running!==j.version.files&&!S._verWarned){ S._verWarned=1;
+    setTimeout(()=>toast(`Updated to ${j.version.files}, but the server still runs ${j.version.running}: restart it (Settings → Restart server)`),800); }
+  S.sets=j.sets||[]; S.scn=j.scn||{}; S.hidden=new Set(j.hidden||[]); S.flips=j.flips||0; S.restartable=!!j.restartable;
+  S.perfSets=j.perf_sets||[]; renderPerfSets();
+  S.previewKind=j.preview_kind||'webp'; syncPk(); syncPlayMode();
+  S.allowWrite=!!j.allow_write; $('#allowWrite').checked=S.allowWrite;
+  S.player=j.player||{mode:'one',id:'infuse'}; S.streamKey=j.stream_key||'';
+  S.model=j.model; S.models=j.models||[]; S.presets=j.presets||[];
+  renderFetch(j.fetch); if(j.fetch&&j.fetch.running) pollFetch();
+  const ex=j.explore||{};
+  S.seeds={pos:ex.pos||[],neg:ex.neg||[]}; S.seen=ex.seen||[]; S.exMode=ex.mode||'image'; S.exMatch=ex.match||'mean';
+  S.exFlip=!!ex.flip && S.flips>0;
+  S.setId=S.sets.some(x=>x.id===ex.set_id)?ex.set_id:null;
+  S.draft=S.setId&&ex.draft?{pos:ex.draft.pos||[],neg:ex.draft.neg||[],seen:ex.draft.seen||[]}:null;   // the Unsaved cluster while a saved one is open
+  $('#hideSame').checked=ex.hide_same_scene!==false;
+  syncExploreControls();
+  S.tagById=Object.fromEntries(S.tags.map(t=>[t.id,t]));
+  for(const t of S.tags) t._n = norm(t.name);
+  for(const [id,m] of Object.entries(S.markers)){
+    mhay(m);
+  }
+  renderAll();
+  if(!S.result) runCluster();
+  const UP=new URLSearchParams(location.search), qp=UP.get('q');
+  if(!S._linkDone&&(UP.get('scene')||UP.get('m'))){   // from the Scenes page: one scene's markers, or one marker's details
+    S._linkDone=S._qApplied=S._viewRestored=1; history.replaceState(null,'','/');
+    if(UP.get('scene')){ S.listScene=UP.get('scene'); showView('list'); }
+    else { const v=MEM.get('view'); if(v&&v!=='clusters'&&$('#v-'+v)) showView(v); }
+    if(UP.get('m')&&S.markers[UP.get('m')]) openSheet(UP.get('m'));
+  }   // when coming from another page, e.g. "this performer's markers"
+  if(qp!==null && !S._qApplied){ S._qApplied=true; $('#cq').value=qp; MEM.set('cq',qp); showView('clusters'); renderClusters(); history.replaceState(null,'','/'); }
+  else if(!S._viewRestored){ const v=MEM.get('view'); if(v&&v!=='clusters'&&$('#v-'+v)) showView(v); }
+  S._viewRestored=1;
+}
+/* Ignored tags: only the changes are sent (add / remove), and the server's full list comes back. So a page left
+   open in another tab can't put back an older list, and this page picks up changes made elsewhere. */
+let saveTimer; const ignPend={add:new Set(), remove:new Set()};
+function ignChange(id,off){ (off?ignPend.add:ignPend.remove).add(id); (off?ignPend.remove:ignPend.add).delete(id); }
+function saveIgnored(){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    const body={add:[...ignPend.add], remove:[...ignPend.remove]}; ignPend.add.clear(); ignPend.remove.clear();
+    const [ok,j]=await postJSON('/api/ignored',body);
+    if(!ok){ toast(j.error||'Could not save the ignored tags'); }
+    if(Array.isArray(j.ignored)) syncIgnored(j.ignored);
+  },400);
+}
+function syncIgnored(list){   // take the server's list; redraw only if it differs
+  const nw=new Set(list); for(const id of ignPend.add) nw.add(id); for(const id of ignPend.remove) nw.delete(id);
+  if(nw.size===S.ignored.size&&[...nw].every(x=>S.ignored.has(x))) return;
+  S.ignored=nw;
+  document.querySelectorAll('[data-tag],[data-itag]').forEach(e=>e.classList.toggle('off',S.ignored.has(e.dataset.tag||e.dataset.itag)));
+  updateCounts();
+}
+document.addEventListener('visibilitychange',async()=>{ if(document.hidden||!S.tags.length) return;   // back to this tab: changes made in others
+  const [ok,j]=await postJSON('/api/ignored',{add:[],remove:[]}); if(ok&&Array.isArray(j.ignored)) syncIgnored(j.ignored); });
+async function runCluster(){
+  const busy=$('#busy'), bt=$('#busyText'), t0=Date.now();
+  busy.classList.add('on'); $('#run').disabled=true;
+  const tick=setInterval(()=>bt.textContent=`Clustering… ${Math.round((Date.now()-t0)/1000)}s`,500);
+  try{
+    const r=await fetch('/api/cluster',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ignored:[...S.ignored],params:S.params})});
+    const j=await r.json();
+    if(!r.ok) throw new Error(j.error||r.status);
+    if(j.reloaded){ await load(); }   // show new markers after a fetch
+    S.result=j; S.dirty=false; S.expanded.clear();
+    renderAll(); window.scrollTo(0,0);
+    toast(`${j.stats.clusters} clusters (${j.stats.timings.total}s)`);
+  }catch(e){ alert('Failed: '+e.message); }
+  finally{ clearInterval(tick); busy.classList.remove('on'); $('#run').disabled=false; }
+}
+
+/* ── Tag on/off ── */
+function toggleTag(id, el){
+  if(S.ignored.has(id)) S.ignored.delete(id); else S.ignored.add(id);
+  ignChange(id,S.ignored.has(id)); markDirty(); saveIgnored();
+  // update every copy of the tag on screen (no re-render, so the scroll position stays)
+  const off=S.ignored.has(id);
+  document.querySelectorAll(`[data-tag="${CSS.escape(id)}"],[data-itag="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('off',off));
+  updateCounts();
+  if(S.tagFilter!=='all') { /* while filtered, leave it in place (easy to undo a mistap) */ }
+}
+function markDirty(){ S.dirty=true; $('#run').classList.add('dirty'); }
+function updateCounts(){
+  $('#ignCount').textContent = S.ignored.size ? `(${S.ignored.size} ignored)` : '';
+  $('#tinfo').textContent = `${S.tagRows.length} shown / ${S.tags.length} total`;
+}
+
+/* ── Rendering ── */
+function renderAll(){ renderStat(); renderClusters(); renderTags(); renderSettings(); updateCounts();
+  $('#run').classList.toggle('dirty',S.dirty); }
+
+function renderStat(){
+  const st=S.result?.stats;
+  $('#stat').textContent = st
+    ? `${st.markers} markers → ${st.clusters} clusters · ${st.noise} unclustered${st.excluded_blank?` · ${st.excluded_blank} blank excluded`:''}${st.excluded_hidden?` · ${st.excluded_hidden} hidden excluded`:''}${st.flip?' · flip-invariant':''} | ${st.vocab} feature tags | ${st.at}`
+    : `${Object.keys(S.markers).length} markers (not clustered yet)`;
+}
+
+function renderPerfSets(){   // performer sets (groups saved in Performers)
+  for(const id of ['cps','exps','lps']){ const el=$('#'+id), cur=el.value;
+    el.innerHTML=`<option value="">All performers</option>`+(S.perfSets||[]).map(x=>`<option value="${x.id}">${escapeHtml(x.name)} · ${x.count}</option>`).join('');
+    if([...el.options].some(o=>o.value===cur)) el.value=cur; el.classList.toggle('on',!!el.value);
+    memLate(el, true); }
+}
+function renderClusters(){
+  const box=$('#clusters');
+  if(!$('#v-clusters').classList.contains('on')){ box.innerHTML=''; return; }   // drawn when the tab is opened
+  const pq=parseQuery($('#cq').value);
+  const psSel=$('#cps').value, psIds=psSel?S.perfSetMembers:null;
+  if(!S.result){ box.innerHTML='<div class="empty">Not clustered yet</div>'; return; }
+  const ratedOnly=!!fopt('cq','rated');
+  const active = pq.inc.length || pq.exc.length || !!psIds || ratedOnly;
+  const html=[];
+  let shown=0;
+  S.result.clusters.forEach((c,i)=>{
+    let mem=c.members.filter(id=>S.markers[id]&&!S.hidden.has(id)&&(!ratedOnly||S.markers[id].r!=null));
+    if(active){
+      mem = mem.filter(id=>matches(hayOf(S.markers[id],'cq'),pq) && (!psIds || (S.markers[id].pi||[]).some(x=>psIds.has(x))));
+      if(!mem.length) return;
+    }
+    shown++;
+    const key=String(c.label); const exp=S.expanded.has(key);
+    S.clMem[key]=mem;
+    const pages=Math.max(1,Math.ceil(mem.length/PAGE)), pg=exp?Math.min(S.clPage[key]||0,pages-1):0, from=exp?pg*PAGE:0, lim=exp?PAGE:12;
+    const name = c.label===-1 ? 'Unclustered' : `#${i+1}`;
+    html.push(`<div class="cl ${c.label===-1?'noise':''} ${exp?'exp':''}" id="cl-${key}">
+      <div class="clh"><b>${name}</b><span class="muted">${active?`${mem.length} match / `:''}${c.size} markers</span><a class="btn less" href="/find?auto=${c.label}${S.params.flip_invariant&&S.flips?'&flip=1':''}" title="Search vectorized videos (sprites) for similar moments">Search sprites</a>${S.allowWrite?`<button class="btn less" data-bulk="cl:${key}" data-name="${name}">Tag all</button>`:''}${exp?`<button class="btn less" data-exp="${key}">Show less</button>`:''}</div>
+      <div class="chips">${c.tags.map(t=>`<button class="chip ${S.ignored.has(t.id)?'off':''}" data-tag="${escapeHtml(t.id)}">${hl(t.name,pq)}<small>${Math.round(t.share*100)}%</small></button>`).join('')}</div>
+      ${c.scene_tags?.length?`<div class="chips sc"><span class="lab">Scene</span>${c.scene_tags.map(t=>`<button class="chip ${S.ignored.has(t.id)?'off':''}" data-tag="${escapeHtml(t.id)}">${hl(t.name,pq)}<small>${Math.round(t.share*100)}%</small></button>`).join('')}</div>`:''}
+      <div class="grid">${mem.slice(from,from+lim).map(id=>thumb(id)).join('')}</div>
+      ${exp?`<div class="pager">${pagerHtml(pg,pages,false,'data-cpg')}</div>`:''}
+      ${mem.length>12?`<button class="btn more" data-exp="${key}">${exp?'Show less':`Show all (${mem.length})`}</button>`:''}
+    </div>`);
+  });
+  box.innerHTML = shown ? html.join('') : '<div class="empty">No matching clusters</div>';
+}
+/* ── Pages instead of an ever-longer list: only one page of thumbnails is in the page at a time ── */
+const PAGE=60;
+function pagerHtml(page,pages,hasNext,attr){   // pages null = unknown (Explore): just Prev / Next
+  if(pages!=null&&pages<=1) return '';
+  const nx=pages!=null?page<pages-1:hasNext;
+  if(pages==null&&!page&&!nx) return '';
+  return `<button class="btn" ${attr}="${page-1}" ${page?'':'disabled'}>‹ Prev</button>`
+    +(pages!=null?`<select ${attr}sel="1" aria-label="Page">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===page?'selected':''}>${i+1}</option>`).join('')}</select><span class="muted">of ${pages}</span>`:`<span class="muted">Page ${page+1}</span>`)
+    +`<button class="btn" ${attr}="${page+1}" ${nx?'':'disabled'}>Next ›</button>`;
+}
+function scrollToEl(el){ if(!el) return; const y=el.getBoundingClientRect().top+scrollY-$('#hdr').offsetHeight-60; if(scrollY>y) scrollTo(0,Math.max(0,y)); }
+function mhay(m){
+  const mt=[m.p,...m.g.map(x=>S.tagById[x]?.name||'')], st=(m.sg||[]).map(x=>S.tagById[x]?.name||''), sc=[m.st,m.f,...((S.scn||{})[m.sc]||[])], pf=m.pf||[];
+  m._hay=norm([m.t,...sc,...mt,...st,...pf].join(' '));
+  m._hs={all:m._hay, mtag:norm(mt.join(' ')), stag:norm(st.join(' ')), scene:norm(sc.join(' ')), perf:norm(pf.join(' '))};
+}
+/* Filter box options (the button next to each filter box): what the text is searched in, Rated only, Clear */
+const SCOPES=[['all','All'],['mtag','Marker tags'],['stag','Scene tags'],['scene','Scene: title, file, studio, code'],['perf','Performers']];
+const SCOPE_SHORT={mtag:'M.tags',stag:'S.tags',scene:'Scene',perf:'Perf.'};
+const fopt=(id,k)=>MEM.get(id+'_'+k);
+const hayOf=(m,id)=>{ const sc=fopt(id,'scope')||'all'; return (m._hs&&m._hs[sc])??m._hay; };
+function fbtnSync(){
+  for(const id of ['cq','exq','lq']){ const b=document.querySelector(`[data-clear="${id}"]`); if(!b) continue;
+    const sc=fopt(id,'scope'), rated=id!=='lq'&&!!fopt(id,'rated');
+    const rb=document.querySelector(`[data-rated="${id}"]`); if(rb){ rb.classList.toggle('on',rated); rb.setAttribute('aria-pressed',rated); }
+    const lab=sc&&sc!=='all'?SCOPE_SHORT[sc]:'';
+    b.textContent=lab||'×'; b.classList.toggle('on',!!lab);
+    b.title=lab?'Filter options (searching in '+SCOPES.find(x=>x[0]===sc)[1]+')':'Clear, or choose what to search in';
+    const inp=$('#'+id); inp.placeholder=inp.dataset.ph0||(inp.dataset.ph0=inp.placeholder);
+    if(sc&&sc!=='all') inp.placeholder=`Filter: ${SCOPES.find(x=>x[0]===sc)[1].toLowerCase()} only`; }
+}
+function fmenu(id){
+  document.querySelectorAll('.fmenu').forEach(x=>x.remove());
+  const box=$('#'+id).closest('.search'), sc=fopt(id,'scope')||'all';
+  const d=document.createElement('div'); d.className='fmenu'; d.dataset.for=id;
+  d.innerHTML=`<button class="fm-clear" data-fm="clear">Clear the text</button>
+    <div class="fm-h">Search in</div><div class="fm-seg">${SCOPES.map(([k,l])=>`<button data-fm="scope" data-v="${k}" class="${k===sc?'on':''}">${l}</button>`).join('')}</div>
+`;
+  box.appendChild(d);
+}
+function fapply(id){   // re-run the list that filter box drives
+  fbtnSync();
+  if(id==='cq') renderClusters(); else if(id==='lq') renderList(); else { S.exPage=0; runExplore(); }
+}
+document.addEventListener('click',e=>{
+  const m=e.target.closest('.fmenu');
+  if(m){ const b=e.target.closest('[data-fm]'); if(!b) return; const id=m.dataset.for;
+    if(b.dataset.fm==='clear'){ const i=$('#'+id); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); m.remove(); return; }
+    if(b.dataset.fm==='scope'){ MEM.set(id+'_scope',b.dataset.v); m.querySelectorAll('[data-fm="scope"]').forEach(x=>x.classList.toggle('on',x===b)); fapply(id); }
+    return; }
+  if(!e.target.closest('[data-clear]')) document.querySelectorAll('.fmenu').forEach(x=>x.remove());
+},true);
+// mark the button whose menu is open, so it is clear what is open and what closes it
+function syncOpen(){
+  [['#battleChoose','#blist'],['#playChoose','#plist'],['[data-dlmenu]','#pvmenu']].forEach(([b,m])=>{
+    const bb=document.querySelector(b), mm=document.querySelector(m); if(bb) bb.classList.toggle('opened',!!mm&&mm.style.display!=='none'); });
+  document.querySelectorAll('[data-clear]').forEach(b=>b.classList.toggle('opened',!!document.querySelector(`.fmenu[data-for="${b.dataset.clear}"]`)));
+}
+document.addEventListener('click',()=>setTimeout(syncOpen,0));
+// ★ next to the filter boxes of Auto and Custom: rated markers only
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-rated]'); if(!b) return; const id=b.dataset.rated;
+  MEM.set(id+'_rated',fopt(id,'rated')?0:1); fapply(id); });
+function thumb(id, extra, badge){
+  const m=S.markers[id]; if(!m) return '';
+  return `<button class="th" data-m="${id}">${badge?`<i class="rk">${badge}</i>`:''}<img loading="lazy" src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><span>${m.d?'Deleted · ':''}${extra?extra+' · ':''}${escapeHtml(m.p)} ${fmtTime(m.s)}</span></button>`;
+}
+
+/* ── Explore (find similar, sets) ── */
+const curSet=()=>S.sets.find(x=>x.id===S.setId)||null;
+function syncExploreControls(){
+  document.querySelectorAll('#exmode button').forEach(b=>b.classList.toggle('on',b.dataset.x===S.exMode));
+  document.querySelectorAll('#exmatch button').forEach(b=>b.classList.toggle('on',b.dataset.mt===S.exMatch));
+  $('#exFlip').checked=S.exFlip; $('#exFlip').disabled=!S.flips;
+  $('#exFlipLab').title=S.flips?'Treat mirrored / upside-down frames as the same':'Tick Flip vectors in Settings and fetch first';
+  $('#exFlipLab').style.opacity=S.flips?1:.45;
+  const sel=$('#setSel');
+  sel.innerHTML=`<option value="rec" ${S.recView?'selected':''}>Recommended</option><option value="hidden" ${S.hidView?'selected':''}>Hidden · ${S.hidden.size}</option><option value="" ${!S.hidView&&!S.recView&&!S.setId?'selected':''}>Unsaved${draftN()?` · ${draftN()}`:''}</option>`+S.sets.map(x=>
+    `<option value="${x.id}" ${!S.hidView&&!S.recView&&x.id===S.setId?'selected':''}>#${x.id} ${escapeHtml(x.name)} · ${x.pos.filter(i=>!S.hidden.has(String(i))).length}</option>`).join('');
+  const special=S.hidView||S.recView;   // built in: no name, save or delete (Recommended has no members either)
+  const c=special?null:curSet(); $('#setName').value=S.hidView?'Hidden':S.recView?'Recommended':c?c.name:''; $('#setName').disabled=!!special; if($('#setSave')) $('#setSave').disabled=!!special; $('#setDel').disabled=!c;
+  if($('#setReset')) $('#setReset').disabled=!!S.recView;
+  const fb=$('#setFind'), can=!special&&S.seeds.pos.length>0;
+  fb.href = can ? `/find?custom=${c?c.id:''}&match=${S.exMatch}${S.exFlip?'&flip=1':''}` : '#';
+  fb.style.opacity = can ? 1 : .4; fb.style.pointerEvents = can ? '' : 'none';
+  $('#setTag').style.display = (S.allowWrite && can) ? '' : 'none';
+  $('#setInfo').textContent = S.recView ? 'Built in · tap a marker to rate it; ratings change the predictions' : S.hidView ? 'Built in · members are left out of clustering and hidden everywhere else; saved as you tap' : c ? `Saved · changes save automatically` : (S.seeds.pos.length ? 'Unsaved · name it and tap Save to keep it' : '');
+  if(S.hidView||S.recView){ fb.style.opacity=.4; fb.style.pointerEvents='none'; $('#setTag').style.display='none'; }
+}
+function renderSeeds(){
+  if(S.recView){ const c=S.recCheck;
+    $('#posRow').innerHTML=`<div class="muted" style="font-size:12px;line-height:1.4;white-space:normal">${!c?'Working it out…':c.error?escapeHtml(c.error)
+      :`Unrated markers predicted from ${c.n} rated ones (≈ predicted rating). Fit check (not held-out): ${c.spearman==null?'not enough data':`ρ ${c.spearman.toFixed(2)} (0 = chance, 1 = same order as yours)`}. Every 4th is a “check” pick to learn from.`}</div>`;
+    $('#negRow').innerHTML=''; return; }
+  if(S.hidView){   // the built-in cluster "Hidden": members (× brings one back); suggestions below are every other marker
+    const ids=[...S.hidden].filter(id=>S.markers[id]);
+    $('#posRow').innerHTML=`<span class="lab">Hidden ${ids.length||''}</span>`+(ids.length?ids.map(id=>`<button class="sd" data-m="${id}"><img src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><i data-unhide="${id}" aria-label="Bring back">×</i></button>`).join('')
+      :'<span class="muted">None yet. Tap ○ on a marker below to hide it: it is left out of clustering and every other list.</span>');
+    $('#negRow').innerHTML=''; return; }
+  const vis=ids=>ids.filter(id=>!S.hidden.has(id));   // Hidden markers stay in the data but aren't shown here
+  const row=(ids,neg)=>vis(ids).map(id=>`<button class="sd ${neg?'neg':''}" data-m="${id}"><img src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><i data-unseed="${id}" aria-label="Remove">×</i></button>`).join('');
+  const np=vis(S.seeds.pos).length, nn=vis(S.seeds.neg).length;
+  $('#posRow').innerHTML=`<span class="lab">Members ${np||''}</span>`+(np?row(S.seeds.pos,false):'<span class="muted">No members yet: all markers are listed below (rated first). Tap ○ to add one.</span>');
+  $('#negRow').innerHTML=`<span class="lab">Excluded ${nn||''}</span>`+(nn?row(S.seeds.neg,true):'<span class="muted">None</span>');
+}
+let exSaveTimer, exSavePending=null, exSaveChain=Promise.resolve();
+function flushExplore(){
+  clearTimeout(exSaveTimer); const pending=exSavePending; exSavePending=null;
+  if(!pending)return exSaveChain;
+  exSaveChain=exSaveChain.catch(()=>{}).then(async()=>{
+    const {body, set}=pending;
+    const r=await fetch('/api/explore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok)throw Error('Custom state not saved');
+    if(set){const r=await fetch('/api/sets/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,id:set.id,name:set.name})});if(!r.ok)throw Error('Custom not saved');const j=await r.json();
+      if(j.set){const i=S.sets.findIndex(x=>x.id===set.id);if(i>=0)S.sets[i]=j.set;}
+    }
+  }).catch(e=>{toast(e.message||'Custom save failed');});
+  return exSaveChain;
+}
+function saveExplore(){
+  const c=curSet(); const body={pos:[...S.seeds.pos],neg:[...S.seeds.neg],seen:[...S.seen],mode:S.exMode,match:S.exMatch,flip:S.exFlip,hide_same_scene:$('#hideSame').checked,set_id:S.setId,draft:S.setId&&S.draft?JSON.parse(JSON.stringify(S.draft)):null};
+  if(exSavePending&&exSavePending.body.set_id!==body.set_id)flushExplore();
+  clearTimeout(exSaveTimer); exSavePending={body,set:c?{id:c.id,name:c.name}:null}; exSaveTimer=setTimeout(flushExplore,400);
+}
+function markSeen(){   // record results shown but not picked (meant as negatives for a future overnight search)
+  if(S.hidView) return;
+  const inSet=new Set([...S.seeds.pos,...S.seeds.neg]); const seen=new Set(S.seen);
+  for(const x of S.exResults) if(!inSet.has(x.id)) seen.add(x.id);
+  for(const id of inSet) seen.delete(id);
+  S.seen=[...seen];
+}
+function renderPending(){   // count of ○ picks not yet searched; untapping lowers it
+  const n=S.picked.size, b=$('#exUpd'); b.classList.toggle('on',n>0);
+  b.textContent=`${n} selected · Update suggestions`; }
+let exSeq=0, exCache=null;
+async function runExplore(pageOnly=false){
+  // Picks (○) don't reorder the suggestions until "Update suggestions": paging keeps the list of the last search
+  if(!pageOnly||!S.exBase){ S.exBase={pos:[...S.seeds.pos],neg:[...S.seeds.neg],hidden:[...S.hidden]}; S.picked.clear(); }
+  const q=S.exBase;
+  renderSeeds(); renderPending();
+  const g=$('#exgrid');
+
+  const seq=++exSeq; g.style.opacity=.5;
+  try{
+    const queryKey=JSON.stringify([S.recView,S.hidView,q.pos,q.neg,S.exMode,S.exMatch,S.exFlip,$('#hideSame').checked,$('#exq').value,$('#exps').value,fopt('exq','scope'),fopt('exq','rated'),S.params,[...S.ignored],q.hidden]);
+    const need=(S.exPage+1)*PAGE, limit=Math.max(need,240);
+    let j;
+    if(pageOnly&&exCache?.key===queryKey&&(exCache.data.results.length>=need||exCache.data.results.length<exCache.limit)) j=exCache.data;
+    else {
+    const r=S.recView
+      ? await fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},   // Recommended: predicted from the rated ones
+          body:JSON.stringify({k:limit, filter:$('#exq').value, scope:fopt('exq','scope')||'all', perf_set:$('#exps').value||null})})
+      : await fetch('/api/similar',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({scope:fopt('exq','scope')||'all',rated_only:!!fopt('exq','rated'),pos:S.hidView?[]:q.pos,neg:S.hidView?[]:q.neg,mode:S.exMode,match:S.exMatch,flip:S.exFlip,k:limit,hide_same_scene:$('#hideSame').checked,
+        filter:$('#exq').value, perf_set:$('#exps').value||null,
+        ignored:[...S.ignored],params:S.params})});
+    j=await r.json(); if(seq!==exSeq) return;
+    if(!r.ok) throw new Error(j.error||r.status);
+    exCache={key:queryKey,data:j,limit}; }
+    if(seq!==exSeq) return;
+    if(S.recView){ S.recCheck=j.check; renderSeeds(); }
+    const off=S.exPage*PAGE; S.exResults=j.results.slice(off,off+PAGE);   // only this page counts as seen
+    if(!S.exResults.length&&S.exPage){ S.exPage=0; return runExplore(); }
+    g.innerHTML=S.exResults.map(x=>exThumb(x)).join('') || '<div class="empty">No results</div>';
+    $('#exPager').innerHTML=j.total!=null?pagerHtml(S.exPage,Math.max(1,Math.ceil(j.total/PAGE)),false,'data-xpg')   // page list when the total is known
+      :pagerHtml(S.exPage,null,j.results.length>=(S.exPage+1)*PAGE,'data-xpg');
+  }catch(e){ g.innerHTML=`<div class="empty">Failed: ${escapeHtml(e.message)}</div>`; }
+  finally{ if(seq===exSeq){g.style.opacity=1; saveExplore();} }
+}
+function exThumb(x){
+  const m=S.markers[x.id]; if(!m) return ''; const sel=S.hidView?S.hidden.has(x.id):S.seeds.pos.includes(x.id);
+  if(S.recView) return `<button class="th" data-m="${x.id}" title="${escapeHtml(x.why||'')}"><img loading="lazy" src="/thumbs/${x.id}.jpg?v=${S.tv}" alt="">
+    <i class="why">${escapeHtml(x.why||'')}</i><span>≈${Math.round(x.score)} · ${escapeHtml(m.p)} ${fmtTime(m.s)}</span></button>`;
+  return `<button class="th ${sel?'sel':''}" data-m="${x.id}"><img loading="lazy" src="/thumbs/${x.id}.jpg?v=${S.tv}" alt="">
+    <span>${m.d?'Deleted · ':''}${x.score!=null?x.score.toFixed(2):m.r!=null?'★'+m.r:'–'} · ${escapeHtml(m.p)} ${fmtTime(m.s)}</span><em class="ck" data-pick="${x.id}" role="button" tabindex="0" aria-label="Add to members"><b></b></em></button>`;
+}
+async function setHidden(ids,hide){
+  const [ok,j]=await postJSON('/api/hidden',{ids,hide}); if(!ok){ toast(j.error||'Restart the server after updating'); return false; }
+  S.hidden=new Set(j.hidden); return true;
+}
+function togglePick(id){
+  if(S.hidView){ const hide=!S.hidden.has(id);
+    setHidden([id],hide).then(ok=>{ if(!ok) return; document.querySelectorAll(`#exgrid [data-m="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',hide)); renderSeeds(); syncExploreControls();
+      toast(hide?'Hidden: left out of clustering and every other list':'Back: it shows everywhere again (re-cluster to put it into Auto clusters)'); });
+    return; }
+  // don't reorder results right away (so cards don't move under the finger); "Update suggestions" searches again
+  const P=S.seeds.pos, i=P.indexOf(id);
+  if(i>=0){ P.splice(i,1); S.picked.delete(id); }
+  else { P.push(id); S.seeds.neg=S.seeds.neg.filter(x=>x!==id); S.picked.add(id); }
+  document.querySelectorAll(`#exgrid [data-m="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',i<0));
+  renderSeeds(); renderPending(); syncExploreControls(); saveExplore();
+}
+const viewScroll={};
+let currentView='clusters';
+function showView(v, fresh=false){
+  if(v!==currentView) viewScroll[currentView]=window.scrollY;
+  const previous=currentView; currentView=v;
+  MEM.set('view',v);
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
+  if(v==='tags') renderTags();
+  pwFields(v==='settings');
+  if(v==='settings'){ loadAuth(); loadAuto(); loadMcp(); syncPlayMode(); bkPoll(); loadBk(); }
+  // Only the open tab keeps its thumbnails in the page: the others are emptied and drawn again when opened
+  // (a hidden tab's pictures still take memory, and iPhones reload the page when it uses too much)
+  if(v!=='clusters') $('#clusters').innerHTML='';
+  if(v!=='list'){ if(S.playObs) S.playObs.disconnect(); document.querySelectorAll('#lgrid .th[data-on]').forEach(stopPlay); $('#lgrid').innerHTML=''; }
+  if(v!=='explore') $('#exgrid').innerHTML='';
+  if(v==='clusters') renderClusters();
+  if(v==='list') renderList(true);
+  if(v==='explore'){ syncExploreControls(); renderSeeds();
+    if(S.exResults.length) $('#exgrid').innerHTML=S.exResults.map(x=>exThumb(x)).join('');
+    else runExplore(); }   // with no members, every marker is suggested
+  if(v!==previous||fresh) requestAnimationFrame(()=>{if(currentView===v) window.scrollTo(0,fresh?0:(viewScroll[v]||0));});
+}
+
+// The password boxes exist only while Settings is shown. With a password box anywhere in the page,
+// iOS browsers treat the filter boxes of the other tabs as a login form and pop up the password manager.
+function pwFields(on){
+  const f=$('#pwf'); if(!f||on===!!f.children.length) return;
+  f.innerHTML=on?`<input type="password" id="pwCur" placeholder="Current password" autocomplete="current-password" ${S.auth&&!(S.auth.enabled&&!S.auth.local)?'style="display:none"':''}>
+        <input type="password" id="pwNew" placeholder="New password" autocomplete="new-password">
+        <input type="password" id="pwNew2" placeholder="New password again" autocomplete="new-password">`:'';
+}
+function seedAction(act,id){
+  if(act==='only' && draftN()>1 &&
+     !confirm(`Discard the unsaved custom cluster (${draftN()} members) and start a new one?`)) return;
+  if(act==='only') S.draft=null;
+  const P=S.seeds.pos, N=S.seeds.neg, rm=(a)=>{const i=a.indexOf(id); if(i>=0) a.splice(i,1);};
+  if(act==='only'){ S.recView=false; S.hidView=false; S.seeds.pos=[id]; S.seeds.neg=[]; S.seen=[]; S.setId=null; syncExploreControls(); }
+  if(act==='pos'){ rm(N); if(!P.includes(id)) P.push(id); }
+  if(act==='neg'){ rm(P); if(!N.includes(id)) N.push(id); }
+  if(act==='rm'){ rm(P); rm(N); }
+  S.exPage=0; S.exResults=[]; ++exSeq;
+  syncExploreControls(); saveExplore();
+  if(act==='only'){ S.recView=false; S.hidView=false; closeSheet(); if(currentView==='explore') runExplore(); else showView('explore',true); }
+  else {
+    const target=$('#sheet .target'); if(target)target.innerHTML=customLabel();
+    const btns=$('#sheet .target')?.nextElementSibling?.querySelectorAll('[data-seed]');
+    if(btns?.length===3){btns[1].dataset.seed=S.seeds.pos.includes(id)?'rm':'pos';btns[1].textContent=S.seeds.pos.includes(id)?'Remove':'Add to custom';btns[2].dataset.seed=S.seeds.neg.includes(id)?'rm':'neg';btns[2].textContent=S.seeds.neg.includes(id)?'Un-exclude':'Exclude';btns[2].disabled=!S.seeds.neg.includes(id)&&!S.seeds.pos.length;}
+    if(currentView==='explore'&&!S.recView&&!S.hidView){renderSeeds();document.querySelectorAll(`#exgrid [data-m="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',S.seeds.pos.includes(id)));}
+    toast(act==='pos'?'Added to custom':act==='neg'?'Excluded':'Removed');
+  }
+
+}
+async function saveSet(){
+  const name=$('#setName').value;
+  await flushExplore();
+  const body={id:S.setId,name,pos:S.seeds.pos,neg:S.seeds.neg,seen:S.seen,mode:S.exMode,match:S.exMatch,flip:S.exFlip};
+  if(!body.pos.length){ toast('Add at least one member first'); return; }
+  const r=await fetch('/api/sets/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const wasDraft=!S.setId; const j=await r.json(); S.sets=j.sets; S.setId=j.set.id; if(wasDraft) S.draft=null; syncExploreControls(); saveExplore(); toast(`Saved #${j.set.id} ${j.set.name}`);
+}
+function draftN(){ return S.setId?(S.draft?.pos.length||0):S.seeds.pos.length; }
+function keepDraft(){ if(!S.setId) S.draft={pos:[...S.seeds.pos],neg:[...S.seeds.neg],seen:[...S.seen]}; }   // leaving Unsaved: keep it aside
+function loadSet(id){
+  flushExplore();
+  const c=S.sets.find(x=>x.id===id);
+  if(c) keepDraft();
+  else if(S.setId){ const d=S.draft; S.seeds={pos:d?d.pos:[],neg:d?d.neg:[]}; S.seen=d?d.seen:[]; S.draft=null; }   // back to Unsaved: its own members
+  if(c){ S.setId=id; S.seeds={pos:[...c.pos],neg:[...c.neg]}; S.seen=[...(c.seen||[])]; S.exMode=c.mode||'image'; S.exMatch=c.match||'mean'; S.exFlip=!!c.flip&&S.flips>0; }
+  else { S.setId=null; }
+  S.exPage=0; syncExploreControls(); runExplore();
+}
+function computeTagRows(){
+  const pq=parseQuery($('#tq').value);
+  let rows=S.tags;
+  if(S.tagFilter==='on') rows=rows.filter(t=>!S.ignored.has(t.id));
+  if(S.tagFilter==='off') rows=rows.filter(t=>S.ignored.has(t.id));
+  if(pq.inc.length||pq.exc.length) rows=rows.filter(t=>matches(t._n,pq));
+  rows=[...rows];
+  if(S.tagSort==='name') rows.sort((a,b)=>a.name.localeCompare(b.name,'ja'));
+  else rows.sort((a,b)=>(b.count-a.count)||(b.scount-a.scount));
+  S.tagRows=rows; S.tagPQ=pq;
+}
+function renderTags(){
+  computeTagRows(); S.tagShown=0; $('#taglist').innerHTML=''; appendTags(); updateCounts();
+}
+function appendTags(){
+  const minc=S.params.min_tag_count||1, pq=S.tagPQ;
+  const part=S.tagRows.slice(S.tagShown,S.tagShown+300);
+  $('#taglist').insertAdjacentHTML('beforeend',part.map(t=>
+    `<div class="tag ${S.ignored.has(t.id)?'off':''}" data-tag="${escapeHtml(t.id)}" role="button">
+       <span class="n">${hl(t.name,pq)}</span>${(t.count<minc&&t.scount<minc)?'<span class="r">rare</span>':''}<span class="c" title="as marker tag / as scene tag">${t.count?t.count:''}${t.scount?` <small>${t.count?' / ':''}S ${t.scount}</small>`:''}</span></div>`).join(''));
+  S.tagShown+=part.length;
+}
+new IntersectionObserver(es=>{ if(es[0].isIntersecting && S.tagShown<S.tagRows.length) appendTags(); },
+  {rootMargin:'600px'}).observe($('#tagSentinel'));
+
+const PARAM_UI=[
+  ['image_weight','Image weight',0,1,0.05,'Closer to 1 groups by look, closer to 0 groups by tags'],
+  ['scene_tag_ratio','Scene tag share',0,1,0.05,'Share of the tag weight given to scene tags. Too high and markers group by source video'],
+  ['min_cluster_size','Min cluster size',5,100,1,'Groups smaller than this are not clusters. Larger = coarser'],
+  ['min_samples','Min samples',1,50,1,'Larger = more conservative, more unclustered markers'],
+  ['min_tag_count','Min tag usage',1,30,1,'Tags used fewer times than this are left out of the features (shown as "rare")'],
+  ['n_neighbors','UMAP n_neighbors',5,60,1,'Smaller = finer local structure, larger = broader global structure'],
+];
+function renderModelSettings(){
+  if(!S.model) return;
+  const ms=$('#modelSel');
+  ms.innerHTML=S.models.map(x=>`<option value="${x.key}" ${x.key===S.model.key?'selected':''}>${escapeHtml(x.model)} / ${escapeHtml(x.pretrained)} — ${x.count} markers${x.flips?` · flips ${x.flips}`:''}</option>`).join('')
+    || `<option>${escapeHtml(S.model.model)} / ${escapeHtml(S.model.pretrained)}</option>`;
+  const bs=$('#buildSel');
+  bs.innerHTML=S.presets.map((p,i)=>{ const have=S.models.find(x=>x.model===p.model&&x.pretrained===p.pretrained);
+    return `<option value="${i}">${escapeHtml(p.label)}${have?` (have ${have.count})`:''}</option>`; }).join('');
+  const notActive=S.presets.findIndex(p=>!(p.model===S.model.model&&p.pretrained===S.model.pretrained));
+  if(notActive>=0 && !bs.dataset.touched) bs.value=String(notActive);
+}
+function renderPlayerSettings(){
+  document.querySelectorAll('#plMode button').forEach(b=>b.classList.toggle('on',b.dataset.pm===S.player.mode));
+  const sel=$('#plSel'); sel.style.display=S.player.mode==='one'?'':'none';
+  sel.innerHTML=PLAYERS.map(p=>`<option value="${p.id}" ${p.id===S.player.id?'selected':''}>${p.name} (${p.os})</option>`).join('');
+}
+function renderSettings(){
+  renderPlayerSettings(); renderModelSettings();
+  $('#settings').innerHTML=PARAM_UI.map(([k,l,mi,ma,st,d])=>`<div class="row">
+    <label>${l}<output id="o-${k}">${S.params[k]}</output></label>
+    <input type="range" min="${mi}" max="${ma}" step="${st}" value="${S.params[k]}" data-p="${k}">
+    <p>${d}</p></div>`).join('')+
+    `<div class="row"><label class="chk" style="font-weight:600;justify-content:flex-start"><input type="checkbox" id="exBlank" ${S.params.exclude_blank!==false?'checked':''}> Exclude blank previews (${S.blank.size})</label>
+      <p>Markers whose preview is a near-black frame (not generated yet in Stash). After generating them in Stash, fetch them again.</p>
+      ${S.blank.size?'<button class="btn" id="blankRefetch" style="margin-top:6px">Fetch blank previews again</button>':''}</div>`+
+    `<div class="row"><label class="chk" style="font-weight:600;justify-content:flex-start;${S.flips?'':'opacity:.45'}"><input type="checkbox" id="flipInv" ${S.params.flip_invariant&&S.flips?'checked':''} ${S.flips?'':'disabled'}> Flip-invariant clustering</label>
+      <p>Treat mirrored and upside-down versions of a frame as the same image. Clustering takes a little longer with this on. ${S.flips?`Flip vectors: ${S.flips} markers (new markers get them automatically).`:'Needs flip vectors first (slow the first time).'}</p>
+      ${S.flips?'':'<button class="btn" id="flipMake" style="margin-top:6px">Make flip vectors</button>'}</div>`+
+    `<div class="row"><button class="btn" id="resetP">Reset to defaults</button></div>`;
+  const st=S.result?.stats;
+  $('#timings').textContent = st ? 'Last run timings (s)\n'+Object.entries(st.timings).map(([k,v])=>`  ${k}: ${v}`).join('\n')
+    + `\nMarkers with no tags (after ignoring): ${st.no_tag_rows}\nFeature tags: marker ${st.vocab} / scene ${st.scene_vocab??'-'}` : '';
+}
+
+/* ── External players (called like the stash-plugin external-player-launcher) ── */
+const PLAYERS=[
+  {id:'infuse',  name:'Infuse',  os:'iOS / Mac', seek:true,   // position is whole seconds (Infuse 8.4.7+)
+     url:(u,t)=>`infuse://x-callback-url/play?url=${encodeURIComponent(u)}&position=${Math.max(0,Math.floor(t))}`},
+  {id:'stashy',  name:'Stashy',  os:'iOS / Mac / Android', seek:true,   // opens the scene in Stashy at whole seconds, on its current server
+     url:(u,t,x)=>`stashy://scene/${encodeURIComponent(x.sc)}?t=${Math.max(0,Math.floor(t))}`},
+  {id:'vlc',     name:'VLC',     os:'iOS',       url:(u)=>`vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(u)}`},
+  {id:'nplayer', name:'nPlayer', os:'iOS',       url:(u)=>`nplayer-${encodeURI(u)}`},
+  {id:'iina',    name:'IINA',    os:'Mac',       url:(u)=>`iina://weblink?url=${encodeURIComponent(u)}&new_window=1`},
+  {id:'potplayer',name:'PotPlayer',os:'Windows', seek:true,
+     url:(u,t)=>`potplayer://${encodeURI(u)} /seek=${seekStr(t)}`},
+  {id:'mpchc',   name:'MPC-HC',  os:'Windows',   url:(u)=>`mpc-hc://${u}`},
+];
+function seekStr(t){ const ms=Math.round(t*1000), h=Math.floor(ms/36e5), m=Math.floor(ms%36e5/6e4), s=Math.floor(ms%6e4/1e3);
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(ms%1e3).padStart(3,'0')}`; }
+function streamUrl(m){ return `${S.stash}/scene/${m.sc}/stream${S.streamKey?`?apikey=${encodeURIComponent(S.streamKey)}`:''}`; }
+function playerLink(p,m,id){ return p.url(streamUrl(m), m.s, {sc:m.sc, mid:id}); }
+function savePlayer(){ fetch('/api/player',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(S.player)}); }
+
+/* ── Sheet (marker details) ── */
+let sheetOrder=[];
+function stepNav(id){   // ‹ › over the preview: the other markers of the list this one was opened from (this page)
+  const i=sheetOrder.indexOf(id), n=sheetOrder.length; if(n<2||i<0) return '';
+  return `<button class="pvnav l" data-step="-1" aria-label="Previous marker" ${i<=0?'disabled':''}>‹</button><button class="pvnav r" data-step="1" aria-label="Next marker" ${i>=n-1?'disabled':''}>›</button><span class="pvpos">${i+1} / ${n}</span>`;
+}
+const sidePanel=()=>matchMedia('(min-width:1000px) and (hover:hover) and (pointer:fine)').matches;   // PC: details beside the list
+function releaseWall(){ if(S.playObs){S.playObs.disconnect();S.playObs=null;} clearTimeout(S.playCheck); document.querySelectorAll('#lgrid .th[data-on]').forEach(stopPlay); }
+function openSheet(id){
+  if(!S.markers[id]) return;
+  if(!S.sheetId || !sheetOrder.includes(id)){
+    const cards=[...document.querySelectorAll('.view.on .grid [data-m]')].map(x=>x.dataset.m);
+    sheetOrder=[...new Set(cards)].filter(x=>S.markers[x]&&!S.hidden.has(x));
+    if(!sheetOrder.includes(id)) sheetOrder=[id];
+  }
+  if(!sidePanel()) releaseWall();   // on a phone the details cover the Wall: let its videos go
+  document.querySelectorAll('#sheet video').forEach(v=>{v.pause();v.removeAttribute('src');v.load();});
+  $('#sheet').classList.remove('top');
+  const m=S.markers[id]; const pq=parseQuery('');
+  const url = (m.sc && !m.d) ? `${S.stash}/scenes/${m.sc}?t=${Math.floor(m.s)}` : '';
+  $('#sheet').innerHTML=`<div class="sheettop mtop">${url?`<a class="open" href="${url}" target="_blank" rel="noopener" title="Open in Stash">Stash ↗</a>${playBtn(m,id)}<a class="play" href="/scene?id=${encodeURIComponent(m.sc)}&m=${encodeURIComponent(id)}" title="All sprite frames of this scene" aria-label="Sprite">▦<span class="wide"> Sprite</span></a>${S.hidden.has(id)?'':`<button class="play" id="battleChoose" title="Rating battle: choose how to start" aria-label="Rating battle">⚔</button>`}`:(m.d?`<span class="muted">Deleted in Stash${typeof m.d==='string'?' · '+escapeHtml(m.d.slice(0,10)):''}</span>`:'')}<span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">✕</button></div><div class="plist" id="plist" style="display:none">${url?PLAYERS.map(p=>`<a href="${escapeHtml(playerLink(p,m,id))}" data-pl="${p.id}">${p.name}</a>`).join(''):''}</div>${S.hidden.has(id)||m.d?'':(()=>{ const n=sceneMates(id).length;
+    return `<div class="plist" id="blist" style="display:none"><a href="/battle?m=${encodeURIComponent(id)}" title="10 battles for this marker, then winner stays on">Rating battle</a>${n?`<a href="/battle?m=${encodeURIComponent(id)}&mode=scene" title="Winner stays on against the other ${n} marker${n>1?'s':''} of this scene (rated or not); the winner goes on to the 10 battles">Scene battle · ${n+1}</a>`:''}</div>`; })()}<div class="pvbox" id="pvbox"><img id="sheetImg" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">${m.d?'':dlButton(id)}${stepNav(id)}</div>
+    <h3>${escapeHtml(m.t||m.p)}　<span class="muted">${fmtTime(m.s)}</span></h3>
+    <div class="muted" style="margin-bottom:${(m.pf||[]).length?4:10}px">${escapeHtml(m.st||m.f)}${m.sc&&!m.d?` <a class="sclink" href="/scenes?open=${encodeURIComponent(m.sc)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab)" aria-label="Scene details">↗</a>`:''}</div>
+    ${(m.pf||[]).length?`<div class="chips pfs">${m.pf.map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`:''}
+    ${localBox(id)}
+    <div class="muted" style="margin-bottom:6px">${S.allowWrite?'Tap a tag to remove it from this marker in Stash':'Struck-through tags are ignored (change that on the Tags tab)'}</div>
+    <div class="chips">${m.g.map((g,i)=>{const t=S.tagById[g];return t?`<button class="chip ${S.ignored.has(g)?'off':''}" data-itag="${escapeHtml(g)}" ${i===0&&t.name===m.p?'data-prim="1"':`data-rmtag="${escapeHtml(g)}" data-mid="${escapeHtml(id)}"`}>${escapeHtml(t.name)}<small>${t.count}</small></button>`:''}).join('')}</div>
+    ${S.allowWrite&&!m.d?`<div class="addtag"><input id="atq" type="search" placeholder="Add tag… (type to narrow)" autocomplete="off" data-mid="${escapeHtml(id)}"><div class="chips" id="atc"></div></div>`:''}
+    ${(m.sg||[]).length?`<div class="chips sc"><span class="lab">Scene</span>${m.sg.map(g=>{const t=S.tagById[g];return t?`<span class="chip ${S.ignored.has(g)?'off':''}" data-itag="${escapeHtml(g)}">${escapeHtml(t.name)}</span>`:''}).join('')}</div>`:''}
+    ${S.blank.has(id)?'<div class="muted" style="margin-top:8px">Blank preview — not used in clusters</div>':`
+    <div class="target">${customLabel()}</div>
+    <div class="acts">
+      <button class="btn" data-seed="only" data-id="${id}">New custom</button>
+      ${S.seeds.pos.includes(id)?`<button class="btn" data-seed="rm" data-id="${id}">Remove</button>`:`<button class="btn" data-seed="pos" data-id="${id}">Add to custom</button>`}
+      ${S.seeds.neg.includes(id)?`<button class="btn" data-seed="rm" data-id="${id}">Un-exclude</button>`:`<button class="btn" data-seed="neg" data-id="${id}" ${S.seeds.pos.length?'':'disabled'}>Exclude</button>`}
+    </div>
+    ${m.d?'':`<a class="btn simbtn" href="/find?marker=${encodeURIComponent(id)}" title="Sprite search with this marker as the example">Similar moments</a>`}`}
+    ${sameScene(id)}`;
+  $('#sheet').scrollTop=0;
+  $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on'); document.body.classList.add('sheet-open');
+  S.sheetId=id; const sheetGen=S.sheetGen=(S.sheetGen||0)+1;
+  if(!m.d && S.previewKind==='video'){   // video preview; falls back to the animated image if Stash has no video
+    const v=document.createElement('video');
+    Object.assign(v,{muted:true,loop:true,autoplay:true,playsInline:true,preload:'auto'}); v.setAttribute('playsinline','');
+    v.className='pv';
+    const show=()=>{ v.oncanplay=null; clearTimeout(v._wait); const el=$('#sheetImg'); if(!el||S.sheetId!==id||S.sheetGen!==sheetGen){v.removeAttribute('src');v.load();return;}
+      v.poster=el.src; el.replaceWith(v); videoControls(v,id); tryPlay(v); };
+    v.oncanplay=show;
+    // iPhone in Low Power Mode (or saving data) may load nothing until a tap: show the video anyway, with ▶ if it won't start
+    v._wait=setTimeout(show,2500);
+    v.onerror=()=>{ clearTimeout(v._wait); if(S.sheetGen!==sheetGen||S.sheetId!==id) return; if(v.isConnected){ const i=document.createElement('img'); i.id='sheetImg'; i.alt=''; i.src=v.poster||''; $('#pvbox')?.querySelector('.pvplay')?.remove(); v.replaceWith(i); } sheetWebp(id); };
+    v.src=`/preview/${id}.mp4${pvq(id)}`;
+  } else if(!m.d) sheetWebp(id);
+}
+/* ── Marker Clusters' own marker data: rating and performers (saved here only, never in Stash) ── */
+const scenePerfs=m=>m.po?m.po:(m.pi||[]).map((id,i)=>[id,m.pf[i]]);
+function localBox(id){
+  const m=S.markers[id], r=m.r, stars=r==null?0:Math.round(r/20);
+  const sp=scenePerfs(m), sel=new Set(m.pi||[]);
+  const extra=(m.pi||[]).map((pid,i)=>[pid,m.pf[i]]).filter(([pid])=>!sp.some(([x])=>x===pid));
+  return `<div class="local" data-lid="${escapeHtml(id)}">
+    <div class="hd">Saved in Marker Clusters only (not in Stash)</div>
+    <div class="rate"><span class="muted" style="font-size:13px;width:52px">Rating</span>
+      ${[1,2,3,4,5].map(k=>`<button class="st ${k<=stars?'on':''}" data-star="${k}" aria-label="${k*20}">★</button>`).join('')}
+      <b id="rval" style="margin-left:6px">${r??'–'}</b><span class="sp" style="flex:1"></span>${r!=null?`<button class="btn less" data-rclear="1">Clear</button>`:''}</div>
+    <input type="range" min="0" max="100" step="1" id="rrange" value="${r??0}" aria-label="Rating 0 to 100" style="width:100%;margin:4px 0 0">
+    <div class="pedit" style="margin-top:8px"><div class="hd" style="margin:0">Performers${m.po?' · <b style="color:var(--acc)">edited</b>':' · from the scene'}
+      <span class="sp"></span>${m.po?'<button class="btn less" data-preset="1">Use scene performers</button>':''}${S.vz&&S.vz.kind&&!m.d?`<button class="btn less" data-vzgo="${escapeHtml(id)}" title="Find the performers by face (${escapeHtml(S.vz.name||'')})">👤 Identify</button>`:''}</div>
+      <div class="chips" style="margin:4px 0 0">${[...sp,...extra].map(([pid,n])=>`<button class="chip ${sel.has(pid)?'sel':''}" data-ptog="${escapeHtml(pid)}">${escapeHtml(n)}</button>`).join('')||'<span class="muted">No performers on the scene</span>'}</div>
+      <input id="pq" type="search" placeholder="Add another performer… (type to narrow)" autocomplete="off"><div class="chips" id="pqc"></div>
+      <div id="vzBox">${vzHtml(id)}</div></div>
+  </div>`;
+}
+/* ── Face recognition (Visage): suggestions for the marker's performers ── */
+const VZ_STAGE={range:'Found in the marker',wide:'Not in the marker frames; found up to 60 s around it (for reference)',dense:'Found with more frames in the marker',none:'Nobody identified'};
+const VZ_LOOK={range:'Looking at frames in the marker',wide:'Looking around the marker (±60 s)',dense:'Looking at more frames in the marker'};
+S.vzJob={};
+function vzHtml(id){
+  const j=S.vzJob[id]; if(!j) return '';
+  if(j.error) return `<div class="vz"><div class="hd2"><span>Face recognition failed: ${escapeHtml(j.error)}</span><span class="sp"></span><button class="btn less" data-vzgo="${escapeHtml(id)}">Try again</button></div></div>`;
+  if(j.running) return `<div class="vz"><div class="hd2"><span>${VZ_LOOK[j.stage]||'Looking'}… ${j.done}/${j.total||'?'}</span><span class="sp"></span><button class="btn less" data-vzstop="${escapeHtml(id)}">Stop</button></div></div>`;
+  const r=j.result; if(!r) return '';
+  const m=S.markers[id], sel=new Set(m.pi||[]);
+  const scene=r.candidates.filter(c=>c.in_scene), other=r.candidates.filter(c=>!c.in_scene).slice(0,6);
+  const row=c=>{
+    const where=[c.hits_in?`${c.hits_in} in the marker`:'',c.hits_out?`${c.hits_out} nearby`:''].filter(Boolean).join(' · ');
+    const ext=!c.id, base={stashdb:'https://stashdb.org',javstash:'https://javstash.org',jav:'https://javstash.org',fansdb:'https://fansdb.cc'}[(c.source||'').toLowerCase()];
+    const link=c.ext&&base&&c.how!=='id'?`${base}/performers/${encodeURIComponent(c.ext)}`:'';
+    const byName=c.how==='name'?` · matched by name${c.ext_name&&c.ext_name!==c.name?' ('+escapeHtml(c.ext_name)+')':''}`:'';
+    return `<button class="vzc ${c.id&&sel.has(c.id)?'sel':''}" ${ext?'disabled':`data-vztog="${escapeHtml(c.id)}"`}>
+      ${c.face?`<img src="data:image/jpeg;base64,${c.face}" alt="">`:'<span class="nf"></span>'}
+      <span class="tx"><b>${escapeHtml(c.name)}</b> ${c.best}%<small>${where}${byName}${ext?' · not in your Stash':''}${link?` · <a href="${link}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${escapeHtml(c.source)} ↗</a>`:''}</small></span>
+      ${c.in_scene?'<span class="vtag in">In scene</span>':''}${c.id?`<span class="ck">${sel.has(c.id)?'✓':'＋'}</span>`:''}</button>`; };
+  const pick=scene.filter(c=>c.hits_in>0&&c.best>=40).map(c=>c.id);
+  const same=pick.length&&pick.length===sel.size&&pick.every(x=>sel.has(x));
+  return `<div class="vz"><div class="hd2"><span>${r.stage==='none'&&r.candidates.length?'None of the scene\'s performers found':VZ_STAGE[r.stage]} · ${r.frames} frames, ${r.faces} faces</span><span class="sp"></span><button class="btn less" data-vzclear="${escapeHtml(id)}">Hide</button></div>
+    ${scene.map(row).join('')}
+    ${pick.length&&r.stage!=='wide'&&!same?`<button class="btn" data-vzset="${escapeHtml(id)}" data-ids="${escapeHtml(pick.join(','))}" style="width:100%;margin:2px 0 4px">Use only these: ${escapeHtml(scene.filter(c=>pick.includes(c.id)).map(c=>c.name).join(', '))}</button>`:''}
+    ${other.length?`<div class="sub">Other matches (not on this scene)</div>${other.map(row).join('')}`:''}
+    ${!r.candidates.length?'<div class="muted" style="font-size:13px">No face matched anyone. The faces may be too small, turned away or hidden.</div>':''}
+    ${r.stage==='none'&&r.last&&r.last.event?`<details style="margin-top:6px"><summary class="muted" style="font-size:12px;cursor:pointer">Backend's last answer${r.backend?' ('+escapeHtml(r.backend)+')':''}</summary><pre class="t" style="white-space:pre-wrap;font-size:11px;margin:4px 0 0">${escapeHtml(r.last.event+': '+r.last.data)}</pre></details>`:''}</div>`;
+}
+function vzRender(id){ const b=$('#vzBox'); if(b&&b.closest('[data-lid]')?.dataset.lid===id) b.innerHTML=vzHtml(id); }
+async function vzPoll(id){
+  clearTimeout(S.vzT);
+  const r=await fetch('/api/visage/job?id='+encodeURIComponent(id)); const j=(await r.json()).job;
+  if(j){ S.vzJob[id]=j; vzRender(id); if(j.running) S.vzT=setTimeout(()=>vzPoll(id),1000); }
+}
+async function vzStart(id){
+  const [ok,j]=await postJSON('/api/visage/start',{id});
+  if(!ok){ toast(j.error||'Could not start'); return; }
+  S.vzJob[id]=j.job; vzRender(id); vzPoll(id);
+}
+async function loadVz(){
+  try{ const r=await fetch('/api/visage'); if(!r.ok) return; const v=await r.json();
+    const k=v.kinds.find(x=>x.id===v.kind); S.vz={kind:v.kind,url:v.url,name:k?k.name:'',kinds:v.kinds};
+    $('#vzKind').innerHTML='<option value="">Off</option>'+v.kinds.map(x=>`<option value="${x.id}">${escapeHtml(x.name)}</option>`).join('');
+    $('#vzKind').value=v.kind||''; vzSyncForm(v.url);
+    const open=$('#sheet .local[data-lid]');   // marker details already open: show or hide Identify
+    if(open&&$('#sheet').classList.contains('on')){ const y=$('#sheet').scrollTop; openSheet(open.dataset.lid); $('#sheet').scrollTop=y; }
+  }catch(e){}
+}
+function vzSyncForm(url){
+  const k=(S.vz.kinds||[]).find(x=>x.id===$('#vzKind').value);
+  $('#vzUrl').style.display=k?'':'none'; $('#vzTest').style.display=k?'':'none';
+  $('#vzUrl').placeholder=k?k.url:''; if(url!==undefined) $('#vzUrl').value=url||'';
+  $('#vzNote').textContent=!k?'':k.id==='visage_cloud'?'Frames of your videos are sent to the Visage service on Hugging Face. It matches against StashDB; matches link to your performers by their StashDB id.'
+    :k.id==='localvisage'?'LocalVisage must be running (its "Start server" task in Stash). Leave the address empty for '+k.url+'.'
+    :'Your own Visage server. Leave the address empty for '+k.url+'.';
+}
+$('#vzKind').onchange=()=>{ vzSyncForm(''); $('#vzTestRes').textContent=''; };
+$('#vzSave').onclick=async()=>{
+  if($('#vzKind').value==='visage_cloud'&&!confirm('Use the Visage cloud? Frames of your videos will be sent to Hugging Face for face recognition.')) return;
+  const [ok,j]=await postJSON('/api/visage/settings',{kind:$('#vzKind').value,url:$('#vzUrl').value});
+  if(!ok){ toast(j.error||'Could not save'); return; } await loadVz(); toast('Saved');
+};
+$('#vzTest').onclick=async()=>{
+  $('#vzTestRes').textContent='Checking…';
+  await postJSON('/api/visage/settings',{kind:$('#vzKind').value,url:$('#vzUrl').value}); await loadVz();
+  const [ok,j]=await postJSON('/api/visage/test',{});
+  $('#vzTestRes').textContent=ok&&j.ok?`Connected ✓${j.desc?' · '+j.desc:''}`:(j.error||'No answer');
+};
+
+/* ── Crash breadcrumbs: when the phone's browser kills the page (memory) it reloads without any warning.
+   Every few seconds the page notes what was on screen; if the next load finds the note still "open",
+   the last page died while visible, and what it showed is logged on the PC (cache/client.log) and shown here. ── */
+const CRUMB='mc.crumb';
+const TAB=(()=>{ try{ let t=sessionStorage.getItem('mc.tab'); if(!t){ t=Math.random().toString(36).slice(2); sessionStorage.setItem('mc.tab',t); } return t; }catch(e){ return ''; } })();   // same tab survives a reload
+function crumb(open){
+  try{ localStorage.setItem(CRUMB,JSON.stringify({t:Date.now(), open, tab:TAB, view:MEM.get('view')||'clusters', page:S.listPage+1,
+    imgs:document.images.length, anim:document.querySelectorAll('#lgrid .th[data-on]').length,
+    big:$('#lbig').checked, play:$('#lplay').checked, sheet:!!S.sheetId, pk:S.previewKind, markers:Object.keys(S.markers||{}).length})); }catch(e){}
+}
+(()=>{ let o=null; try{ o=JSON.parse(localStorage.getItem(CRUMB)||'null'); }catch(e){}
+  if(o&&o.open&&o.tab===TAB&&Date.now()-o.t<15*60e3){   // only this tab's own note (other open tabs write theirs too)
+    const txt=`${o.view} tab${o.view==='list'?` (page ${o.page}, Large ${o.big?'on':'off'}, Play rated ${o.play?'on':'off'})`:''}, ${o.imgs} pictures, ${o.anim} animating${o.sheet?', details open':''}`;
+    fetch('/api/clientlog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({event:'reloaded unexpectedly',...o,ua:navigator.userAgent})}).catch(()=>{});
+    setTimeout(()=>{ toast(`The page reloaded unexpectedly last time: ${txt}. Logged on the PC.`); const t=$('#toast'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),9000); },1500);
+  }
+  crumb(1); setInterval(()=>{ if(!document.hidden) crumb(1); },3000);
+  addEventListener('pagehide',()=>crumb(0));
+  // Leaving for another page (e.g. a battle): let go of the list's videos; the browser may keep this page in memory
+  // for a quick Back, and they would stay with it. They start again when the page shows again.
+  addEventListener('pagehide',()=>document.querySelectorAll('#lgrid .th[data-on]').forEach(stopPlay));
+  addEventListener('pageshow',e=>{ if(e.persisted&&$('#v-list').classList.contains('on')) watchPlay(); });
+  // In the background (another tab or app in front): pause every video on this page; resume the list's when back
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden) document.querySelectorAll('video').forEach(v=>v.pause());
+    else document.querySelectorAll('#lgrid video.lv, #sheet.on video').forEach(v=>v.play().catch(()=>{})); });
+  document.addEventListener('visibilitychange',()=>crumb(document.hidden?0:1));
+})();
+
+// Ratings saved on the battle page: apply them when this page shows again (also when it comes back from the cache)
+function applyBattleRatings(){
+  let o; try{ o=JSON.parse(localStorage.getItem('mc.battleSaved')||'null'); localStorage.removeItem('mc.battleSaved'); }catch(e){ return; }
+  if(!o||!S.markers) return;
+  for(const [id,v] of Object.entries(o)){ const m=S.markers[id]; if(!m) continue; if(v==null) delete m.r; else m.r=v; mhay(m); }
+  if($('#v-list').classList.contains('on')) renderList(true);
+  if(S.sheetId&&o[S.sheetId]!==undefined&&$('#sheet').classList.contains('on')){ const y=$('#sheet').scrollTop; openSheet(S.sheetId); $('#sheet').scrollTop=y; }
+}
+addEventListener('pageshow',applyBattleRatings);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyBattleRatings(); });
+
+async function saveMeta(id, body){
+  const [ok,j]=await postJSON('/api/marker/meta',{id,...body});
+  if(!ok){ toast(j.error||'Could not save'); return false; }
+  const m=S.markers[id]; delete m.r; delete m.po; Object.assign(m,j.m); mhay(m);
+  if(S.sheetId===id){ const y=$('#sheet').scrollTop; if(Object.prototype.hasOwnProperty.call(body,'rating')){const box=$('#sheet .local'); if(box)box.outerHTML=localBox(id);}else openSheet(id,true); $('#sheet').scrollTop=y; }
+  if(currentView==='list'&&Object.prototype.hasOwnProperty.call(body,'rating')){const sum=$('#lsum');if(!sum.textContent.includes('· ratings changed'))sum.textContent+=' · ratings changed (order held)';}
+  if(currentView==='list') for(const card of document.querySelectorAll('#lgrid .th')){ if(card.dataset.m!==id)continue; const badge=card.querySelector('.rk'); const rank=badge?.textContent.match(/^#\d+ · /)?.[0]||''; if(m.r==null)badge?.remove(); else if(badge)badge.textContent=rank+'★'+m.r; else {const b=document.createElement('i');b.className='rk';b.textContent='★'+m.r;card.prepend(b);} }
+  exCache=null; S.exResults=[]; ++exSeq;
+  return true;
+}
+function setPerfs(id, ids){
+  const m=S.markers[id], scene=scenePerfs(m).map(x=>x[0]);
+  const same=ids.length===scene.length && ids.every((x,i)=>x===scene[i]);
+  return saveMeta(id,{performers: same?null:ids});
+}
+async function allPerfs(){
+  if(!S.allPerfs){ const [ok,j]=await postJSON('/api/performers/all',{}); S.allPerfs=ok?j.performers.map(p=>({...p,_h:norm(p.name)})):[]; }
+  return S.allPerfs;
+}
+async function perfCands(){
+  const q=$('#pq'); if(!q) return; const pq=parseQuery(q.value), box=$('#pqc');
+  if(!pq.inc.length){ box.innerHTML=''; return; }
+  const id=q.closest('[data-lid]').dataset.lid, have=new Set(S.markers[id].pi||[]);
+  const hits=(await allPerfs()).filter(p=>!have.has(p.id)&&matches(p._h,pq)).slice(0,12);
+  box.innerHTML=hits.length?hits.map(p=>`<button class="chip cand" data-padd="${escapeHtml(p.id)}">＋ ${hl(p.name,pq)}</button>`).join(''):'<span class="muted">No match</span>';
+}
+
+/* ── Wall tab: sort and filter all markers (rankings) ── */
+S.listPage=0;
+function renderListSets(){   // saved Custom clusters and the Auto clusters as a filter (e.g. a ranking within one look)
+  const el=$('#lset'), cur=el.value;
+  const au=(S.result?.clusters||[]).map((c,i)=>{ if(c.label===-1) return '';   // named as on the Auto tab
+    const n=c.members.filter(x=>S.markers[x]&&!S.hidden.has(String(x))).length;
+    return `<option value="a:${c.label}">Auto #${i+1} ${escapeHtml((c.tags||[]).slice(0,2).map(t=>t.name).join(', '))} · ${n}</option>`; }).join('');
+  el.innerHTML='<option value="">All clusters</option>'
+    +(S.sets.length?`<optgroup label="Custom">${S.sets.map(x=>`<option value="${x.id}">#${x.id} ${escapeHtml(x.name)} · ${x.pos.filter(i=>!S.hidden.has(String(i))).length}</option>`).join('')}</optgroup>`:'')
+    +(au?`<optgroup label="Auto (look)">${au}</optgroup>`:'');
+  if([...el.options].some(o=>o.value===cur)) el.value=cur;
+  memLate(el, false);
+  el.classList.toggle('on',!!el.value);
+}
+function renderList(keep){
+  if(!keep) S.listPage=0;
+  renderListSets();
+  const sc=S.listScene;   // one scene's markers (from the Scenes page): the other filters are paused
+  for(const k of ['lq','lps','lshow','lset']) $('#'+k).disabled=!!sc;
+  const pq=parseQuery(sc?'':$('#lq').value), sort=$('#lsort').value, show=sc?'all':$('#lshow').value;
+  const lv=$('#lset').value, ac=!sc&&lv.startsWith('a:')?(S.result?.clusters||[]).find(c=>'a:'+c.label===lv):null;
+  const cs=sc||ac?null:S.sets.find(x=>String(x.id)===lv), inSet=cs?new Set(cs.pos.map(String)):ac?new Set(ac.members.map(String)):null;
+  const ps=!sc&&$('#lps').value?S.listPs:null;
+  let ids=Object.keys(S.markers).filter(id=>{ const m=S.markers[id];
+    if(S.hidden.has(id)) return false;   // Hidden: shown only in Custom → Hidden
+    if(sc&&String(m.sc)!==sc) return false;
+    if(show==='rated'&&m.r==null) return false; if(show==='unrated'&&m.r!=null) return false; if(show==='po'&&!m.po) return false;
+    if(inSet&&!inSet.has(id)) return false;
+    if(pq.inc.length+pq.exc.length&&!matches(hayOf(m,'lq'),pq)) return false;
+    if(ps&&!(m.pi||[]).some(x=>ps.has(x))) return false;
+    return true; });
+  const M=S.markers, rv=id=>M[id].r;
+  const cmp={'r-':(a,b)=>(rv(b)??-1)-(rv(a)??-1)||(+b)-(+a), 'r+':(a,b)=>(rv(a)??101)-(rv(b)??101)||(+b)-(+a),
+    'new':(a,b)=>(+b)-(+a), 'old':(a,b)=>(+a)-(+b),
+    'scene':(a,b)=>(M[a].st||M[a].f).localeCompare(M[b].st||M[b].f)||M[a].s-M[b].s, 'time':(a,b)=>M[a].s-M[b].s}[sort];
+  ids.sort(cmp);
+  const rated=ids.filter(id=>M[id].r!=null).length;
+  const st=sc&&ids.length?(S.markers[ids[0]].st||S.markers[ids[0]].f):'';
+  $('#lscene').innerHTML=sc?`<button id="unscene" title="Show all markers again">Scene: ${escapeHtml(st||sc)} ×</button>`:'';
+  $('#lsum').textContent=`${ids.length} markers · ${rated} rated`;
+  S.listIds=ids; S.listLabel=sc?`Wall · scene ${st||sc}`:'Wall'+([$('#lq').value.trim()&&`“${$('#lq').value.trim()}”`, ps&&$('#lps').selectedOptions[0]?.text, show!=='all'&&$('#lshow').selectedOptions[0]?.text, cs&&`Custom #${cs.id} ${cs.name}`, ac&&`Auto #${S.result.clusters.indexOf(ac)+1}`].filter(Boolean).map(x=>' · '+x).join('')||' · all');
+  const ranked=sort==='r-'||sort==='r+';
+  const LP=45;   // Markers: 15 rows of 3 (lighter than the other lists' 60)
+  const pages=Math.max(1,Math.ceil(ids.length/LP)); S.listPage=Math.min(S.listPage,pages-1); const off=S.listPage*LP;
+  document.querySelectorAll('#lgrid .th[data-on]').forEach(stopPlay);   // let go of playing videos first
+  $('#lgrid').innerHTML=ids.slice(off,off+LP).map((id,j)=>{ const i=off+j; return thumb(id,'',ranked&&M[id].r!=null?`#${i+1} · ★${M[id].r}`:(M[id].r!=null?`★${M[id].r}`:'')); }).join('');
+  $('#lPager').innerHTML=pagerHtml(S.listPage,pages,false,'data-lpg');
+  if(pages>1) $('#lsum').textContent+=` · ${off+1}–${Math.min(ids.length,off+LP)}`;
+  watchPlay();
+}
+
+/* Play rated: rated markers play their thumbnail video (Marker Clusters' own tiny one when made, otherwise
+   Stash's preview). Videos are decoded as they play and don't keep frames (unlike animated images).
+   How many play at once depends on the phone, so each device chooses (Settings → Play rated on this device):
+     page   = every rated marker on the page at once (fine on recent iPhones)
+     screen = only the ones on screen, at most about a screenful (12, or 4 with Large); others are let go of
+     auto   = page, but if this device can't keep up (videos that don't start), it switches itself to screen
+   and remembers that. */
+const PLAYMODE_KEY='mc.playmode', PLAYAUTO_KEY='mc.playauto';
+function playMode(){ let m='auto', a=''; try{ m=localStorage.getItem(PLAYMODE_KEY)||'auto'; a=localStorage.getItem(PLAYAUTO_KEY)||''; }catch(e){}
+  return m==='auto'?(a==='screen'?'screen':'page'):m; }
+function startPlay(t){
+  if(t.dataset.on) return; const id=t.dataset.m, m=S.markers[id]; t.dataset.on=1;
+  const img=t.querySelector('img'), v=document.createElement('video');
+  Object.assign(v,{muted:true,loop:true,autoplay:true,playsInline:true,preload:'auto'}); v.setAttribute('playsinline',''); v.setAttribute('muted','');
+  v.className='lv'; v.style.opacity=0; v.oncanplay=()=>{ v.style.opacity=1; };
+  v.onerror=()=>{ v.remove(); };   // no video for this marker: stays a still
+  v.src=`/tpreview/${id}.mp4${m&&m.mv?`?mc=1${m.pk?'&k='+m.pk:''}`:pvq(id)}`; img.after(v); v.play().catch(()=>{});
+}
+function watchPlay(){
+  if(S.playObs){ S.playObs.disconnect(); S.playObs=null; }
+  clearTimeout(S.playCheck);
+  document.querySelectorAll('#lgrid .th[data-on]').forEach(t=>stopPlay(t));
+  if(!$('#lplay').checked||(!sidePanel()&&(S.sheetId||document.body.classList.contains('sheet-open')))||!$('#v-list').classList.contains('on')) return;
+  const rated=[...document.querySelectorAll('#lgrid .th')].filter(t=>{ const m=S.markers[t.dataset.m]; return m&&m.r!=null&&!m.d; });
+  if(playMode()==='page'){
+    rated.forEach(startPlay);
+    let auto='auto'; try{ auto=localStorage.getItem(PLAYMODE_KEY)||'auto'; }catch(e){}
+    if(auto==='auto') S.playCheck=setTimeout(checkPlayLoad,8000);
+    return;
+  }
+  const vis=new Set();
+  const obs=S.playObs=new IntersectionObserver(es=>{
+    if(S.playObs!==obs||(S.sheetId&&!sidePanel())||!$('#v-list').classList.contains('on'))return;
+    for(const e of es) e.isIntersecting?vis.add(e.target):vis.delete(e.target);
+    const cap=$('#lbig').checked?4:12;
+    const on=new Set([...vis].sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top||a.getBoundingClientRect().left-b.getBoundingClientRect().left).slice(0,cap));
+    document.querySelectorAll('#lgrid .th[data-on]').forEach(t=>{ if(!on.has(t)) stopPlay(t); });
+    on.forEach(startPlay);
+  },{rootMargin:'0px'});
+  rated.forEach(t=>S.playObs.observe(t));
+}
+// "auto": 8 s and again 16 s after a page starts, if a quarter of its videos still haven't started, this device can't play
+// a whole page at once: from now on only the ones on screen play (remembered on this device)
+function checkPlayLoad(again){
+  if(document.hidden||!$('#v-list').classList.contains('on')) return;
+  const vs=[...document.querySelectorAll('#lgrid video.lv')]; if(vs.length<8) return;
+  const stuck=vs.filter(v=>v.readyState<2||v.paused).length;
+  if(stuck/vs.length>=0.25){
+    if(!again){ S.playCheck=setTimeout(()=>checkPlayLoad(true),8000); return; }   // maybe only a slow connection: look once more
+    try{ localStorage.setItem(PLAYAUTO_KEY,'screen'); }catch(e){}
+    watchPlay(); syncPlayMode();
+    toast('This device couldn’t play a whole page of videos at once: now only the ones on screen play (Settings → Play rated on this device)');
+    const t=$('#toast'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),7000);
+  }
+}
+function syncPlayMode(){
+  let m='auto'; try{ m=localStorage.getItem(PLAYMODE_KEY)||'auto'; }catch(e){}
+  document.querySelectorAll('#playMode button').forEach(b=>b.classList.toggle('on',b.dataset.pm===m));
+  const n=$('#playModeNote'); if(n) n.textContent=m==='auto'?(playMode()==='screen'?'Auto: this device plays only the ones on screen (it couldn’t keep up with a whole page).':'Auto: a whole page plays at once; if this device can’t keep up it switches to on screen.'):'';
+}
+function stopPlay(t){
+  delete t.dataset.on;
+  t.querySelectorAll('video.lv').forEach(v=>{ v.pause(); v.removeAttribute('src'); v.load(); v.remove(); });
+  const img=t.querySelector('img'), still=`/thumbs/${t.dataset.m}.jpg?v=${S.tv}`; if(img&&!img.src.endsWith(still)) img.src=still;
+}
+// iPhone Low Power Mode holds back autoplay until the first touch: start any waiting videos then
+addEventListener('touchend',()=>document.querySelectorAll('video.lv').forEach(v=>{ if(v.paused) v.play().catch(()=>{}); }),{passive:true});
+
+function sceneMates(id){   // the other markers of the same scene (not deleted, not Hidden)
+  const sc=S.markers[id]&&S.markers[id].sc; return Object.keys(S.markers).filter(k=>k!==id&&S.markers[k].sc===sc&&!S.markers[k].d&&!S.hidden.has(k));
+}
+function sameScene(id){   // other markers of the same scene, in time order (stills; tap to open)
+  const m=S.markers[id]; if(!m.sc) return '';
+  const ids=sceneMates(id).sort((a,b)=>S.markers[a].s-S.markers[b].s);
+  if(!ids.length) return '';
+  return `<div class="muted" style="margin:14px 0 6px">Same scene · ${ids.length} other marker${ids.length===1?'':'s'}</div>
+    <div class="grid samesc">${ids.map(x=>thumb(x,'',S.markers[x].r!=null?`★${S.markers[x].r}`:'')).join('')}</div>`;
+}
+function dlButton(id){   // see-through download button with a choice of quality
+  return `<button class="pvdl" data-dlmenu="1" aria-label="Download" title="Download">⤓</button>
+    <div class="pvmenu" id="pvmenu" style="display:none">
+      <a href="/clip/${id}.mp4" download data-clipdl="1"><b>Original quality</b><small>cut from the video · a few seconds</small></a>
+      <a href="/clip/${id}.mp4?wm=1" download data-clipdl="wm"><b>Original + watermark</b><small>studio code and time burned in · up to 1080p · slower</small></a>
+      <a href="/preview/${id}.mp4?dl=1${S.markers[id]?.pk?'&k='+S.markers[id].pk:''}" download><b>Preview video</b><small>Stash's small preview</small></a></div>`;
+}
+function videoControls(v,id){   // see-through seek bar and download button on the preview video
+  const box=$('#pvbox'); if(!box) return;
+  const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+  box.insertAdjacentHTML('beforeend',`<div class="pvbar"><span class="pvt" id="pvt">0:00</span><input type="range" class="pvseek" id="pvseek" min="0" max="1000" value="0" aria-label="Seek"></div>`);
+  const bar=$('#pvseek'), tl=$('#pvt'); let drag=false;
+  v.addEventListener('timeupdate',()=>{ if(!drag&&v.duration){ bar.value=Math.round(v.currentTime/v.duration*1000); tl.textContent=`${fmt(v.currentTime)} / ${fmt(v.duration)}`; } });
+  bar.addEventListener('input',()=>{ drag=true; if(v.duration){ v.currentTime=bar.value/1000*v.duration; tl.textContent=`${fmt(v.currentTime)} / ${fmt(v.duration)}`; } });
+  bar.addEventListener('change',()=>{ drag=false; v.play().catch(()=>{}); });
+}
+function tryPlay(v){   // autoplay refused (Low Power Mode etc.): a ▶ in the middle starts it with a tap
+  const box=$('#pvbox'); const off=()=>box?.querySelector('.pvplay')?.remove();
+  v.play().then(off).catch(()=>{ if(!box||box.querySelector('.pvplay')) return;
+    box.insertAdjacentHTML('beforeend','<button class="pvplay" aria-label="Play">▶</button>');
+    box.querySelector('.pvplay').onclick=e=>{ e.stopPropagation(); v.play().then(off).catch(()=>{}); }; });
+  v.addEventListener('playing',off);
+}
+function pvq(id){ const k=S.markers[id]?.pk; return k?`?k=${k}`:''; }   // marker changed in Stash: ask for the new preview
+function sheetWebp(id){ const gen=S.sheetGen, a=new Image(); a.onload=()=>{ const el=$('#sheetImg'); if(el&&S.sheetId===id&&S.sheetGen===gen) el.src=a.src; }; a.src=`/preview/${id}.webp${pvq(id)}`; }
+function syncPk(){ document.querySelectorAll('#pvKind button').forEach(b=>b.classList.toggle('on',b.dataset.pk===S.previewKind)); }
+
+/* ── Tag editing (Settings → Tag editing; writes to Stash) ── */
+async function stashTags(){
+  if(!S.stashTags){
+    const r=await fetch('/api/stash/tags',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); const j=await r.json();
+    if(!r.ok){ toast(j.error||'Could not get tags'); return []; }
+    S.stashTags=j.tags.map(t=>({...t,_hay:norm([t.name,...(t.aliases||[])].join(' '))}));
+  }
+  return S.stashTags;
+}
+async function tagCands(q, box, have, attr){   // q: input, box: where chips go, have: tag IDs to leave out
+  const pq=parseQuery(q.value);
+  if(!pq.inc.length){ box.innerHTML=''; return; }
+  const all=await stashTags();
+  const hits=all.filter(t=>!have.has(t.id)&&matches(t._hay,pq))
+    // most used first: markers with the tag, then markers whose scene has it, then name
+    .map(t=>({...t,c:S.tagById[t.id]?.count||0,sc:S.tagById[t.id]?.scount||0}))
+    .sort((a,b)=>b.c-a.c||b.sc-a.sc||a.name.localeCompare(b.name)).slice(0,15);
+  box.innerHTML=hits.length?hits.map(t=>`<button class="chip cand" ${attr}="${escapeHtml(t.id)}">＋ ${hl(t.name,pq)}${t.c?`<small>${t.c}</small>`:''}</button>`).join('')
+    :'<span class="muted">No matching tag in Stash</span>';
+}
+function renderTagCands(){
+  const q=$('#atq'); if(q) tagCands(q, $('#atc'), new Set(S.markers[q.dataset.mid].g), 'data-addtag');
+}
+function applyTagResult(j){   // update local markers and tag counts after an edit
+  S.tags=j.tags; S.tagById=Object.fromEntries(S.tags.map(t=>[t.id,t]));
+  for(const [id,g] of Object.entries(j.g||{})){
+    const m=S.markers[id]; if(!m) continue; m.g=g;
+    mhay(m);
+  }
+  if((j.changed||[]).length) markDirty();
+}
+const tagName=tid=>(S.stashTags||[]).find(t=>t.id===tid)?.name||S.tagById[tid]?.name||'tag';
+/* ── Backup / restore ── */
+function bkSize(n){ return n>1e9?(n/1e9).toFixed(1)+' GB':n>1e6?(n/1e6).toFixed(1)+' MB':Math.max(1,Math.round(n/1e3))+' KB'; }
+async function loadBk(){
+  try{ const r=await fetch('/api/backup/list'); if(!r.ok) return; const j=await r.json();
+    $('#bkList').innerHTML=j.backups.length?j.backups.map(b=>`<div class="dev"><div><b style="font-weight:600">${/-auto\.zip$/.test(b.name)?'At server start':/-before-restore\.zip$/.test(b.name)?'Before a restore':/-full\.zip$/.test(b.name)?'Full':'Your data'}</b><div class="muted">${escapeHtml(b.t)} · ${bkSize(b.size)}</div></div>
+      <a class="btn" href="/api/backup/download?name=${encodeURIComponent(b.name)}">Download</a><button class="btn" data-bkrestore="${escapeHtml(b.name)}">Restore</button></div>`).join('')
+      +`<div class="muted" style="font-size:12px;margin-top:4px">Folder: ${escapeHtml(j.folder)}</div>`:'<div class="muted">None yet.</div>';
+    if(document.activeElement!==$('#bkDir')) $('#bkDir').value=j.chosen||'';
+    $('#bkDir').placeholder=`Default: ${j.default}`;
+  }catch(e){}
+}
+async function bkDone(r){
+  const j=await r.json().catch(()=>({error:'Bad response'}));
+  if(!r.ok){ $('#bkStat').textContent=j.error||('Error '+r.status); return; }
+  $('#bkStat').textContent=`Restored ${j.restored} files from a backup made ${j.created} (version ${j.from_version}).${j.kept?' The replaced files were kept in '+j.kept+'.':''}`;
+  loadBk();
+  if(j.restartable){ if(confirm('Restore done. Restart the server now to use the restored data?')) $('#restartBtn').click(); }
+  else alert('Restore done. Restart the server (close it and start serve again) to use the restored data.');
+}
+$('#bkFile').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  if(!confirm(`Restore from ${f.name}? Your current data is saved to the backups folder first.`)) return;
+  $('#bkStat').textContent='Uploading and restoring…';
+  bkDone(await fetch('/api/backup/restore',{method:'POST',headers:{'Content-Type':'application/zip'},body:f}));
+};
+$('#bkList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-bkrestore]'); if(!b) return;
+  if(!confirm(`Restore ${b.dataset.bkrestore}? Your current data is saved to the backups folder first.`)) return;
+  $('#bkStat').textContent='Restoring…';
+  bkDone(await fetch('/api/backup/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:b.dataset.bkrestore})}));
+});
+$('#bkListBox').addEventListener('toggle',e=>{ if(e.target.open) loadBk(); });
+$('#bkFull').onclick=()=>{ $('#bkStat').textContent='Making the full backup… the download starts when it is ready (it can take a while).'; };
+// Save on the PC: made in the background in the program's backups folder, no download (good for large full backups)
+function bkShow(j){
+  clearTimeout(S.bkT);
+  if(j.running){ $('#bkStat').textContent=`Making the ${j.full?'full ':''}backup on the PC (started ${j.started})… you can leave this page.`;
+    document.querySelectorAll('[data-bksave]').forEach(b=>b.disabled=true); S.bkT=setTimeout(bkPoll,3000); return; }
+  document.querySelectorAll('[data-bksave]').forEach(b=>b.disabled=false);
+  if(j.error) $('#bkStat').textContent=`Backup failed: ${j.error}`;
+  else if(j.name){ $('#bkStat').textContent=`Saved on the PC: ${j.folder}${j.folder&&j.folder.includes('\\')?'\\':'/'}${j.name} (${bkSize(j.size)}, ${j.secs} s)`; if($('#bkListBox').open) loadBk(); }
+}
+$('#bkDirSet').onclick=async()=>{
+  const [ok,j]=await postJSON('/api/backup/dir',{dir:$('#bkDir').value});
+  $('#bkDirNote').textContent=ok?`Backups go to ${j.folder}`:(j.error||'Restart the server after updating');
+  if(ok) loadBk(); };
+async function bkPoll(){ try{ const r=await fetch('/api/backup/status'); if(r.ok) bkShow(await r.json()); }catch(e){} }
+document.addEventListener('click',async e=>{ const b=e.target.closest('[data-bksave]'); if(!b) return;
+  const [ok,j]=await postJSON('/api/backup/save',{full:b.dataset.bksave==='1'});
+  if(!ok){ $('#bkStat').textContent=j.error||'Restart the server after updating'; return; } bkShow(j); });
+
+/* ── Automation (notices from the Stash plugin) ── */
+function renderAuto(a){
+  S.autoState=a;
+  const h=a.last_hook;
+  $('#autoHook').innerHTML=h?`Last notice from Stash: ${escapeHtml(h.t)} · ${escapeHtml(h.type)}${h.id?' #'+escapeHtml(h.id):''}`
+    :'No notice from Stash yet. Install the Marker Clusters plugin in Stash (see Help → Automation) and run its task “Send a test notice”.';
+  document.querySelectorAll('[data-auto]').forEach(c=>c.checked=!!a.opts[c.dataset.auto]);
+  const act=[];
+  if(a.queued) act.push(`${a.queued} change(s) noticed · acting in ${a.act_in} s`);
+  if(a.want_fetch) act.push('Fetch queued');
+  if(a.waiting&&a.waiting.length) act.push('Waiting for Stash: '+a.waiting.join(', '));
+  if(a.polling){ const lp=a.last_poll; act.push(`Checking Stash's jobs every 30 s${lp?` · last ${lp.t}: ${lp.error?'error '+lp.error:lp.jobs+' running'}`:''}`); }
+  else if(!a.queued&&!a.want_fetch) act.push('Idle: nothing is waiting for Stash, so it is not being checked');
+  $('#autoAct').textContent=act.join(' · ');
+  $('#autoLog').innerHTML=(a.history||[]).map(x=>`<div>${escapeHtml(x.t)} · ${escapeHtml(x.msg)}</div>`).join('')||'Nothing yet.';
+}
+/* ── Own preview videos ── */
+function renderMcp(j){
+  $('#mcpAuto').checked=!!j.auto;
+  $('#mcpStat').textContent=`${j.made} made`+(j.queued||j.current?` · ${j.queued+(j.current?1:0)} to go`:'')+(j.error?` · last problem: ${j.error}`:'');
+  clearTimeout(S.mcpT); if((j.queued||j.current)&&$('#v-settings').classList.contains('on')) S.mcpT=setTimeout(loadMcp,4000);
+}
+async function loadMcp(body){ const [ok,j]=await postJSON('/api/mcprev',body||{}); if(ok) renderMcp(j); else $('#mcpStat').textContent=j.error||'Restart the server after updating'; }
+$('#mcpAuto').onchange=e=>loadMcp({auto:e.target.checked});
+$('#mcpAll').onclick=()=>loadMcp({all:true});
+async function loadAuto(){
+  try{ const r=await fetch('/api/auto'); if(!r.ok) return; const a=await r.json();
+    if(S.autoSeq!=null && a.fetch_seq!==S.autoSeq && !S.fetchPolling){ await load(); markDirty(); toast('New markers fetched. Tap Re-cluster to sort them in'); }
+    S.autoSeq=a.fetch_seq; renderAuto(a);
+  }catch(e){}
+}
+document.querySelectorAll('[data-auto]').forEach(c=>c.addEventListener('change',async()=>{
+  const [ok,j]=await postJSON('/api/auto/opts',{[c.dataset.auto]:c.checked}); if(ok) renderAuto(j);
+}));
+setInterval(()=>{ if(!document.hidden) loadAuto(); },15000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadAuto(); });
+
+/* ── Access password and signed-in devices ── */
+function renderAuth(a){
+  S.auth=a;
+  $('#pwState').innerHTML=a.enabled
+    ?`On since ${escapeHtml(a.set||'?')}. Each device enters the password once and stays signed in. ${a.local?'You are on this PC, which never needs the password.':''}`
+    :'Off: any device that can reach this PC (home network, Tailscale) can open Marker Clusters. With a password, each device enters it once and is remembered. This PC itself never needs it, so a forgotten password can be changed here on the PC.';
+  if($('#pwCur')) $('#pwCur').style.display=a.enabled&&!a.local?'':'none';
+  $('#pwSet').textContent=a.enabled?'Change password':'Set password';
+  $('#pwOff').style.display=a.enabled?'':'none';
+  $('#devList').innerHTML=a.enabled?(a.devices.length?a.devices.map(d=>`<div class="dev"><div><b>${escapeHtml(d.name)}</b>${d.this?' <span class="muted">(this device)</span>':''}
+      <div class="muted" title="Signed in ${escapeHtml(d.added||'')}">last seen ${escapeHtml(d.seen||'')} · ${escapeHtml(d.ip||'')}</div></div>
+      <button class="btn" data-devren="${d.id}">Rename</button><button class="btn" data-devout="${d.id}" data-this="${d.this?1:''}">Sign out</button></div>`).join('')
+    :'<div class="dev"><div class="muted">No devices signed in yet.</div></div>'):'';
+}
+async function loadAuth(){ try{ const r=await fetch('/api/auth'); if(r.ok) renderAuth(await r.json()); }catch(e){} }
+$('#pwSet').onclick=async()=>{
+  const n=$('#pwNew').value, a=S.auth||{};
+  if(n.length<(a.min_len||6)){ toast(`Use at least ${a.min_len||6} characters`); return; }
+  if(n!==$('#pwNew2').value){ toast('The two new passwords differ'); return; }
+  if(!confirm(a.enabled?'Change the password? Every device has to sign in again (this one stays signed in).':'Set the password? Other devices will have to enter it once.')) return;
+  const [ok,j]=await postJSON('/api/auth/password',{password:n,current:$('#pwCur').value,name:''});
+  if(!ok){ toast(j.error||'Could not set the password'); return; }
+  for(const k of ['pwCur','pwNew','pwNew2']) $('#'+k).value='';
+  renderAuth(j); toast('Password saved');
+};
+$('#pwOff').onclick=async()=>{
+  if(!confirm('Remove the password? Any device on your network or Tailscale can then open Marker Clusters.')) return;
+  const [ok,j]=await postJSON('/api/auth/off',{current:$('#pwCur').value});
+  if(!ok){ toast(j.error||'Could not remove the password'); return; }
+  $('#pwCur').value=''; renderAuth(j); toast('Password removed');
+};
+$('#devList').addEventListener('click',async e=>{
+  const o=e.target.closest('[data-devout]'), rn=e.target.closest('[data-devren]');
+  if(o){ if(!confirm(o.dataset.this?'Sign out this device? You will need the password to come back.':'Sign out this device? It will need the password again.')) return;
+    const [ok,j]=await postJSON('/api/auth/revoke',{id:o.dataset.devout}); if(ok){ renderAuth(j); if(o.dataset.this) location.reload(); } }
+  if(rn){ const d=S.auth.devices.find(x=>x.id===rn.dataset.devren); const nm=prompt('Device name',d?.name||''); if(!nm) return;
+    const [ok,j]=await postJSON('/api/auth/rename',{id:rn.dataset.devren,name:nm}); if(ok) renderAuth(j); }
+});
+async function postJSON(url,body){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({error:'Bad response from the server'})); return [r.ok,j];
+}
+async function removeTag(mid,tid){   // marker details: tap a tag → confirm → removed in Stash (logged, can be undone)
+  if(!S.allowWrite){ toast('To remove tags, turn on Tag editing in Settings'); return; }
+  const name=S.tagById[tid]?.name||tagName(tid);
+  if(!confirm(`Remove “${name}” from this marker in Stash?`)) return;
+  const [ok,j]=await postJSON('/api/marker/tag_bulk',{ids:[mid],tag:tid,remove:true,label:'marker details'});
+  if(!ok){ toast(j.error||'Could not remove the tag'); return; }
+  applyTagResult(j); openSheet(mid); renderClusters();
+  if(j.changed.length) toast(`Removed “${name}” in Stash`,async()=>{ await undoEdit(j.edit.id,true); if(S.sheetId===mid&&$('#sheet').classList.contains('on')) openSheet(mid); }); else toast('It no longer has that tag');
+}
+async function addTag(mid,tid){
+  const [ok,j]=await postJSON('/api/marker/add_tag',{id:mid,tag:tid});
+  if(!ok){ toast(j.error||'Could not add the tag'); return; }
+  applyTagResult(j); openSheet(mid);
+  toast(j.changed.length?`Added “${tagName(tid)}” in Stash`:'It already has that tag');
+  const q=$('#atq'); if(q) q.focus();
+}
+
+/* ── Bulk tagging: pick a tag → confirm → result with Undo ── */
+function openBulk(ids,label){
+  S.bulk={ids:[...new Set(ids)],label};
+  $('#sheet').classList.add('top');
+  $('#sheet').innerHTML=`<div class="sheettop"><b>Add a tag to ${S.bulk.ids.length} markers</b><span class="sp"></span><button class="btn" id="closeSheet">Cancel</button></div>
+    <div class="muted" style="margin-bottom:8px">${escapeHtml(label)}</div>
+    <div class="addtag"><input id="btq" type="search" placeholder="Tag to add… (type to narrow)" autocomplete="off"><div class="chips" id="btc"></div></div>
+    <div class="sdrow">${S.bulk.ids.slice(0,24).map(id=>`<img src="/thumbs/${id}.jpg?v=${S.tv}" alt="">`).join('')}${S.bulk.ids.length>24?`<span class="muted">+${S.bulk.ids.length-24}</span>`:''}</div>`;
+  $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on'); document.body.classList.add('sheet-open'); setTimeout(()=>$('#btq')?.focus(),50);
+}
+function bulkConfirm(tid){
+  const b=S.bulk; b.tag=tid;
+  const del=b.ids.filter(id=>S.markers[id]?.d), have=b.ids.filter(id=>!S.markers[id]?.d && S.markers[id]?.g.includes(tid));
+  b.todo=b.ids.filter(id=>!del.includes(id)&&!have.includes(id));
+  $('#sheet').innerHTML=`<div class="sheettop"><b>Confirm</b><span class="sp"></span><button class="btn" id="closeSheet">Cancel</button></div>
+    <p style="font-size:17px;margin:4px 0 10px">Add <b>“${escapeHtml(tagName(tid))}”</b> to <b>${b.todo.length}</b> marker${b.todo.length===1?'':'s'} in Stash?</p>
+    <div class="muted" style="margin-bottom:10px">${escapeHtml(b.label)}${have.length?` · ${have.length} already have it (left as is)`:''}${del.length?` · ${del.length} deleted in Stash (skipped)`:''}<br>You can undo this afterwards (Settings → Tag editing → Recent edits).</div>
+    <div class="sdrow">${b.todo.slice(0,36).map(id=>`<img src="/thumbs/${id}.jpg?v=${S.tv}" alt="">`).join('')}${b.todo.length>36?`<span class="muted">+${b.todo.length-36}</span>`:''}</div>
+    <div class="acts" style="margin-top:12px"><button class="btn" data-bulkback="1">Back</button>
+      <button class="btn primary" data-bulkgo="1" ${b.todo.length&&b.todo.length<=2000?'':'disabled'}>Add to ${b.todo.length}</button></div>
+    ${b.todo.length>2000?'<div class="muted" style="margin-top:8px">Up to 2000 markers at a time: narrow the filter.</div>':''}`;
+}
+async function bulkGo(){
+  const b=S.bulk; const go=$('[data-bulkgo]'); go.disabled=true; go.textContent='Adding…';
+  const [ok,j]=await postJSON('/api/marker/tag_bulk',{ids:b.todo,tag:b.tag,label:b.label});
+  if(!ok){ go.disabled=false; go.textContent=`Add to ${b.todo.length}`; toast(j.error||'Failed'); return; }
+  applyTagResult(j); renderClusters();
+  bulkResult(`Added “${escapeHtml(tagName(b.tag))}” to ${j.changed.length} marker${j.changed.length===1?'':'s'}.`, j, j.edit);
+}
+function bulkResult(head,j,edit){
+  const extra=[j.unchanged.length?`${j.unchanged.length} unchanged`:'', j.skipped.length?`${j.skipped.length} skipped (not in Stash)`:'',
+               j.failed.length?`${j.failed.length} failed: ${escapeHtml(j.failed[0][1])}`:''].filter(Boolean).join(' · ');
+  $('#sheet').innerHTML=`<div class="sheettop"><b>Done</b><span class="sp"></span><button class="btn" id="closeSheet">Close</button></div>
+    <p style="font-size:17px;margin:4px 0 6px">${head}</p>${extra?`<div class="muted">${extra}</div>`:''}
+    <div class="muted" style="margin:8px 0 12px">Press Re-cluster to use the new tags in the clusters.</div>
+    ${edit?`<div class="acts"><button class="btn" data-undo="${edit.id}">Undo</button></div>`:''}`;
+}
+async function undoEdit(id, fromSettings){
+  if(!confirm('Undo this tag edit in Stash?')) return;
+  const [ok,j]=await postJSON('/api/tag_edits/undo',{id});
+  if(!ok){ toast(j.error||'Could not undo'); return; }
+  applyTagResult(j); renderClusters();
+  if(fromSettings){ toast(`Undone (${j.changed.length} markers)`); loadTagLog(); }
+  else bulkResult(`Undone: ${j.changed.length} marker${j.changed.length===1?'':'s'} changed back.`, j, null);
+}
+async function loadTagLog(){
+  const r=await fetch('/api/tag_edits',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}); const j=await r.json();
+  $('#tagLog').innerHTML=(j.edits||[]).length?j.edits.map(e=>{ const n=e.kind==='scene'?(e.scenes||[]).length:e.markers.length, what=e.kind==='scene'?'scene':'marker';
+    return `<div class="tlog ${e.undone?'undone':''}">
+      <span>#${e.id} · ${escapeHtml(e.time)}<br><b>${e.op==='add'?'+':'−'} ${escapeHtml(e.tag_name)}</b> · ${n} ${what}${n===1?'':'s'}${e.label?` · ${escapeHtml(e.label)}`:''}</span>
+      ${e.undone?`<span class="muted">undone</span>`:(S.allowWrite?`<button class="btn less" data-undolog="${e.id}">Undo</button>`:'')}</div>`; }).join('')
+    :'<span class="muted">No edits yet</span>';
+}
+function customLabel(){   // which custom cluster "Add to custom" goes to
+  const c=curSet(), n=S.seeds.pos.length;
+  if(!n) return 'Custom cluster: none open';
+  return `Custom cluster: ${c?`#${c.id} ${escapeHtml(c.name)}`:'Unsaved'} · ${n} member${n>1?'s':''}`;
+}
+function playBtn(m,id){
+  if(S.player.mode==='choose') return `<button class="play" id="playChoose" aria-label="Player">▶<span class="wide"> Player</span> ▾</button>`;
+  const p=PLAYERS.find(x=>x.id===S.player.id)||PLAYERS[0];
+  return `<a class="play" href="${escapeHtml(playerLink(p,m,id))}" title="Open in ${p.name}">▶ ${p.name}</a>`;
+}
+function closeSheet(){
+  $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); S.sheetId=null; S.sheetGen=(S.sheetGen||0)+1; document.body.classList.remove('sheet-open');
+  document.querySelectorAll('#sheet video').forEach(v=>{ v.pause(); v.removeAttribute('src'); v.load(); });
+  setTimeout(()=>{ if(!$('#sheet').classList.contains('on')) $('#sheet').classList.remove('top'); },250);
+  if(currentView==='list'&&!sidePanel()) watchPlay();
+  setTimeout(()=>{ if(!$('#sheet').classList.contains('on')) $('#sheet').innerHTML=''; },300);   // let go of its preview (memory)
+}
+
+/* ── Events ── */
+document.addEventListener('click',e=>{
+  const step=e.target.closest('[data-step]'); if(step){const id=sheetOrder[sheetOrder.indexOf(S.sheetId)+Number(step.dataset.step)];if(id)openSheet(id);return;}
+  const pk=e.target.closest('[data-pick]'); if(pk){ e.preventDefault(); togglePick(pk.dataset.pick); return; }
+  const mt=e.target.closest('#exmatch button'); if(mt){ S.exMatch=mt.dataset.mt; syncExploreControls(); runExplore(); return; }
+  const uh=e.target.closest('[data-unhide]'); if(uh){ e.stopPropagation(); const id=uh.dataset.unhide;
+    setHidden([id],false).then(ok=>{ if(!ok) return; renderSeeds(); syncExploreControls();
+      document.querySelectorAll(`#exgrid [data-m="${CSS.escape(id)}"]`).forEach(x=>x.classList.remove('sel'));
+      toast('Back: it shows everywhere again (re-cluster to put it into Auto clusters)'); });
+    return; }
+  const us=e.target.closest('[data-unseed]'); if(us){ e.stopPropagation(); const id=us.dataset.unseed;
+    S.seeds.pos=S.seeds.pos.filter(x=>x!==id); S.seeds.neg=S.seeds.neg.filter(x=>x!==id); markSeen(); runExplore(); return; }
+  const sa=e.target.closest('[data-seed]'); if(sa){ seedAction(sa.dataset.seed, sa.dataset.id); return; }
+  const xm=e.target.closest('#exmode button'); if(xm){ S.exMode=xm.dataset.x; syncExploreControls(); runExplore(); return; }
+  const pf=e.target.closest('[data-pf]'); if(pf){   // filter Auto by performer
+    closeSheet(); showView('clusters'); $('#cq').value=pf.dataset.pf; MEM.set('cq',pf.dataset.pf); renderClusters(); return; }
+  if(e.target.closest('[data-prim]')){ toast(S.allowWrite?'This is the primary tag; change it in Stash':'To remove tags, turn on Tag editing in Settings'); return; }
+  const rt=e.target.closest('[data-rmtag]'); if(rt){ removeTag(rt.dataset.mid, rt.dataset.rmtag); return; }
+  const tg=e.target.closest('[data-tag]'); if(tg){ toggleTag(tg.dataset.tag); return; }
+  const th=e.target.closest('[data-m]'); if(th){ openSheet(th.dataset.m); return; }
+  const ex=e.target.closest('[data-exp]'); if(ex){ const k=ex.dataset.exp, closing=S.expanded.has(k);
+    closing?S.expanded.delete(k):S.expanded.add(k); delete S.clPage[k]; renderClusters();
+    if(closing){ const el=document.getElementById('cl-'+k);   // go back to the top of the collapsed cluster
+      if(el) window.scrollTo(0, el.getBoundingClientRect().top + scrollY - $('#hdr').offsetHeight - 66); }
+    return; }
+  const cl=e.target.closest('[data-clear]'); if(cl){ const id=cl.dataset.clear;
+    if(id==='tq'){ const i=$('#'+id); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); return; }   // Tags tab: just clear
+    if(document.querySelector(`.fmenu[data-for="${id}"]`)) document.querySelectorAll('.fmenu').forEach(x=>x.remove()); else fmenu(id); return; }
+  const nv=e.target.closest('nav button'); if(nv){ showView(nv.dataset.v); return; }
+  const f=e.target.closest('#tfilter button'); if(f){ S.tagFilter=f.dataset.f; MEM.set('tfilter',S.tagFilter);
+    document.querySelectorAll('#tfilter button').forEach(b=>b.classList.toggle('on',b===f)); renderTags(); return; }
+  const so=e.target.closest('#tsort button'); if(so){ S.tagSort=so.dataset.s; MEM.set('tsort',S.tagSort);
+    document.querySelectorAll('#tsort button').forEach(b=>b.classList.toggle('on',b===so)); renderTags(); return; }
+  const pm=e.target.closest('#plMode button'); if(pm){ S.player.mode=pm.dataset.pm; savePlayer(); renderPlayerSettings(); return; }
+  if(e.target.id==='closeSheet'){ closeSheet(); return; }
+  if(e.target.closest('#battleChoose')){ const bl=$('#blist'); if(bl){ bl.style.display=bl.style.display==='none'?'':'none'; const pl=$('#plist'); if(pl) pl.style.display='none'; } return; }
+  if(e.target.closest('#playChoose')){ const pl=$('#plist'); pl.style.display=pl.style.display==='none'?'':'none'; const bl=$('#blist'); if(bl) bl.style.display='none'; return; }
+  const st=e.target.closest('[data-star]'); if(st){ const id=st.closest('[data-lid]').dataset.lid, v=+st.dataset.star*20;
+    saveMeta(id,{rating: S.markers[id].r===v?null:v}); return; }
+  if(e.target.closest('[data-rclear]')){ saveMeta(e.target.closest('[data-lid]').dataset.lid,{rating:null}); return; }
+  const pt=e.target.closest('[data-ptog]'); if(pt){ const id=pt.closest('[data-lid]').dataset.lid, m=S.markers[id], pid=pt.dataset.ptog;
+    const cur=m.pi||[], sc=scenePerfs(m).map(x=>x[0]);
+    const order=[...sc, ...cur.filter(x=>!sc.includes(x))];   // keep the scene's order, extras after
+    const nxt=cur.includes(pid)?cur.filter(x=>x!==pid):order.filter(x=>x===pid||cur.includes(x));
+    setPerfs(id,nxt); return; }
+  const pa=e.target.closest('[data-padd]'); if(pa){ const id=pa.closest('[data-lid]').dataset.lid; setPerfs(id,[...(S.markers[id].pi||[]),pa.dataset.padd]); return; }
+  const vg=e.target.closest('[data-vzgo]'); if(vg){ vzStart(vg.dataset.vzgo); return; }
+  const vs=e.target.closest('[data-vzstop]'); if(vs){ postJSON('/api/visage/cancel',{id:vs.dataset.vzstop}); return; }
+  const vc=e.target.closest('[data-vzclear]'); if(vc){ delete S.vzJob[vc.dataset.vzclear]; vzRender(vc.dataset.vzclear); return; }
+  const vt=e.target.closest('[data-vztog]'); if(vt){ const id=vt.closest('[data-lid]').dataset.lid, pid=vt.dataset.vztog, cur=S.markers[id].pi||[];
+    setPerfs(id, cur.includes(pid)?cur.filter(x=>x!==pid):[...cur,pid]); return; }
+  const vset=e.target.closest('[data-vzset]'); if(vset){ setPerfs(vset.dataset.vzset, vset.dataset.ids.split(',')); return; }
+  if(e.target.closest('[data-preset]')){ saveMeta(e.target.closest('[data-lid]').dataset.lid,{performers:null}); return; }
+  if(e.target.closest('#unscene')){ S.listScene=null; renderList(); return; }
+  const lpg=e.target.closest('[data-lpg]'); if(lpg){ if(lpg.disabled) return; S.listPage=+lpg.dataset.lpg; renderList(true); scrollToEl($('#v-list')); return; }
+  const xpg=e.target.closest('[data-xpg]'); if(xpg){ if(xpg.disabled) return; markSeen(); S.exPage=+xpg.dataset.xpg; runExplore(true); scrollToEl($('#exgrid')); return; }
+  const cpg=e.target.closest('[data-cpg]'); if(cpg){ if(cpg.disabled) return; const k=cpg.closest('.cl').id.slice(3); S.clPage[k]=+cpg.dataset.cpg; renderClusters(); scrollToEl(document.getElementById('cl-'+k)); return; }
+  const pmb=e.target.closest('#playMode [data-pm]'); if(pmb){ try{ localStorage.setItem(PLAYMODE_KEY,pmb.dataset.pm); if(pmb.dataset.pm==='auto') localStorage.removeItem(PLAYAUTO_KEY); }catch(_){}
+    syncPlayMode(); watchPlay(); return; }
+  const pkb=e.target.closest('[data-pk]'); if(pkb){ S.previewKind=pkb.dataset.pk; syncPk();
+    postJSON('/api/settings/preview',{kind:S.previewKind}); return; }
+  if(e.target.closest('[data-dlmenu]')){ const mm=$('#pvmenu'); mm.style.display=mm.style.display==='none'?'':'none'; return; }
+  const cd=e.target.closest('[data-clipdl]'); if(cd){ $('#pvmenu').style.display='none';
+    toast(cd.dataset.clipdl==='wm'?'Making the watermarked clip… this can take up to a minute':'Cutting from the original video… the download starts in a few seconds'); return; }
+  if(e.target.closest('.pvmenu a')){ $('#pvmenu').style.display='none'; return; }
+  const pv=e.target.closest('video.pv'); if(pv){ pv.muted=!pv.muted; if(pv.paused) pv.play().catch(()=>{}); toast(pv.muted?'Sound off':'Sound on'); return; }
+  const bk=e.target.closest('[data-bulk]'); if(bk){
+    if(bk.dataset.bulk==='list'){ openBulk(S.listIds||[], S.listLabel||'Wall'); return; }
+    if(bk.dataset.bulk==='custom'){ const c=curSet(); openBulk(S.seeds.pos.filter(id=>!S.hidden.has(id)), c?`Custom #${c.id} ${c.name} · members`:'Unsaved custom cluster · members'); }
+    else { const k=bk.dataset.bulk.slice(3); openBulk(S.clMem[k]||[], `Auto ${bk.dataset.name}${$('#cq').value.trim()||$('#cps').value?' · filtered':''}`); }
+    return; }
+  const bt=e.target.closest('[data-bulktag]'); if(bt){ bulkConfirm(bt.dataset.bulktag); return; }
+  if(e.target.closest('[data-bulkback]')){ openBulk(S.bulk.ids, S.bulk.label); return; }
+  if(e.target.closest('[data-bulkgo]')){ bulkGo(); return; }
+  const un=e.target.closest('[data-undo]'); if(un){ undoEdit(+un.dataset.undo,false); return; }
+  const ul=e.target.closest('[data-undolog]'); if(ul){ undoEdit(+ul.dataset.undolog,true); return; }
+  const at=e.target.closest('[data-addtag]'); if(at){ addTag($('#atq').dataset.mid, at.dataset.addtag); return; }
+  if(e.target.id==='resetP'){ S.params={...S.defaults}; markDirty(); renderSettings(); return; }
+});
+$('#sheetBg').onclick=closeSheet;
+$('#run').onclick=runCluster;
+let qt; const deb=fn=>()=>{clearTimeout(qt);qt=setTimeout(fn,150)};
+$('#cq').addEventListener('input',deb(renderClusters));
+$('#lq').addEventListener('input',deb(()=>renderList()));
+['lsort','lshow','lset'].forEach(k=>$('#'+k).addEventListener('change',()=>renderList()));
+try{ $('#lbig').checked=localStorage.getItem('mc.lbig')==='1'; }catch(e){}
+$('#lgrid').classList.toggle('big',$('#lbig').checked);
+$('#lbig').addEventListener('change',e=>{ try{ localStorage.setItem('mc.lbig',e.target.checked?'1':'0'); }catch(_){}
+  const first=scrollY>300?[...document.querySelectorAll('#lgrid .th')].find(t=>t.getBoundingClientRect().bottom>80):null;
+  $('#lgrid').classList.toggle('big',e.target.checked); if(first){ first.scrollIntoView({block:'start'}); scrollBy(0,-90); } });
+try{ $('#lplay').checked=localStorage.getItem('mc.lplay')!=='0'; }catch(e){ $('#lplay').checked=true; }
+$('#lplay').addEventListener('change',e=>{ try{ localStorage.setItem('mc.lplay',e.target.checked?'1':'0'); }catch(_){}
+  watchPlay(); });
+$('#lps').onchange=async e=>{ e.target.classList.toggle('on',!!e.target.value);
+  if(e.target.value){ const r=await fetch('/api/perf/sets/members?id='+e.target.value); const j=await r.json(); S.listPs=new Set(j.members||[]); }
+  else S.listPs=null;
+  renderList(); };
+document.addEventListener('change',e=>{ if(e.target.id==='rrange'){ saveMeta(e.target.closest('[data-lid]').dataset.lid,{rating:+e.target.value}); } });
+$('#tagLogBox').addEventListener('toggle',e=>{ if(e.target.open) loadTagLog(); });
+$('#allowWrite').addEventListener('change',async e=>{
+  const on=e.target.checked;
+  if(on && !confirm('Turn on tag editing? Adding a tag changes the marker in Stash.')){ e.target.checked=false; return; }
+  const r=await fetch('/api/settings/write',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({on})});
+  S.allowWrite=(await r.json()).allow_write; S.stashTags=null; toast(S.allowWrite?'Tag editing on':'Tag editing off');
+  renderClusters(); renderSeeds(); syncExploreControls(); if($("#tagLogBox").open) loadTagLog();
+});
+$('#cps').onchange=async e=>{ e.target.classList.toggle('on',!!e.target.value);
+  if(e.target.value){ const r=await fetch('/api/perf/sets/members?id='+e.target.value); const j=await r.json(); S.perfSetMembers=new Set(j.members||[]); }
+  else S.perfSetMembers=null;
+  renderClusters(); };
+$('#exps').onchange=e=>{ e.target.classList.toggle('on',!!e.target.value); S.exPage=0; runExplore(); };
+let exqT; $('#exq').addEventListener('input',()=>{ clearTimeout(exqT); exqT=setTimeout(()=>{ S.exPage=0; runExplore(); },300); });
+$('#tq').addEventListener('input',deb(renderTags));
+document.addEventListener('change',e=>{
+  if(e.target.id==='exBlank'){ S.params.exclude_blank=e.target.checked; markDirty(); }
+  if(e.target.id==='flipInv'){ S.params.flip_invariant=e.target.checked; markDirty(); }
+});
+document.addEventListener('input',e=>{
+  if(e.target.id==='rrange'){ $('#rval').textContent=e.target.value; return; }
+  if(e.target.id==='pq'){ clearTimeout(S._atT); S._atT=setTimeout(perfCands,150); return; }
+  if(e.target.id==='atq'){ clearTimeout(S._atT); S._atT=setTimeout(renderTagCands,150); return; }
+  if(e.target.id==='btq'){ clearTimeout(S._atT); S._atT=setTimeout(()=>tagCands($('#btq'),$('#btc'),new Set(),'data-bulktag'),150); return; }
+  const k=e.target.dataset?.p; if(!k) return;
+  S.params[k]=Number(e.target.value); $('#o-'+k).textContent=e.target.value; markDirty();
+});
+function bulk(off){
+  const n=S.tagRows.length; if(!n) return;
+  if(n>50 && !confirm(`${off?'Ignore':'Activate'} all ${n} shown tags?`)) return;
+  for(const t of S.tagRows){ off?S.ignored.add(t.id):S.ignored.delete(t.id); ignChange(t.id,off); }
+  markDirty(); saveIgnored(); renderTags(); toast(`${off?'Ignored':'Activated'} ${n} tags`);
+}
+$('#bulkOff').onclick=()=>bulk(true);
+$('#hideSame').onchange=runExplore;
+$('#plSel').onchange=e=>{ S.player.id=e.target.value; savePlayer(); };
+$('#modelSel').onchange=async e=>{
+  const m=S.models.find(x=>x.key===e.target.value); if(!m) return;
+  const r=await fetch('/api/model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m.model,pretrained:m.pretrained})});
+  const j=await r.json(); if(!r.ok){ alert(j.error); renderModelSettings(); return; }
+  await load(); markDirty(); S.exResults=[]; $('#exgrid').innerHTML=''; toast(`Using ${m.model}. Tap Re-cluster`);
+};
+$('#buildSel').onchange=e=>{ e.target.dataset.touched='1'; };
+$('#buildRun').onclick=async()=>{
+  const p=S.presets[Number($('#buildSel').value)]; if(!p) return;
+  if(!confirm(`Build vectors for ${p.model} / ${p.pretrained}? Large models can take hours on a CPU. You can keep using the app meanwhile.`)) return;
+  const r=await fetch('/api/fetch',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({model:p.model,pretrained:p.pretrained,flips:$('#buildFlips').checked})});
+  const j=await r.json(); if(!r.ok){ alert(j.error||r.status); return; }
+  renderFetch(j); pollFetch(); window.scrollTo(0,0);
+};
+$('#exFlip').onchange=e=>{ S.exFlip=e.target.checked; runExplore(); };
+$('#setNew').onclick=()=>{ if(draftN()>1&&!confirm(`Discard the unsaved custom cluster (${draftN()} members) and start a new one?`)) return;
+  S.draft=null; S.hidView=false; S.recView=false; S.setId=null; S.seeds={pos:[],neg:[]}; S.seen=[]; syncExploreControls(); runExplore(); };
+$('#setSel').onchange=e=>{ const v=e.target.value;
+  if(v==='rec'){ S.recView=true; S.hidView=false; S.recCheck=null; S.exPage=0; syncExploreControls(); runExplore(); return; }
+  S.recView=false;
+  if(v==='hidden'){ S.hidView=true; S.exPage=0; syncExploreControls(); runExplore(); return; }
+  S.hidView=false; loadSet(v?Number(v):null); };
+$('#setSave').onclick=saveSet;
+// Snapshot examples directly into the search session, rather than race the autosave.
+$('#setFind').addEventListener('click',e=>{
+  if(!S.seeds.pos.length||S.hidView||S.recView){e.preventDefault();return;}
+  const source={type:'examples',pos:[...S.seeds.pos],neg:[...S.seeds.neg],name:curSet()?.name||'Custom (unsaved)'};
+  const token=Date.now().toString(36);let stored=true;try{sessionStorage.setItem('mc.find.examples.'+token,JSON.stringify(source));}catch(_){stored=false;}
+  e.preventDefault(); const url=stored?`/find?examples=${token}&match=${S.exMatch}${S.exFlip?'&flip=1':''}`:$('#setFind').href; flushExplore().then(()=>{location.href=url;});
+});
+// Reset: empty this cluster's members (and excluded ones); Undo puts them back. In Hidden: bring every one back.
+$('#setReset').onclick=async()=>{
+  if(S.hidView){ const was=[...S.hidden]; if(!was.length) return;
+    if(!confirm(`Bring back all ${was.length} hidden markers?`)) return;
+    if(!(await setHidden(was,false))) return; renderSeeds(); syncExploreControls(); runExplore();
+    toast(`Brought back ${was.length}`,async()=>{ if(await setHidden(was,true)){ renderSeeds(); syncExploreControls(); runExplore(); } }); return; }
+  const prev={pos:[...S.seeds.pos],neg:[...S.seeds.neg],seen:[...S.seen]}; const n=prev.pos.length+prev.neg.length; if(!n) return;
+  const c=curSet(); if(!confirm(`Remove all ${prev.pos.length} member${prev.pos.length===1?'':'s'}${prev.neg.length?` and ${prev.neg.length} excluded`:''}${c?` from #${c.id} ${c.name}`:''}?`)) return;
+  S.seeds={pos:[],neg:[]}; S.seen=[]; S.exPage=0; saveExplore(); syncExploreControls(); runExplore();
+  toast('Members reset',()=>{ S.seeds={pos:prev.pos,neg:prev.neg}; S.seen=prev.seen; saveExplore(); syncExploreControls(); runExplore(); });
+};
+$('#setDel').onclick=async()=>{ const c=curSet(); if(!c) return;
+  if(!confirm(`Delete custom cluster #${c.id} ${c.name}? The markers themselves are not affected.`)) return;
+  await flushExplore();
+  const r=await fetch('/api/sets/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:c.id})});
+  S.sets=(await r.json()).sets; S.setId=null; const d=S.draft; S.seeds={pos:d?d.pos:[],neg:d?d.neg:[]}; S.seen=d?d.seen:[]; S.draft=null;
+  S.exPage=0; syncExploreControls(); saveExplore(); runExplore(); toast('Deleted'); };
+$('#setName').addEventListener('change',()=>{ if(curSet()) saveSet(); });
+$('#exUpd').onclick=()=>{ markSeen(); runExplore(); window.scrollTo(0,0); };
+document.addEventListener('change',e=>{ const t=e.target;
+  if(t.hasAttribute('data-lpgsel')){ S.listPage=+t.value; renderList(true); scrollToEl($('#v-list')); }
+  else if(t.hasAttribute('data-xpgsel')){ markSeen(); S.exPage=+t.value; runExplore(true); scrollToEl($('#exgrid')); }
+  else if(t.hasAttribute('data-cpgsel')){ const k=t.closest('.cl').id.slice(3); S.clPage[k]=+t.value; renderClusters(); scrollToEl(document.getElementById('cl-'+k)); }
+});
+$('#ncRun').onclick=async()=>{
+  const out=$('#ncOut'); out.innerHTML='<p class="muted">Running…</p>';
+  try{
+    const r=await fetch('/api/neighbor_check',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"k":10}'});
+    const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status);
+    const pct=x=>Math.round(x*100)+'%', lift=(a,b)=>b>0?(a/b).toFixed(1)+'×':'-';
+    const hasF=j.p_flip!=null;
+    out.innerHTML=`<div class="big">Same primary tag in top ${j.k}: <b>${pct(j.p_all)}</b> (other videos only: <b>${pct(j.p_other)}</b>${hasF?`, with flips: <b>${pct(j.p_flip)}</b>`:''})</div>
+      <p class="muted" style="margin:0">Random: ${pct(j.chance)} → ${lift(j.p_all,j.chance)} / ${lift(j.p_other,j.chance)}${hasF?' / '+lift(j.p_flip,j.chance):''} random. ${j.N} markers, ${j.sec}s.${hasF&&j.flip_missing?` ${j.flip_missing} markers have no flip vectors yet.`:''}</p>
+      <table class="nc"><tr><th>Primary tag</th><th>n</th><th>All</th><th>Other videos</th>${hasF?'<th>+ Flips</th>':''}<th>Random</th></tr>
+      ${j.tags.map(t=>`<tr><td>${escapeHtml(t.tag)}</td><td>${t.n}</td><td>${pct(t.p_all)}</td><td>${pct(t.p_other)}</td>${hasF?`<td>${pct(t.p_flip)}</td>`:''}<td>${pct(t.chance)}</td></tr>`).join('')}</table>`;
+  }catch(e){ out.innerHTML=`<p class="muted">Failed: ${escapeHtml(e.message)}</p>`; }
+};
+$('#bulkOn').onclick=()=>bulk(false);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
+const setH=()=>{ document.documentElement.style.setProperty('--hdr',$('#hdr').offsetHeight+'px');
+  const sb=document.querySelector('#v-clusters .search'); if(sb&&sb.offsetHeight) document.documentElement.style.setProperty('--srch',sb.offsetHeight+'px'); };
+addEventListener('resize',setH); setH(); setTimeout(setH,300);
+
+/* ── Fetch / restart ── */
+function renderFetch(f){
+  if(!f) return;
+  $('#fFlips').checked = S.flips>0 || $('#fFlips').checked; $('#fFlips').disabled = S.flips>0;
+  $('#fFlipsLab').title = S.flips>0 ? 'Already on: new markers get flip vectors automatically' : 'Also make mirrored / upside-down vectors (slow the first time)';
+  $('#fetchRun').disabled=f.running; $('#fetchStop').style.display=f.running?'':'none';
+  const lg=$('#fetchLog');
+  if(f.lines&&f.lines.length){ lg.style.display=''; lg.textContent=f.lines.join('\n'); lg.scrollTop=lg.scrollHeight; }
+  let st='';
+  const mdl = f.opts&&f.opts.model ? ` · ${f.opts.model}` : '';
+  if(f.running) st = f.progress ? `Running${mdl}… ${f.progress[0]} / ${f.progress[1]} (${Math.round(f.progress[0]/f.progress[1]*100)}%) · started ${f.started}` : `Running${mdl}… started ${f.started}`;
+  else if(f.ended) st = f.code===0 ? `Finished at ${f.ended}` : f.code===2 ? `Another fetch is already running (the fetch script?). Try again when it finishes.` : `Stopped with an error at ${f.ended} (code ${f.code}). See the log above.`;
+  $('#fetchStat').textContent=st;
+  $('#restartBtn').disabled=!S.restartable||f.running;
+  $('#restartNote').textContent = S.restartable ? 'Only needed after replacing the program files.' : 'Start the server with serve.bat (Windows) or serve.command (Mac) to enable this.';
+}
+let fetchTimer;
+async function pollFetch(){
+  clearTimeout(fetchTimer); S.fetchPolling=true;
+  try{
+    const f=await (await fetch('/api/fetch/status')).json(); renderFetch(f);
+    if(f.running){ fetchTimer=setTimeout(pollFetch,1500); return; }
+    if(f.code===0){ await load(); markDirty(); renderFetch(f); toast('Fetch finished. Tap Re-cluster to use the new data'); }
+    S.fetchPolling=false; setTimeout(()=>{ S.autoSeq=null; loadAuto(); },3500);   // take in this fetch without a second notice
+  }catch(e){ fetchTimer=setTimeout(pollFetch,3000); }
+}
+async function startFetch(opt={}){
+  const r=await fetch('/api/fetch',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({flips:(opt.flips||$('#fFlips').checked)&&!S.flips, redo_blank:!!opt.blank})});
+  const j=await r.json(); if(!r.ok){ alert(j.error||r.status); return false; }
+  renderFetch(j); pollFetch(); return true;
+}
+$('#fetchRun').onclick=()=>startFetch();
+// started from the Clustering settings: progress shows under Fetch from Stash
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('#blankRefetch,#flipMake'); if(!b) return;
+  if(await startFetch(b.id==='flipMake'?{flips:true}:{blank:true})) toast('Fetching… progress shows under Fetch from Stash');
+});
+$('#fetchStop').onclick=async()=>{ if(!confirm('Stop fetching? Progress so far is kept.')) return;
+  await fetch('/api/fetch/stop',{method:'POST'}); setTimeout(pollFetch,800); };
+$('#restartBtn').onclick=async()=>{
+  if(!confirm('Restart the server? This page reloads when it is back.')) return;
+  const r=await fetch('/api/restart',{method:'POST'}); const j=await r.json(); if(!r.ok){ alert(j.error); return; }
+  $('#busy').classList.add('on'); $('#busyText').textContent='Restarting server…';
+  setTimeout(async function wait(){
+    try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ location.reload(); return; } }catch(e){}
+    setTimeout(wait,1000);
+  },2000);
+};
+
+load().then(()=>{ loadAuto(); loadVz(); });
+</script>
+</body>
+</html>

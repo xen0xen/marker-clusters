@@ -1,0 +1,3486 @@
+#!/usr/bin/env python3
+"""
+Stash marker clustering
+    Combines images (marker webp preview -> CLIP embedding) and tags (TF-IDF),
+    clusters them with UMAP -> HDBSCAN, and shows the result in a local web UI.
+
+Usage:
+  python marker_cluster.py fetch   # get markers from Stash -> build embeddings (changes only)
+  python marker_cluster.py serve   # start the UI -> http://127.0.0.1:8766
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import io
+import json
+import math
+import os
+import sys
+import threading
+import time
+import unicodedata
+from concurrent.futures import ThreadPoolExecutor
+from collections import OrderedDict
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse, unquote, parse_qs
+import urllib.error
+import urllib.request
+
+import numpy as np
+import requests
+
+HERE = Path(__file__).resolve().parent
+VERSION = (HERE / "VERSION.txt").read_text(encoding="utf-8").strip() if (HERE / "VERSION.txt").exists() else "dev"
+
+DEFAULT_PARAMS = {
+    "image_weight": 0.85,     # 0..1  image vs tag weight (cosine = w*image + (1-w)*tags)
+    "min_cluster_size": 9,    # HDBSCAN: smaller groups are not clusters
+    "min_samples": 5,         # HDBSCAN: larger = more conservative (more unclustered)
+    "scene_tag_ratio": 0.65,  # 0..1  share of the tag weight given to scene tags (secondary)
+    "min_tag_count": 1,       # tags used fewer times than this are left out of the features
+    "n_neighbors": 9,         # UMAP: smaller = more local structure
+    "exclude_blank": True,    # leave out black frames (previews not generated yet)
+    "flip_invariant": False,  # treat mirrored / flipped images as the same (needs fetch --flips)
+}
+
+
+# ───────────────────────────── Utilities ─────────────────────────────
+
+class Timer:
+    def __init__(self):
+        self.t = {}
+
+    def add(self, key, sec):
+        self.t[key] = self.t.get(key, 0.0) + sec
+
+    def report(self):
+        return {k: round(v, 2) for k, v in self.t.items()}
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return default
+
+
+def replace_file(tmp: Path, dst: Path, tries: int = 25):
+    """Replace via a temp file. On Windows this fails if another process has the file open for a moment, so wait and retry"""
+    for i in range(tries):
+        try:
+            tmp.replace(dst)
+            return
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.2)
+
+
+def write_json(path: Path, obj):
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(obj, ensure_ascii=False), encoding="utf-8")
+    replace_file(tmp, path)
+
+
+class FileLock:
+    """A lock held only while the process is alive (released automatically if it crashes)"""
+    def __init__(self, path: Path):
+        self.path, self.f = path, None
+
+    def acquire(self) -> bool:
+        self.f = open(self.path, "a+")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.f.seek(0)
+                msvcrt.locking(self.f.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            self.f.close()
+            self.f = None
+            return False
+
+    def release(self):
+        if self.f:
+            self.f.close()   # closing the file releases the lock on both Windows and macOS / Linux
+            self.f = None
+
+
+def norm_text(s: str) -> str:
+    return unicodedata.normalize("NFKC", s or "").casefold()
+
+
+def text_filter(q: str):
+    """Same syntax as the filter boxes: spaces = AND, -word = exclude. Ignores width and case. None if empty"""
+    terms = norm_text(q).split()
+    inc = [t for t in terms if not t.startswith("-")]
+    exc = [t[1:] for t in terms if t.startswith("-") and len(t) > 1]
+    if not inc and not exc:
+        return None
+    return lambda hay: all(t in hay for t in inc) and not any(t in hay for t in exc)
+
+
+def marker_hay(m, perfs=None, scope="all", sinfo=None):
+    """The text a filter box searches. scope (the filter box's option): all, mtag (marker tags), stag (scene tags),
+    scene (scene title, file, studio, code), perf (performers). sinfo: (studio, code) of the scene, when known"""
+    mt = [m.get("primary_tag")] + [x["name"] for x in m.get("tags") or []]
+    st = [x["name"] for x in m.get("scene_tags") or []]
+    sc = [m.get("scene_title"), os.path.basename(m.get("path") or "")] + list(sinfo or ())
+    pf = [x["name"] for x in (m.get("performers") or [] if perfs is None else perfs)]
+    parts = {"mtag": mt, "stag": st, "scene": sc, "perf": pf}.get(scope) or [m.get("title")] + sc + mt + st + pf
+    return norm_text(" ".join(p for p in parts if p))
+
+
+# ───────────────────────────── Stash ─────────────────────────────
+
+MARKER_QUERY = """
+query FindSceneMarkers($filter: FindFilterType) {
+  findSceneMarkers(filter: $filter) {
+    count
+    scene_markers {
+      id
+      title
+      seconds
+      %END%
+      updated_at
+      primary_tag { id name }
+      tags { id name }
+      scene { id title files { path } tags { id name } performers { id name } }
+      preview
+      screenshot
+    }
+  }
+}
+"""
+
+
+class Stash:
+    def __init__(self, url: str, api_key: str | None):
+        self.url = url.rstrip("/")
+        self.s = requests.Session()
+        if api_key:
+            self.s.headers["ApiKey"] = api_key
+
+    def gql(self, query, variables=None):
+        r = self.s.post(self.url + "/graphql",
+                        json={"query": query, "variables": variables or {}}, timeout=300)
+        r.raise_for_status()
+        j = r.json()
+        if j.get("errors"):
+            raise RuntimeError(json.dumps(j["errors"], ensure_ascii=False)[:2000])
+        return j["data"]
+
+    def markers(self):
+        variables = {"filter": {"per_page": -1}}
+        try:
+            q = MARKER_QUERY.replace("%END%", "end_seconds")
+            return self.gql(q, variables)["findSceneMarkers"]["scene_markers"]
+        except RuntimeError as e:
+            if "end_seconds" not in str(e):
+                raise
+            # older Stash (no end_seconds)
+            q = MARKER_QUERY.replace("%END%", "")
+            return self.gql(q, variables)["findSceneMarkers"]["scene_markers"]
+
+    def all_tags(self):
+        return self.gql("query { findTags(filter: {per_page: -1}) { tags { id name aliases } } }")["findTags"]["tags"]
+
+    def scene_marker_tags(self, scene_id, marker_id):
+        """Current primary tag and tags of one marker, read fresh from Stash"""
+        q = "query($id: ID!) { findScene(id: $id) { scene_markers { id primary_tag { id name } tags { id name } } } }"
+        sc = self.gql(q, {"id": scene_id})["findScene"] or {}
+        for m in sc.get("scene_markers") or []:
+            if str(m["id"]) == str(marker_id):
+                return m
+        return None
+
+    def set_marker_tags(self, marker_id, tag_ids):
+        """Replace the marker's (secondary) tags. The primary tag and everything else stay as they are"""
+        q = ("mutation($id: ID!, $tags: [ID!]) { sceneMarkerUpdate(input: {id: $id, tag_ids: $tags}) "
+             "{ id primary_tag { id name } tags { id name } } }")
+        return self.gql(q, {"id": marker_id, "tags": tag_ids})["sceneMarkerUpdate"]
+
+    def get_bytes(self, url: str):
+        """The host in URLs returned by Stash depends on the setup, so keep only the path and put it on --stash-url"""
+        if not url:
+            return None
+        p = urlparse(url)
+        path = p.path + (("?" + p.query) if p.query else "")
+        try:
+            r = self.s.get(self.url + path, timeout=60)
+        except requests.RequestException:
+            return None
+        if r.status_code != 200 or not r.content:
+            return None
+        return r.content
+
+
+def slim_marker(m):
+    tags = []
+    seen = set()
+    for t in [m.get("primary_tag")] + list(m.get("tags") or []):
+        if t and t["id"] not in seen:
+            seen.add(t["id"])
+            tags.append({"id": str(t["id"]), "name": t["name"]})
+    scene = m.get("scene") or {}
+    files = scene.get("files") or []
+    stags = [{"id": str(t["id"]), "name": t["name"]} for t in (scene.get("tags") or [])]
+    perfs = [{"id": str(x["id"]), "name": x["name"]} for x in (scene.get("performers") or [])]
+    return {
+        "id": str(m["id"]),
+        "title": m.get("title") or "",
+        "seconds": float(m.get("seconds") or 0),
+        "end_seconds": m.get("end_seconds"),
+        "updated_at": m.get("updated_at") or "",
+        "primary_tag": (m.get("primary_tag") or {}).get("name", ""),
+        "tags": tags,  # includes primary_tag first
+        "scene_tags": stags,
+        "performers": perfs,   # for display and filtering (not used for clustering)
+        "scene_id": str(scene.get("id", "")),
+        "scene_title": scene.get("title") or "",
+        "path": files[0]["path"] if files else "",
+        "preview": m.get("preview") or "",
+        "screenshot": m.get("screenshot") or "",
+    }
+
+
+# ───────────────────────────── Image -> embedding ─────────────────────────────
+
+def extract_frames(data: bytes, positions):
+    """Get the frames of an animated webp at the given fractions from the start (e.g. 0.3, 0.6). One frame for a still image"""
+    from PIL import Image
+    im = Image.open(io.BytesIO(data))
+    n = getattr(im, "n_frames", 1) or 1
+    idxs = sorted(set(min(n - 1, max(0, int(round(p * (n - 1))))) for p in positions))
+    frames = []
+    for i in idxs:
+        im.seek(i)
+        frames.append(im.convert("RGB").copy())
+    return frames
+
+
+class Embedder:
+    def __init__(self, model: str, pretrained: str, device: str = "auto"):
+        import torch
+        import open_clip
+        self.torch = torch
+        if device == "auto":
+            if torch.cuda.is_available():
+                device = "cuda"
+            elif getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
+                device = "mps"
+            else:
+                device = "cpu"
+        self.device = device
+        log(f"[CLIP] loading {model} / {pretrained} (device={device})…")
+        self.model, _, self.preprocess = open_clip.create_model_and_transforms(
+            model, pretrained=pretrained, device=device)
+        self.model.eval()
+
+    def embed(self, images):
+        t = self.torch
+        with t.no_grad():
+            x = t.stack([self.preprocess(im) for im in images]).to(self.device)
+            f = self.model.encode_image(x).float()
+            f = f / f.norm(dim=-1, keepdim=True)
+        return f.cpu().numpy().astype(np.float32)
+
+
+DEFAULT_MODEL = ("ViT-B-32", "laion2b_s34b_b79k")
+MODEL_PRESETS = [   # models selectable in the UI (the fetch script can use any open_clip model with --model / --pretrained)
+    {"model": "ViT-B-32", "pretrained": "laion2b_s34b_b79k", "label": "CLIP ViT-B-32 (LAION) — fast"},
+    {"model": "ViT-L-14", "pretrained": "laion2b_s32b_b82k", "label": "CLIP ViT-L-14 (LAION) — about 15-20x slower, finer"},
+]
+
+
+def model_key(model, pretrained):
+    import re
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", f"{model}__{pretrained}")
+
+
+class Cache:
+    """Things shared by all models (marker info, thumbnails, frames, UI state) live directly in cache/;
+    vectors are stored per model in cache/models/<model>/"""
+    def __init__(self, root: Path, model=None):
+        self.root = root
+        self.thumbs = root / "thumbs"
+        self.thumbs.mkdir(parents=True, exist_ok=True)
+        self.frames = root / "frames"
+        self.frames.mkdir(parents=True, exist_ok=True)
+        self.frames_index = root / "frames.json"
+        self.markers_path = root / "markers.json"
+        self.ui_path = root / "ui_state.json"
+        self.result_path = root / "result.json"
+        self.migrate_legacy()
+        self.set_model(*(model or DEFAULT_MODEL))
+
+    def set_model(self, model, pretrained):
+        self.model, self.pretrained = model, pretrained
+        self.key = model_key(model, pretrained)
+        d = self.root / "models" / self.key
+        d.mkdir(parents=True, exist_ok=True)
+        self.model_dir = d
+        self.emb_path = d / "embeddings.npz"
+        self.flip_path = d / "embeddings_flip.npz"   # (count, 3, dim): mirror, vertical flip, 180° rotation
+        self.meta_path = d / "embed_meta.json"
+
+    def migrate_legacy(self):
+        """Older versions kept vectors directly in cache/, so move them into the model folder"""
+        legacy = self.root / "embeddings.npz"
+        if not legacy.exists():
+            return
+        meta = read_json(self.root / "embed_meta.json", {})
+        st = meta.get("setting", {})
+        d = self.root / "models" / model_key(st.get("model", DEFAULT_MODEL[0]), st.get("pretrained", DEFAULT_MODEL[1]))
+        if (d / "embeddings.npz").exists():
+            return
+        d.mkdir(parents=True, exist_ok=True)
+        try:
+            for name in ("embeddings.npz", "embeddings_flip.npz", "embed_meta.json"):
+                if (self.root / name).exists():
+                    replace_file(self.root / name, d / name)
+            log(f"Moved vectors to {d.relative_to(self.root.parent)} (now stored per model)")
+        except Exception as e:
+            log(f"Could not move vectors: {e}")
+
+    def models(self):
+        """Models that vectors have been built for"""
+        out = []
+        for d in sorted((self.root / "models").glob("*")):
+            meta = read_json(d / "embed_meta.json", {})
+            st = meta.get("setting")
+            if not st or not (d / "embeddings.npz").exists():
+                continue
+            out.append({"key": d.name, "model": st["model"], "pretrained": st["pretrained"],
+                        "count": len(meta.get("updated", {})), "flips": len(meta.get("flip_updated", {}))})
+        return out
+
+    # ── Frame images (kept so switching models doesn't need a re-download) ──
+    def frame_path(self, mid, pos):
+        return self.frames / f"{mid}_{int(round(pos * 100))}.jpg"
+
+    def load_frames(self, m, positions, index):
+        from PIL import Image
+        if index.get(m["id"]) != image_key(m):
+            return None
+        try:
+            return [Image.open(self.frame_path(m["id"], p)).convert("RGB") for p in positions]
+        except (FileNotFoundError, OSError):
+            return None
+
+    def save_frames(self, m, positions, frames, index):
+        if len(frames) != len(positions):   # don't store stills (screenshots) and the like
+            return
+        for p, im in zip(positions, frames):
+            im = im.copy()
+            im.thumbnail((448, 448))
+            im.save(self.frame_path(m["id"], p), quality=85)
+        index[m["id"]] = image_key(m)
+
+    def _load(self, path):
+        if not path.exists():
+            return [], None
+        for i in range(25):
+            try:
+                with np.load(path, allow_pickle=False) as z:   # close right after reading (so fetch can replace the file)
+                    return [str(x) for x in z["ids"]], np.array(z["vecs"])
+            except PermissionError:
+                time.sleep(0.2)
+        raise PermissionError(f"Could not read {path}")
+
+    def _save(self, path, ids, vecs):
+        tmp = path.with_name(path.stem + ".tmp.npz")
+        np.savez(tmp, ids=np.array(ids, dtype=str), vecs=vecs.astype(np.float32))
+        replace_file(tmp, path)
+
+    def load_embeddings(self):
+        ids, v = self._load(self.emb_path)
+        return ids, (v if v is not None else np.zeros((0, 0), np.float32))
+
+    def save_embeddings(self, ids, vecs):
+        self._save(self.emb_path, ids, vecs)
+
+    def load_flips(self):
+        return self._load(self.flip_path)
+
+    def save_flips(self, ids, vecs):
+        self._save(self.flip_path, ids, vecs)
+
+
+def image_key(m):
+    """Key built only from fields that change the image (preview). Tag edits don't change it"""
+    return f"img:{m.get('scene_id')}|{round(float(m.get('seconds') or 0), 2)}|{m.get('end_seconds')}"
+
+
+def is_current(store, m):
+    """Whether store[id] matches the current image. The old format (recorded updated_at) counts as a match and is migrated"""
+    v = store.get(m["id"])
+    if v is None:
+        return False
+    if v == image_key(m):
+        return True
+    if not str(v).startswith("img:"):
+        store[m["id"]] = image_key(m)
+        return True
+    return False
+
+
+def flip_variants(im):
+    """Mirror, vertical flip, 180° rotation"""
+    from PIL import ImageOps, Image
+    return [ImageOps.mirror(im), ImageOps.flip(im), im.transpose(Image.Transpose.ROTATE_180)]
+
+
+def cmd_fetch(args):
+    cache = Cache(Path(args.cache_dir), (args.model, args.pretrained))
+    lock = FileLock(cache.root / "fetch.lock")
+    if not lock.acquire():
+        log("Another fetch is running (fetch script or Fetch in the UI). Run again after it finishes.")
+        sys.exit(2)
+    timer = Timer()
+    stash = Stash(args.stash_url, args.api_key)
+    log(f"Model: {args.model} / {args.pretrained} (stored in models/{cache.key})")
+
+    t0 = time.time()
+    raw = stash.markers()
+    timer.add("1_GraphQL", time.time() - t0)
+    markers = [slim_marker(m) for m in raw]
+    alive = {m["id"] for m in markers}
+
+    # Markers deleted in Stash are kept here as "deleted" (still used for clustering and search)
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    old = read_json(cache.markers_path, [])
+    gone = []
+    for m in old:
+        if m["id"] not in alive:
+            if not m.get("deleted"):
+                m["deleted"] = True
+                m["deleted_at"] = now
+                gone.append(m["id"])
+            markers.append(m)
+    if markers != old or gone or not cache.markers_path.exists():
+        write_json(cache.markers_path, markers)
+    log(f"Got {len(alive)} markers ({time.time() - t0:.1f}s)"
+        + (f" / keeping {len(markers) - len(alive)} deleted in Stash ({len(gone)} new this time)" if len(markers) > len(alive) else ""))
+
+    positions = [float(x) for x in args.positions.split(",") if x.strip()]
+    setting = {"model": args.model, "pretrained": args.pretrained, "positions": positions}
+    meta = read_json(cache.meta_path, {})
+    ids, vecs = cache.load_embeddings()
+    fids, fvecs = cache.load_flips()
+    if meta.get("setting") != setting and ids:
+        log("Model or frame positions changed since last time, so all embeddings are rebuilt")
+        ids, vecs, fids, fvecs = [], np.zeros((0, 0), np.float32), [], None
+        meta = {}
+    done = meta.get("updated", {})
+    fdone = meta.get("flip_updated", {})
+    failed = meta.get("failed", {})
+    # once --flips has been run, flip vectors are made for new markers automatically
+    want_flips = args.flips or bool(fids)
+
+    have = set(ids)
+    fhave = set(fids)
+    need_orig = {m["id"] for m in markers if not m.get("deleted")
+                 and not (m["id"] in have and is_current(done, m))
+                 and not (args.skip_failed and failed.get(m["id"]) in (image_key(m), m["updated_at"]))}
+    if args.redo_blank:
+        blank = {mid for mid, v in read_json(cache.root / "blank.json", {}).items() if v[1]}
+        extra = {m["id"] for m in markers if m["id"] in blank and not m.get("deleted")}
+        log(f"Re-fetching {len(extra)} markers judged blank")
+        need_orig |= extra
+    # markers saved while Stash still showed "Pending Generate" are tried again every time until a real preview comes
+    placeholder = set()
+    if ids:
+        blank_flags(cache, ids, placeholder)
+    placeholder = {m["id"] for m in markers if m["id"] in placeholder and not m.get("deleted")} - need_orig
+    if placeholder:
+        log(f"Trying again {len(placeholder)} markers whose image was Stash's \"Pending Generate\" placeholder")
+        need_orig |= placeholder
+    need_flip = set()
+    if want_flips:
+        need_flip = {m["id"] for m in markers
+                     if (m["id"] in have or m["id"] in need_orig)
+                     and not (m["id"] in fhave and is_current(fdone, m) and m["id"] not in need_orig)}
+    todo = [m for m in markers if m["id"] in need_orig or m["id"] in need_flip]
+    if args.limit:
+        todo = todo[: args.limit]
+    log(f"{len(todo)} to process ({len(need_orig)} embeddings"
+        + (f", {len(need_flip)} flip embeddings" if want_flips else "") + ")")
+    if not todo:
+        write_json(cache.root / "pending_previews.json", [])
+        write_json(cache.meta_path, {"setting": setting, "updated": done, "flip_updated": fdone, "failed": failed})
+        log("No marker images need processing (tags and other info were updated).")
+        return
+
+    embedder = Embedder(args.model, args.pretrained, args.device)
+
+    fidx = read_json(cache.frames_index, {})
+
+    def load_one(m):
+        """Saved frames -> else download -> extract and save frames. (marker, frames, failure reason, dl sec, decode sec)"""
+        from PIL import Image
+        t = time.time()
+        local = None if (args.redo_blank and m["id"] in need_orig) else cache.load_frames(m, positions, fidx)
+        if local:
+            return m, local, None, 0.0, time.time() - t
+        if m.get("deleted"):
+            # no longer in Stash, so use the saved thumbnail (for flip vectors)
+            f = cache.thumbs / f"{m['id']}.jpg"
+            if not f.exists():
+                return m, None, "deleted and no thumbnail", 0.0, 0.0
+            return m, [Image.open(f).convert("RGB")], None, 0.0, time.time() - t
+        data = stash.get_bytes(m["preview"])
+        pend = is_pending_image(data)
+        if data is None or pend:
+            data = stash.get_bytes(m["screenshot"])
+            if is_pending_image(data):
+                data = None
+        dl = time.time() - t
+        if data is None:
+            return m, None, ("PENDING" if pend else "could not get preview / screenshot"), dl, 0.0
+        t = time.time()
+        try:
+            frames = extract_frames(data, positions)
+            thumb = frames[0].copy()
+            thumb.thumbnail((360, 360))
+            thumb.save(cache.thumbs / f"{m['id']}.jpg", quality=80)
+            cache.save_frames(m, positions, frames, fidx)
+        except Exception as e:  # broken image etc.
+            return m, None, f"decode failed: {e}", dl, time.time() - t
+        return m, frames, None, dl, time.time() - t
+
+    def embed_mean(groups):
+        """groups: [[image,...], ...] -> mean vector of each group"""
+        flat, owner = [], []
+        for j, g in enumerate(groups):
+            flat.extend(g)
+            owner.extend([j] * len(g))
+        if not flat:
+            return []
+        E = np.concatenate([embedder.embed(flat[b: b + args.batch]) for b in range(0, len(flat), args.batch)])
+        owner = np.array(owner)
+        out = []
+        for j in range(len(groups)):
+            v = E[owner == j].mean(axis=0)
+            out.append(v / (np.linalg.norm(v) + 1e-12))
+        return out
+
+    chunk = max(args.batch, 1) * 4
+    n_done = 0
+    pending_ids = []   # still "Pending Generate" in Stash
+    t_all = time.time()
+    with ThreadPoolExecutor(max_workers=args.workers) as pool:
+        for c in range(0, len(todo), chunk):
+            part = todo[c: c + chunk]
+            t = time.time()
+            loaded = list(pool.map(load_one, part))
+            timer.add("2_download+frame extraction (wall)", time.time() - t)
+            for _, _, _, dl, dec in loaded:
+                timer.add("  download (total)", dl)
+                timer.add("  frame extraction (total)", dec)
+            n_pend = 0
+            for m, fr, err, _, _ in loaded:
+                if err:
+                    failed[m["id"]] = image_key(m)
+                    if err == "PENDING":
+                        n_pend += 1
+                        pending_ids.append(m["id"])
+                    else:
+                        log(f"  ! {m['id']} {err}")
+            if n_pend:
+                log(f"  ! {n_pend} markers have no preview yet in Stash (\"Pending Generate\"); they will be fetched once Stash has generated them")
+            ok = [(m, fr) for m, fr, err, _, _ in loaded if fr]
+
+            t = time.time()
+            orig = [(m, fr) for m, fr in ok if m["id"] in need_orig]
+            new_ids = [m["id"] for m, _ in orig]
+            new_vecs = embed_mean([fr for _, fr in orig])
+            for m, _ in orig:
+                done[m["id"]] = image_key(m)
+                failed.pop(m["id"], None)
+            timer.add("3_CLIP embedding", time.time() - t)
+
+            t = time.time()
+            flp = [(m, fr) for m, fr in ok if m["id"] in need_flip]
+            f_ids, f_vecs = [], []
+            if flp:
+                groups = []
+                for _, fr in flp:
+                    vs = [flip_variants(im) for im in fr]           # 3 variants per frame
+                    groups.extend([[v[k] for v in vs] for k in range(3)])
+                E = embed_mean(groups)
+                for j, (m, _) in enumerate(flp):
+                    f_ids.append(m["id"])
+                    f_vecs.append(np.stack(E[j * 3: j * 3 + 3]))
+                    fdone[m["id"]] = image_key(m)
+            timer.add("4_CLIP embedding (flips)", time.time() - t)
+
+            n_done += len(part)
+            el = time.time() - t_all
+            eta = el / n_done * (len(todo) - n_done)
+            log(f"  {n_done}/{len(todo)}  elapsed {el:.0f}s  eta {eta:.0f}s")
+
+            # save as we go so nothing is lost if stopped
+            ids, vecs = merge_embeddings(ids, vecs, new_ids, new_vecs)
+            cache.save_embeddings(ids, vecs)
+            if f_ids:
+                fids, fvecs = merge_embeddings(fids, fvecs if fvecs is not None else np.zeros((0, 0)), f_ids, f_vecs)
+                cache.save_flips(fids, fvecs)
+            write_json(cache.meta_path, {"setting": setting, "updated": done, "flip_updated": fdone, "failed": failed})
+            write_json(cache.frames_index, fidx)
+
+    write_json(cache.root / "pending_previews.json", pending_ids)
+    log("\n── Time taken ──")
+    for k, v in timer.report().items():
+        log(f"  {k}: {v:.1f}s")
+    log(f"{len(failed)} failed / {len(ids)} embedded" + (f" / {len(fids)} flipped" if fids else ""))
+
+
+def merge_embeddings(ids, vecs, new_ids, new_vecs):
+    if not new_ids:
+        return ids, vecs
+    nv = np.stack(new_vecs).astype(np.float32)
+    if len(ids) == 0:
+        return list(new_ids), nv
+    pos = {mid: i for i, mid in enumerate(ids)}
+    vecs = vecs.copy()
+    add_ids, add_vecs = [], []
+    for mid, v in zip(new_ids, nv):
+        if mid in pos:
+            vecs[pos[mid]] = v
+        else:
+            add_ids.append(mid)
+            add_vecs.append(v)
+    if add_ids:
+        vecs = np.concatenate([vecs, np.stack(add_vecs)])
+        ids = ids + add_ids
+    return ids, vecs
+
+
+# ───────────────────────────── Clustering ─────────────────────────────
+
+def disk_version():
+    """VERSION.txt as it is now: differs from VERSION when the files were updated but the server not restarted"""
+    try:
+        return (HERE / "VERSION.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return VERSION
+
+
+def fmt_time(sec):
+    """seconds -> m:ss or h:mm:ss"""
+    sec = int(sec or 0)
+    h, m, x = sec // 3600, sec % 3600 // 60, sec % 60
+    return f"{h}:{m:02d}:{x:02d}" if h else f"{m}:{x:02d}"
+
+
+def tag_index(markers):
+    """All tags: id -> {name, count (as marker tag), scount (as tag of the marker's scene)}"""
+    tags = {}
+    for m in markers:
+        for key, field in (("count", "tags"), ("scount", "scene_tags")):
+            for t in m.get(field) or []:
+                e = tags.setdefault(t["id"], {"id": t["id"], "name": t["name"], "count": 0, "scount": 0})
+                e[key] += 1
+    return tags
+
+
+def tag_matrix(tag_lists, min_count, N):
+    """Tag multi-hot -> TF-IDF -> (reduce dimensions if needed) -> unit-length rows"""
+    from sklearn.decomposition import TruncatedSVD
+    df = {}
+    for ts in tag_lists:
+        for x in ts:
+            df[x] = df.get(x, 0) + 1
+    vocab = sorted(x for x, c in df.items() if c >= min_count)
+    vpos = {x: i for i, x in enumerate(vocab)}
+    T = np.zeros((N, len(vocab)), np.float32)
+    for r, ts in enumerate(tag_lists):
+        for x in ts:
+            if x in vpos:
+                T[r, vpos[x]] = 1.0
+    if vocab:
+        idf = np.log((1 + N) / (1 + np.array([df[x] for x in vocab], np.float32))) + 1
+        T *= idf
+        if len(vocab) > 256:
+            T = TruncatedSVD(n_components=128, random_state=0).fit_transform(T).astype(np.float32)
+        T /= (np.linalg.norm(T, axis=1, keepdims=True) + 1e-12)
+    empty = (np.abs(T).sum(axis=1) == 0) if vocab else np.ones(N, bool)
+    return T, df, vocab, empty
+
+
+def label_tags(members, tag_lists, df, N, k, exclude=(), min_share=0.1):
+    """Cluster name = tags typical of the cluster (share in cluster × rarity overall)"""
+    cnt = {}
+    for r in members:
+        for x in tag_lists[r]:
+            cnt[x] = cnt.get(x, 0) + 1
+    scored = []
+    for x, c in cnt.items():
+        if c < 2 or x in exclude:
+            continue
+        share = c / len(members)
+        lift = share / (df[x] / N)
+        if share < min_share or lift < 1.3:  # tags about as common as overall don't name a cluster
+            continue
+        scored.append((share * math.log(1 + lift), x, share))
+    scored.sort(reverse=True)
+    return scored[:k]
+
+
+def build_features(markers, emb_ids, emb_vecs, ignored: set, params: dict, exclude=frozenset(), flips=None):
+    """Features shared by clustering and search. Leaves out excluded markers (blank etc.)"""
+    p = {**DEFAULT_PARAMS, **(params or {})}
+    w = float(min(max(p["image_weight"], 0.0), 1.0))
+    by_id = {m["id"]: m for m in markers}
+    rows = [i for i, mid in enumerate(emb_ids) if mid in by_id and mid not in exclude]
+    ids = [emb_ids[i] for i in rows]
+    img = emb_vecs[rows] if rows else np.zeros((0, 1), np.float32)
+    N = len(ids)
+
+    # Tags: drop ignored and rarely used tags, multi-hot -> TF-IDF
+    mtags = [[x["id"] for x in by_id[mid]["tags"] if x["id"] not in ignored] for mid in ids]
+    stags = [[x["id"] for x in by_id[mid].get("scene_tags") or [] if x["id"] not in ignored] for mid in ids]
+    T, df, vocab, m_empty = tag_matrix(mtags, p["min_tag_count"], N)
+    TS, sdf, svocab, s_empty = tag_matrix(stags, p["min_tag_count"], N)
+
+    # Make each block unit length, then concatenate with weights
+    #   cosine = w_img*cos(image) + w_mtag*cos(marker tags) + w_stag*cos(scene tags)
+    r = float(min(max(p.get("scene_tag_ratio", 0.3), 0.0), 1.0))
+    w_img = max(w, 0.02)  # so no row becomes a zero vector when a block is empty
+    w_tag = 1 - w
+    blocks = [math.sqrt(w_img) * img]
+    if vocab and w_tag * (1 - r) > 0:
+        blocks.append(math.sqrt(w_tag * (1 - r)) * T)
+    if svocab and w_tag * r > 0:
+        blocks.append(math.sqrt(w_tag * r) * TS)
+    X = np.hstack(blocks).astype(np.float32)
+
+    # Flip vectors (if any). Markers without them use the original (= same as ignoring flips)
+    FL, flip_missing = None, N
+    if flips and flips[0]:
+        fpos = {mid: i for i, mid in enumerate(flips[0])}
+        FL = np.repeat(img[:, None, :], 3, axis=1).copy()
+        flip_missing = 0
+        for row, mid in enumerate(ids):   # NB: don't overwrite r (the scene tag share)
+            if mid in fpos:
+                FL[row] = flips[1][fpos[mid]]
+            else:
+                flip_missing += 1
+    weights = (w_img, w_tag * (1 - r), w_tag * r)
+    assert all(0 <= x <= 1 for x in weights), weights
+    return {"p": p, "ids": ids, "img": img, "X": X, "mtags": mtags, "stags": stags,
+            "T": T if vocab else None, "TS": TS if svocab else None,
+            "w": weights,
+            "FL": FL, "flip_missing": flip_missing,
+            "df": df, "sdf": sdf, "vocab": vocab, "svocab": svocab, "N": N,
+            "no_tag_rows": int(m_empty.sum())}
+
+
+def image_sim(F, rows=None, flip=False):
+    """Image similarity matrix (len(rows) × N). With flip=True, use the best of the flipped forms"""
+    img = F["img"]
+    A = img if rows is None else img[rows]
+    S = A @ img.T
+    if flip and F["FL"] is not None:
+        FL = F["FL"] if rows is None else F["FL"][rows]
+        for k in range(3):
+            S = np.maximum(S, FL[:, k, :] @ img.T)
+    return S
+
+
+def self_sim(F):
+    """Each marker's similarity with itself (rows without tags get only the image weight)"""
+    w_img, w_m, w_s = F["w"]
+    d = np.full(F["N"], w_img, np.float32)
+    for M, wk in ((F["T"], w_m), (F["TS"], w_s)):
+        if M is not None and wk > 0:
+            d += wk * (M * M).sum(axis=1)
+    return d
+
+
+def combined_sim(F, rows=None, flip=False, mode="combined"):
+    """similarity = w_img*image + w_mtag*marker tags + w_stag*scene tags"""
+    S_img = image_sim(F, rows, flip)
+    if mode == "image":
+        return S_img
+    w_img, w_m, w_s = F["w"]
+    S = w_img * S_img
+    for M, wk in ((F["T"], w_m), (F["TS"], w_s)):
+        if M is not None and wk > 0:
+            A = M if rows is None else M[rows]
+            S = S + wk * (A @ M.T)
+    return S
+
+
+def cluster(markers, emb_ids, emb_vecs, ignored: set, params: dict, exclude=frozenset(), flips=None):
+    from sklearn.cluster import HDBSCAN
+    import umap
+
+    timer = Timer()
+    t = time.time()
+    F = build_features(markers, emb_ids, emb_vecs, ignored, params, exclude, flips)
+    p, ids, X, N = F["p"], F["ids"], F["X"], F["N"]
+    mtags, stags, df, sdf = F["mtags"], F["stags"], F["df"], F["sdf"]
+    vocab, svocab, no_tag_rows = F["vocab"], F["svocab"], F["no_tag_rows"]
+    if N < max(p["min_cluster_size"] * 2, 10):
+        raise RuntimeError(f"Too few embedded markers ({N}). Run fetch first")
+    timer.add("features", time.time() - t)
+
+    flip = bool(p.get("flip_invariant")) and F["FL"] is not None
+    t = time.time()
+    if flip:
+        # compute flip-aware similarity for all pairs and pass it to UMAP as a distance matrix
+        S = combined_sim(F, flip=True)
+        S = np.maximum(S, S.T)
+        # dividing by the no-flip self-similarity = exactly the usual cosine distance when flips are not used
+        d = np.sqrt(np.maximum(self_sim(F), 1e-12))
+        S /= d[:, None]
+        S /= d[None, :]
+        D = np.clip(1.0 - S, 0.0, 2.0)
+        np.fill_diagonal(D, 0.0)
+        del S
+        timer.add("similarity(flip)", time.time() - t)
+        t = time.time()
+        reducer = umap.UMAP(n_neighbors=int(p["n_neighbors"]), n_components=10, min_dist=0.0,
+                            metric="precomputed", random_state=42)
+        Z = reducer.fit_transform(D)
+        del D
+    else:
+        reducer = umap.UMAP(n_neighbors=int(p["n_neighbors"]), n_components=10, min_dist=0.0,
+                            metric="cosine", random_state=42)
+        Z = reducer.fit_transform(X)
+    timer.add("UMAP", time.time() - t)
+
+    t = time.time()
+    hd = HDBSCAN(min_cluster_size=int(p["min_cluster_size"]),
+                 min_samples=int(p["min_samples"]) if p["min_samples"] else None)
+    labels = hd.fit_predict(Z)
+    prob = getattr(hd, "probabilities_", np.ones(N))
+    timer.add("HDBSCAN", time.time() - t)
+
+    # cluster name = tags typical of the cluster (share in cluster × rarity overall)
+    names = {}
+    for m in markers:
+        for x in list(m["tags"]) + list(m.get("scene_tags") or []):
+            names[x["id"]] = x["name"]
+    clusters = []
+    for lab in sorted(set(labels.tolist())):
+        members = np.where(labels == lab)[0]
+        top = label_tags(members, mtags, df, N, 6)
+        stop = label_tags(members, stags, sdf, N, 4, exclude={x for _, x, _ in top}, min_share=0.25)
+        order = members[np.argsort(-prob[members])]
+        clusters.append({
+            "label": int(lab),
+            "size": int(len(members)),
+            "tags": [{"id": x, "name": names.get(x, x), "share": round(sh, 2)} for _, x, sh in top],
+            "scene_tags": [{"id": x, "name": names.get(x, x), "share": round(sh, 2)} for _, x, sh in stop],
+            "members": [ids[r] for r in order],
+        })
+    noise = [c for c in clusters if c["label"] == -1]
+    clusters = sorted([c for c in clusters if c["label"] != -1], key=lambda c: -c["size"]) + noise
+
+    return {
+        "clusters": clusters,
+        "stats": {
+            "markers": N,
+            "clusters": len([c for c in clusters if c["label"] != -1]),
+            "noise": noise[0]["size"] if noise else 0,
+            "vocab": len(vocab),
+            "scene_vocab": len(svocab),
+            "ignored": len(ignored),
+            "no_tag_rows": no_tag_rows,
+            "excluded_blank": len(exclude),
+            "flip": flip,
+            "flip_missing": F["flip_missing"] if flip else None,
+            "timings": timer.report(),
+            "params": p,
+            "at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        },
+    }
+
+
+# ───────────────────────────── Blank detection ─────────────────────────────
+
+BLANK_VER = 2   # 2: also detects Stash's "Pending Generate" image
+
+
+def is_pending_image(data):
+    """Stash answers a marker preview / screenshot that hasn't been generated with a 500x240 PNG reading "Pending Generate" (HTTP 200)"""
+    return (isinstance(data, (bytes, bytearray)) and data[:8] == b"\x89PNG\r\n\x1a\n"
+            and int.from_bytes(data[16:20], "big") == 500 and int.from_bytes(data[20:24], "big") == 240)
+
+
+def blank_flags(cache: "Cache", ids, pending_out=None):
+    """Detect thumbnails that are almost a single dark color or Stash's "Pending Generate" image (previews not
+    generated yet). Cached by thumbnail mtime. pending_out (a set) receives the "Pending Generate" ones"""
+    from PIL import Image
+    path = cache.root / "blank.json"
+    old = read_json(path, {})
+    out, changed = {}, False
+    for mid in ids:
+        f = cache.thumbs / f"{mid}.jpg"
+        if not f.exists():
+            continue
+        mt = f.stat().st_mtime
+        o = old.get(mid)
+        if o and o[0] == mt and len(o) >= 4 and o[2] == BLANK_VER:
+            out[mid] = o
+            continue
+        pending = False
+        try:
+            im = Image.open(f)
+            a = np.asarray(im.convert("L"), np.float32)
+            # the placeholder becomes a 360x173 thumbnail: nearly all black with a little gray text
+            pending = bool(im.size == (360, 173) and a.mean() < 12 and (a < 12).mean() > 0.9)
+            blank = pending or bool(a.mean() < 45 and a.std() < 12)  # almost one dark color
+        except Exception:
+            blank = False
+        out[mid] = [mt, blank, BLANK_VER, pending]
+        changed = True
+    if changed or len(out) != len(old):
+        write_json(path, out)
+    if pending_out is not None:
+        pending_out.update(mid for mid, v in out.items() if len(v) >= 4 and v[3])
+    return {mid for mid, v in out.items() if v[1]}
+
+
+# ───────────────────────────── Search and checks ─────────────────────────────
+
+def _unit(M):
+    return M / (np.linalg.norm(M, axis=-1, keepdims=True) + 1e-12)
+
+
+def similar(F, by_id, pos, neg, k=60, mode="image", hide_same_scene=True, neg_weight=0.5, match="mean", flip=False,
+            allowed=None, total=None):
+    """Markers close to the seeds (pos) and far from the negative examples (neg)
+    match="mean": mean similarity over seeds (finds what they have in common)
+    match="max" : best similarity to any one seed (for sets with several kinds)
+    flip=True   : also use the flipped forms of the seeds (mirror, vertical, 180°)"""
+    ids = F["ids"]
+    idx = {mid: i for i, mid in enumerate(ids)}
+    P = [idx[m] for m in pos if m in idx]
+    Q = [idx[m] for m in neg if m in idx]
+    if not P:
+        raise RuntimeError("Seed markers are not available (blank preview or not embedded)")
+    # Mean(dot(q, x)) == dot(mean(q), x); no seed-by-library matrix needed.
+    # Flip mean and Any are nonlinear: reduce bounded blocks instead.
+    def aggregate(rows):
+        if match != "max" and (not flip or F["FL"] is None):
+            img = F["img"]
+            value = img @ img[rows].mean(axis=0)
+            if mode != "image":
+                value *= F["w"][0]
+                for M, wk in ((F["T"], F["w"][1]), (F["TS"], F["w"][2])):
+                    if M is not None and wk > 0:
+                        value += wk * (M @ M[rows].mean(axis=0))
+            return value
+        out = np.full(len(ids), -np.inf if match == "max" else 0, np.float32)
+        for j in range(0, len(rows), 64):
+            a = combined_sim(F, rows[j:j+64], flip, mode)
+            if match == "max": np.maximum(out, a.max(axis=0), out=out)
+            else: out += a.sum(axis=0)
+        return out if match == "max" else out / len(rows)
+    score = aggregate(P)
+    if Q:
+        score = score - neg_weight * aggregate(Q)
+    skip = set(P) | set(Q)
+    seed_scenes = {by_id[ids[i]]["scene_id"] for i in P} if hide_same_scene else set()
+    out = []
+    for i in np.argsort(-score):
+        if i in skip:
+            continue
+        if seed_scenes and by_id[ids[i]]["scene_id"] in seed_scenes:
+            continue
+        if allowed is not None and ids[i] not in allowed:   # take the top among those matching the filter
+            continue
+        out.append({"id": ids[i], "score": round(float(score[i]), 3)})
+        if len(out) >= k:
+            break
+    if total is not None:   # how many could be shown in all (for the page list)
+        total.append(sum(1 for i in range(len(ids)) if i not in skip
+                         and not (seed_scenes and by_id[ids[i]]["scene_id"] in seed_scenes)
+                         and (allowed is None or ids[i] in allowed)))
+    return out
+
+
+def neighbor_check(F, by_id, k=10):
+    """Among the k nearest by image, share with the same primary tag, compared with picking at random"""
+    ids, img, N = F["ids"], _unit(F["img"]), F["N"]
+    prim = [by_id[m]["primary_tag"] for m in ids]
+    scene = [by_id[m]["scene_id"] for m in ids]
+    codes = {t: i for i, t in enumerate(sorted(set(prim)))}
+    pc = np.array([codes[t] for t in prim])
+    sc = np.array([hash(x) for x in scene])
+    counts = np.bincount(pc)
+    res = {}
+    variants = ["all", "other_videos"] + (["other_videos_flip"] if F["FL"] is not None and F["flip_missing"] < N else [])
+    for variant in variants:
+        hit = np.zeros(N, np.float32)
+        for c in range(0, N, 512):
+            rows = np.arange(c, min(c + 512, N))
+            S = image_sim(F, rows, flip=variant.endswith("_flip"))
+            r = np.arange(S.shape[0])
+            S[r, c + r] = -np.inf  # itself
+            if variant.startswith("other_videos"):
+                S[sc[c:c + 512, None] == sc[None, :]] = -np.inf
+            nn = np.argpartition(-S, kth=min(k, N - 1) - 1, axis=1)[:, :k]
+            hit[c:c + 512] = (pc[nn] == pc[c:c + 512, None]).mean(axis=1)
+        res[variant] = hit
+    # mean chance that k random picks share the primary tag
+    chance = float(((counts * (counts - 1)) / max(N - 1, 1)).sum() / N)
+    tags = []
+    for t, ci in codes.items():
+        mask = pc == ci
+        n = int(mask.sum())
+        if n < 5:
+            continue
+        ch = (n - 1) / max(N - 1, 1)
+        row = {"tag": t, "n": n,
+               "p_all": round(float(res["all"][mask].mean()), 3),
+               "p_other": round(float(res["other_videos"][mask].mean()), 3),
+               "chance": round(ch, 3)}
+        if "other_videos_flip" in res:
+            row["p_flip"] = round(float(res["other_videos_flip"][mask].mean()), 3)
+        tags.append(row)
+    tags.sort(key=lambda x: -x["n"])
+    return {"k": k, "N": N,
+            "p_all": round(float(res["all"].mean()), 3),
+            "p_other": round(float(res["other_videos"].mean()), 3),
+            "p_flip": round(float(res["other_videos_flip"].mean()), 3) if "other_videos_flip" in res else None,
+            "flip_missing": F["flip_missing"] if F["FL"] is not None else None,
+            "chance": round(chance, 3),
+            "tags": tags}
+
+
+# ───────────────────────────── Web server ─────────────────────────────
+
+class FetchJob:
+    """Run fetch in a separate process from the UI and keep its output"""
+    PROG = __import__("re").compile(r"^\s+(\d+)/(\d+)\s+elapsed")
+
+    def __init__(self, tag="fetch"):
+        self.tag = tag
+        self.proc, self.lines, self.progress = None, [], None
+        self.started = self.ended = self.code = None
+        self.opts = {}
+
+    def running(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def start(self, app, opts):
+        import subprocess
+        extra = []
+        if opts.get("flips"):
+            extra.append("--flips")
+        if opts.get("redo_blank"):
+            extra.append("--redo-blank")
+        prefix = (json.loads(os.environ["MARKER_CLUSTER_FETCH_CMD"]) if os.environ.get("MARKER_CLUSTER_FETCH_CMD")
+                  else [sys.executable, str(Path(__file__).resolve())])
+        model = opts.get("model") or app.cache.model
+        pretrained = opts.get("pretrained") or app.cache.pretrained
+        extra += ["--model", model, "--pretrained", pretrained]
+        cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "fetch"] + extra
+        self.start_cmd(app, cmd, opts)
+
+    def start_cmd(self, app, cmd, opts):
+        import subprocess
+        env = os.environ.copy()
+        env.update({"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"})
+        if app.args.api_key:
+            env["STASH_API_KEY"] = app.args.api_key   # keep it off the command line
+        self.lines, self.progress, self.code, self.ended = [], None, None, None
+        self.started, self.opts = time.strftime("%H:%M:%S"), opts
+        self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+                                     text=True, encoding="utf-8", errors="replace", bufsize=1)
+        threading.Thread(target=self._pump, daemon=True).start()
+
+    def _pump(self):
+        for line in self.proc.stdout:
+            line = line.rstrip()
+            log(f"[{self.tag}] " + line)
+            self.lines.append(line)
+            self.lines = self.lines[-300:]
+            mm = self.PROG.match(line)
+            if mm:
+                self.progress = [int(mm.group(1)), int(mm.group(2))]
+        self.code = self.proc.wait()
+        self.ended = time.strftime("%H:%M:%S")
+
+    def status(self):
+        return {"running": self.running(), "lines": self.lines[-14:], "progress": self.progress,
+                "code": self.code, "started": self.started, "ended": self.ended, "opts": self.opts}
+
+
+PAIR_REST = 4 * 3600   # the same two markers meet at most once in 4 hours
+
+
+def gem_score(marker_ratings, scene_ratings, scenes):
+    """Rarity-weighted quality of a performer, 0-100 (None without rated markers).
+    quality: 70 % the best three marker ratings (missing ones count as 40, so one lucky marker isn't enough)
+             + 30 % the average Stash rating of their rated scenes (the marker part when there are none);
+    density: rated markers per scene (3 or more per scene is full marks);
+    rarity:  fewer scenes count for more (1 scene 1, 2 scenes 0.5, 4 scenes 0.33, 16 scenes 0.2),
+             because scenes can't be added but markers can.
+    gem = quality x (0.6 + 0.4 density) x (0.6 + 0.4 rarity)"""
+    if not marker_ratings:
+        return None
+    top = sorted(marker_ratings, reverse=True)[:3]
+    qm = (sum(top) + 40 * (3 - len(top))) / 3
+    qs = sum(scene_ratings) / len(scene_ratings) if scene_ratings else qm
+    q = 0.7 * qm + 0.3 * qs
+    n = max(1, scenes)
+    dens = min(1.0, math.log2(1 + len(marker_ratings) / n) / 2)
+    rare = 1 / (1 + math.log2(n))
+    return round(q * (0.6 + 0.4 * dens) * (0.6 + 0.4 * rare), 1)
+
+
+class App:
+    def __init__(self, args):
+        self.args = args
+        root = Path(args.cache_dir)
+        self.cache = Cache(root)
+        want = read_json(self.cache.ui_path, {}).get("model")
+        avail = self.cache.models()
+        if want and any(x["model"] == want[0] and x["pretrained"] == want[1] for x in avail):
+            self.cache.set_model(*want)
+        elif avail and not any(x["key"] == self.cache.key for x in avail):
+            self.cache.set_model(avail[0]["model"], avail[0]["pretrained"])
+        self.lock = threading.Lock()
+        self.fetch = FetchJob()
+        self.text_job = FetchJob("text")   # text vectors (separate module text_embed.py)
+        self.sprite_job = FetchJob("sprites")   # sprite vectors (sprites.py)
+        self.text_index = {}
+        self.reload()
+
+    def text_idx(self, model_id):
+        import text_embed as te
+        path = te.model_dir(self.cache.root, model_id) / "vectors.npz"
+        if not path.exists():
+            raise RuntimeError("No text vectors for this model yet. Build them first.")
+        cur = self.text_index.get(model_id)
+        if cur is None or cur.mtime != path.stat().st_mtime:
+            old_enc = cur._enc if cur else None
+            cur = te.TextIndex(self.cache.root, model_id)
+            cur._enc = old_enc if model_id != "tfidf" else None   # neural models are slow to load, so reuse
+            self.text_index[model_id] = cur
+        return cur
+
+    def perf_set_members(self, sid):
+        """Performer set ID -> set of performer IDs (None if none)"""
+        if not sid:
+            return None
+        import performers as pf
+        st = next((x for x in pf.load_sets(self.cache.root)["sets"] if x["id"] == int(sid)), None)
+        return set(st["members"]) if st else None
+
+    def perf_sets_light(self):
+        import performers as pf
+        return [{"id": x["id"], "name": x["name"], "count": len(x["members"])} for x in pf.load_sets(self.cache.root)["sets"]]
+
+    def best_text_model(self):
+        import text_embed as te
+        return te.preferred_model(self.cache.root)
+
+    def sprite_idx(self):
+        # Prevent simultaneous HTTP requests from loading the same multi-GB index twice.
+        lock = self.__dict__.setdefault("_sprite_load_lock", threading.Lock())
+        with lock:
+            return self._load_sprite_idx()
+
+    def _load_sprite_idx(self):
+        import sprites as sp
+        d = sp.model_dir(self.cache.root, self.cache.model, self.cache.pretrained)
+        mt = (d / "index.json").stat().st_mtime_ns if (d / "index.json").exists() else 0
+        key = (self.cache.key, mt)
+        prior = getattr(self, "_sprite_key", None)
+        # A running build checkpoints every few scenes. Keep the previous in-memory
+        # snapshot until this managed job finishes instead of reloading gigabytes at every checkpoint.
+        if prior and prior[0] == key[0] and getattr(self, "sprite_job", None) and self.sprite_job.running():
+            return self._sprite
+        if prior != key:
+            t = time.time()
+            self._sprite = sp.SpriteIndex(self.cache.root, self.cache.model, self.cache.pretrained)
+            self._sprite_key = key
+            log(f"Loaded sprite index ({len(self._sprite.scene_ids)} scenes, {len(self._sprite.V)} frames, {time.time() - t:.1f}s)")
+        return self._sprite
+
+    def member_vectors(self, ids, flip):
+        """List of marker IDs -> (vectors, flip vectors or None). Markers without vectors are skipped"""
+        pos = {m: i for i, m in enumerate(self.emb_ids)}
+        rows = [pos[m] for m in ids if m in pos and m not in self.blank]
+        if not rows:
+            return None, None
+        Q = self.emb_vecs[rows].astype(np.float32)
+        QF = None
+        if flip and self.flips[0]:
+            fpos = {m: i for i, m in enumerate(self.flips[0])}
+            QF = np.repeat(Q[:, None, :], 3, axis=1).copy()
+            for k, r in enumerate(rows):
+                j = fpos.get(self.emb_ids[r])
+                if j is not None:
+                    QF[k] = self.flips[1][j]
+        return Q, QF
+
+    def vtt_cues(self, scene):
+        """Fetch and remember the scene's VTT so result frames can be shown"""
+        import sprites as sp
+        cache = self.__dict__.setdefault("_vtt", {})
+        if scene["id"] not in cache:
+            data = Stash(self.args.stash_url, self.args.api_key).get_bytes(scene.get("vtt", ""))
+            cache[scene["id"]] = sp.parse_vtt(data.decode("utf-8", "replace")) if data else []
+        return cache[scene["id"]]
+
+    def scene_frames(self, scene_id):
+        """A scene's sprite frames and markers, straight from Stash (no vectorizing needed)"""
+        import sprites as sp
+        q = ("query($id: ID!) { findScene(id: $id) { id title files { path duration } studio { name } performers { name } "
+             "paths { sprite vtt } scene_markers { id title seconds end_seconds primary_tag { name } } } }")
+        try:
+            sc = Stash(self.args.stash_url, self.args.api_key).gql(q, {"id": scene_id})["findScene"]
+        except Exception:   # older Stash without end_seconds
+            sc = Stash(self.args.stash_url, self.args.api_key).gql(q.replace(" end_seconds", ""), {"id": scene_id})["findScene"]
+        if not sc:
+            return None
+        cache = self.__dict__.setdefault("_vtt_scene", {})
+        vtt = (sc.get("paths") or {}).get("vtt") or ""
+        hit = cache.get(scene_id)
+        if not hit or time.time() - hit[0] > 300:   # re-read after 5 min (the sprite may have been regenerated)
+            data = Stash(self.args.stash_url, self.args.api_key).get_bytes(vtt) if vtt else None
+            cues = sp.parse_vtt(data.decode("utf-8", "replace")) if data else []
+            spr = (sc.get("paths") or {}).get("sprite") or ""
+            ver = hashlib.md5(data + spr.encode()).hexdigest()[:10] if data else ""
+            if cues:   # "no sprite" is not kept: it may be generated any moment
+                cache[scene_id] = (time.time(), cues, ver)
+            hit = (time.time(), cues, ver)
+        _, cues, ver = hit
+        f = (sc.get("files") or [{}])[0]
+        return {"id": sc["id"], "title": sc.get("title") or os.path.basename(f.get("path") or "") or sc["id"],
+                "studio": (sc.get("studio") or {}).get("name", ""), "performers": [x["name"] for x in sc.get("performers") or []],
+                "dur": f.get("duration") or 0, "has_sprite": bool(cues), "sv": ver,
+                "cues": [list(c) for c in cues],
+                "markers": sorted([{"id": m["id"], "s": m["seconds"], "e": m.get("end_seconds"),
+                                    "t": m.get("title") or (m.get("primary_tag") or {}).get("name", "")}
+                                   for m in sc.get("scene_markers") or []], key=lambda m: m["s"])}
+
+    def thumb_ver(self):
+        """Changes when a fetch rewrites thumbnails, so browsers drop their cached copies"""
+        try:
+            return int(self.cache.emb_path.stat().st_mtime)
+        except OSError:
+            return 0
+
+    def scenes_state(self):
+        """Everything the Scenes page needs: Stash's scene list (from Refresh list) plus the markers we have per scene"""
+        import sprites as sp
+        data = read_json(sp.root(self.cache.root) / "scenes.json", {})
+        scenes = data.get("scenes", [])
+        emb = set(self.emb_ids)
+        hid = self.hidden()   # Hidden markers don't count here either
+        mk, mtags = {}, {}
+        for m in self.markers:
+            if m["id"] not in emb or m.get("deleted") or m["id"] in hid:
+                continue
+            sid = str(m["scene_id"])
+            r = self.meta.get(m["id"], {}).get("rating")
+            mk.setdefault(sid, []).append([m["id"], m["seconds"], m.get("title") or m.get("primary_tag") or "", r])
+            names = mtags.setdefault(sid, set())
+            names.update([m.get("primary_tag") or "", m.get("title") or ""] + [x["name"] for x in m.get("tags") or []])
+        for v in mk.values():
+            v.sort(key=lambda x: x[1])
+        by_marker = {m["id"]: str(m["scene_id"]) for m in self.markers}
+        sets = [{"id": x["id"], "name": x["name"],
+                 "scenes": sorted({by_marker[str(i)] for i in x.get("pos", []) if str(i) in by_marker and str(i) not in hid})}
+                for x in self.sets["sets"]]
+        public = (self.args.stash_public_url or self.args.stash_url).rstrip("/")
+        return {"scenes": scenes, "fetched": data.get("fetched"), "has_play": data.get("has_play", True),
+                "old_list": bool(scenes) and "updated" not in scenes[0],
+                "tv": self.thumb_ver(), "markers": mk, "mtags": {k: sorted(x for x in v if x) for k, v in mtags.items()},
+                "sets": sets, "perf_sets": self.perf_sets_light(), "player": self.player,
+                "stash_url": public, "stream_key": self.args.api_key or ""}
+
+    def scene_shot(self, sid):
+        """The scene's screenshot, shrunk to 480 px wide and kept on disk (a new file when Stash's screenshot changes)"""
+        import sprites as sp
+        lp = sp.root(self.cache.root) / "scenes.json"
+        mt = lp.stat().st_mtime if lp.exists() else 0
+        if getattr(self, "_shot_mt", None) != mt:
+            self._shot_mt = mt
+            self._shot_url = {s["id"]: s.get("shot") for s in read_json(lp, {}).get("scenes", [])}
+        url = self._shot_url.get(sid)
+        stash = Stash(self.args.stash_url, self.args.api_key)
+        if not url:
+            try:
+                sc = stash.gql("query($id: ID!) { findScene(id: $id) { paths { screenshot } } }", {"id": sid})["findScene"] or {}
+                url = (sc.get("paths") or {}).get("screenshot")
+            except Exception:
+                url = None
+        if not url:
+            return None
+        d = self.cache.root / "shots"
+        d.mkdir(parents=True, exist_ok=True)
+        f = d / f"{sid}-{hashlib.md5(url.encode()).hexdigest()[:8]}.jpg"
+        if f.exists():
+            return f.read_bytes()
+        raw = stash.get_bytes(url)
+        if not raw:
+            return None
+        try:
+            from PIL import Image
+            im = Image.open(io.BytesIO(raw)).convert("RGB")
+            if im.width > 480:
+                im = im.resize((480, max(1, round(im.height * 480 / im.width))), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=80)
+            out = buf.getvalue()
+        except Exception:
+            out = raw
+        for old in d.glob(f"{sid}-*.jpg"):
+            old.unlink(missing_ok=True)
+        tmp = f.with_suffix(".tmp")
+        tmp.write_bytes(out)
+        replace_file(tmp, f)
+        return out
+
+    def perf_idx(self):
+        """Performer index. Rebuilt when the source data, image vectors or text vectors change"""
+        import performers as pf
+        import text_embed as te
+        dpath = pf.perf_root(self.cache.root) / "data.json"
+        if not dpath.exists():
+            raise RuntimeError("No performer data yet. Tap Fetch performers.")
+        tmodel, tmt = None, 0
+        tmodel = te.preferred_model(self.cache.root)
+        if tmodel:
+            tmt = (te.text_root(self.cache.root) / tmodel / "vectors.npz").stat().st_mtime
+        sidx = self.sprite_idx()
+        key = (dpath.stat().st_mtime, self.cache.key, len(self.emb_ids), self.loaded_mtimes, tmodel, tmt, self._sprite_key,
+               hash(frozenset(self.ignored)), self.meta_ver, hash(self.hidden()))
+        if getattr(self, "_perf_key", None) != key:
+            t = time.time()
+            tidx = self.text_idx(tmodel) if tmodel else None
+            over = {mid: [x["id"] for x in md["performers"]] for mid, md in self.meta.items() if md.get("performers") is not None}
+            self._perf = pf.PerfIndex(read_json(dpath, {}), self.markers, self.emb_ids, self.emb_vecs, tidx, sidx,
+                                      frozenset(self.ignored), marker_perfs=over, hidden=self.hidden())
+            self._perf.text_model, self._perf.built = tmodel, read_json(dpath, {}).get("built", "")
+            self._perf_key = key
+            log(f"Built performer index ({len(self._perf.ids)} performers, views {self._perf.available()}, {time.time() - t:.1f}s)")
+        return self._perf
+
+    def _mtimes(self):
+        return tuple(f.stat().st_mtime if f.exists() else 0
+                     for f in (self.cache.markers_path, self.cache.emb_path, self.cache.flip_path))
+
+    def reload_if_changed(self):
+        """Use new data without restarting, even after fetch was run in another window"""
+        if self._mtimes() != self.loaded_mtimes:
+            keep = (self.ignored, self.params, self.explore, self.player, self.perf_weights, self.allow_write, self.preview_kind)
+            self.reload()
+            (self.ignored, self.params, self.explore, self.player, self.perf_weights, self.allow_write,
+             self.preview_kind) = keep
+            log(f"Reloaded data: {len(self.markers)} markers / {len(self.emb_ids)} embeddings")
+            return True
+        return False
+
+    def reload(self):
+        self.loaded_mtimes = self._mtimes()
+        self.markers = read_json(self.cache.markers_path, [])
+        # Marker Clusters' own data per marker (never written to Stash): rating 0-100, performer override
+        self.meta_path = self.cache.root / "marker_meta.json"
+        self.meta = read_json(self.meta_path, {})
+        self.meta_ver = getattr(self, "meta_ver", 0) + 1
+        self.check_changed()
+        if getattr(self, "mcprev", None):   # MC preview videos of markers changed in Stash are made again
+            self.mcprev.check(self.markers)
+        self.emb_ids, self.emb_vecs = self.cache.load_embeddings()
+        self.flips = self.cache.load_flips()   # (ids, vecs) / ([], None)
+        ui = read_json(self.cache.ui_path, {})
+        self.ignored = set(ui.get("ignored", []))
+        self.params = {**DEFAULT_PARAMS, **ui.get("params", {})}
+        self.explore = ui.get("explore", {})
+        self.player = ui.get("player", {"mode": "one", "id": "infuse"})
+        self.preview_kind = ui.get("preview_kind", "webp")   # marker details: "webp" (animated image) or "video" (mp4)
+        self.bk_job = None   # a backup being saved on the PC (Settings → Backup)
+        self.backup_dir = ui.get("backup_dir", "")   # where backups go on the PC ("" = <program>/backups)
+        self.mcprev_auto = bool(ui.get("mcprev_auto", True))   # make Marker Clusters' own preview when a marker gets a rating
+        self.allow_write = bool(ui.get("allow_write", False))   # tag editing writes to Stash; off unless turned on in Settings
+        self.perf_weights = ui.get("perf_weights")
+        self.sets_path = self.cache.root / "sets.json"
+        self.sets = read_json(self.sets_path, {"next_id": 1, "sets": []})
+        self.result = read_json(self.cache.model_dir / "result.json", None)
+        t = time.time()
+        self.blank = blank_flags(self.cache, self.emb_ids)
+        if self.blank:
+            log(f"Judged blank (preview not generated etc.): {len(self.blank)} -> left out of clusters and search ({time.time() - t:.1f}s)")
+        self._feat_key, self._feat = None, None
+
+    def scene_info(self):
+        """{scene id: [studio, code]} from the scene list the Sprites page keeps (sprites/scenes.json); cached by file time"""
+        import sprites as sp
+        f = sp.root(self.cache.root) / "scenes.json"
+        try:
+            mt = f.stat().st_mtime
+        except OSError:
+            return {}
+        if getattr(self, "_scn", (None,))[0] != mt:
+            out = {}
+            for x in read_json(f, {}).get("scenes", []):
+                st, cd = x.get("studio") or "", x.get("code") or ""
+                if st or cd:
+                    out[str(x["id"])] = [st, cd]
+            self._scn = (mt, out)
+        return self._scn[1]
+
+    def perf_listing(self, idx):
+        """The performer list plus numbers from Marker Clusters' own ratings, for sorting:
+        mk_max (best marker rating), mk_rated (rated markers), sc_rated / sc_avg (rated scenes in Stash and their
+        average), and gem: quality made rarer by few scenes (see gem_score)"""
+        import sprites as sp
+        hid = self.hidden()
+        mk = {}
+        for m in self.markers:
+            if m.get("deleted") or m["id"] in hid:
+                continue
+            r = self.meta.get(m["id"], {}).get("rating")
+            if r is None:
+                continue
+            for x in self.eff_perfs(m):
+                mk.setdefault(str(x.get("id")), []).append(r)
+        sc = {}
+        for x in read_json(sp.root(self.cache.root) / "scenes.json", {}).get("scenes", []):
+            if x.get("rating") is not None:
+                for pid in x.get("pids") or []:
+                    sc.setdefault(str(pid), []).append(x["rating"])
+        out = []
+        for p in idx.listing():
+            rs = sorted(mk.get(p["id"], []), reverse=True)
+            ss = sc.get(p["id"], [])
+            extra = {"mk_rated": len(rs), "mk_max": rs[0] if rs else None,
+                     "sc_rated": len(ss), "sc_avg": round(sum(ss) / len(ss)) if ss else None}
+            extra["gem"] = gem_score(rs, ss, p.get("lib_scenes") or 0)
+            out.append({**p, **extra})
+        return out
+
+    def bk_dir(self):
+        """The backup folder: the one chosen in Settings → Backup, otherwise <program>/backups"""
+        return Path(self.backup_dir) if self.backup_dir else HERE / "backups"
+
+    def bk_find(self, name):
+        """A backup by file name, in the chosen folder or the program's own"""
+        name = os.path.basename(name or "")
+        if not (name.startswith("marker-cluster-backup-") and name.endswith(".zip")):
+            return None
+        for d in (self.bk_dir(), HERE / "backups"):
+            if (d / name).is_file():
+                return d / name
+        return None
+
+    def hidden(self):
+        """Markers in the special Custom cluster "Hidden" (sets.json "hidden"): left out of clustering and
+        similar-marker search, and hidden everywhere in Marker Clusters except Custom → Hidden"""
+        return frozenset(str(x) for x in self.sets.get("hidden", []))
+
+    def exclude(self):
+        base = frozenset(self.blank) if self.params.get("exclude_blank", True) else frozenset()
+        return base | self.hidden()
+
+    def features(self):
+        key = json.dumps([sorted(self.ignored), self.params, len(self.emb_ids), len(self.flips[0]),
+                          sorted(self.exclude())], sort_keys=True)
+        if key != self._feat_key:
+            self._feat = build_features(self.markers, self.emb_ids, self.emb_vecs,
+                                        self.ignored, self.params, self.exclude(), self.flips)
+            self._feat_key = key
+        return self._feat
+
+    def eff_perfs(self, m):
+        """Performers of a marker: its own override if set here, otherwise its scene's performers"""
+        o = self.meta.get(m["id"], {}).get("performers")
+        return o if o is not None else (m.get("performers") or [])
+
+    def all_performers(self):
+        """Every performer we know: fetched performer data, plus everyone on a marker's scene"""
+        import performers as pf
+        out = {}
+        dpath = pf.perf_root(self.cache.root) / "data.json"
+        for p in read_json(dpath, {}).get("performers", []) if dpath.exists() else []:
+            out[str(p["id"])] = p["name"]
+        for m in self.markers:
+            for x in m.get("performers") or []:
+                out.setdefault(str(x["id"]), x["name"])
+        return [{"id": k, "name": v} for k, v in sorted(out.items(), key=lambda kv: kv[1].lower())]
+
+    def set_marker_meta(self, mid, data):
+        """Save rating and/or performer override for one marker in marker_meta.json (local only)"""
+        mid = str(mid)
+        m = next((x for x in self.markers if x["id"] == mid), None)
+        if m is None:
+            return None, "Unknown marker."
+        cur = dict(self.meta.get(mid, {}))
+        if "rating" in data:
+            v = data["rating"]
+            if v is None or v == "":
+                cur.pop("rating", None); cur.pop("r0", None); cur.pop("s0", None)
+            else:
+                cur["rating"] = max(0, min(100, int(round(float(v)))))
+                cur["r0"] = cur["rating"]   # set by hand: the starting point for battle ratings
+                cur.pop("s0", None)
+                if self.battle_log()["log"]:   # battles have begun: the number means "where that rating is shown now"
+                    import ranking
+                    others = {k: x for k, x in self.battle_fit(save=False).items() if k != mid}
+                    st = ranking.strength_at(cur["rating"], others)
+                    if st is not None:
+                        cur["s0"] = round(st, 4)
+        if "performers" in data:
+            ids = data["performers"]
+            if ids is None:
+                cur.pop("performers", None)   # back to the scene's performers
+            else:
+                names = {p["id"]: p["name"] for p in self.all_performers()}
+                cur["performers"] = [{"id": str(i), "name": names.get(str(i), str(i))} for i in dict.fromkeys(map(str, ids))]
+        if cur.get("rating") is None and "performers" not in cur and cur.get("r0") is None:
+            self.meta.pop(mid, None)
+        else:
+            cur["updated"] = time.strftime("%Y-%m-%d %H:%M")
+            self.meta[mid] = cur
+        write_json(self.meta_path, self.meta)
+        self.meta_ver += 1
+        mp = getattr(self, "mcprev", None)
+        if mp and self.mcprev_auto and cur.get("rating") is not None and not m.get("deleted"):
+            mp.enqueue([mid], front=True)   # rated: make its own quick-loading preview
+        return self.ui_marker_meta(m), None
+
+    def battle_log(self):
+        """Battle results (cache/battles.json): who met whom and when, so the same pair waits a while before meeting again"""
+        if not hasattr(self, "_blog"):
+            self._blog = read_json(self.cache.root / "battles.json", {"log": []})
+        return self._blog
+
+    def battle_fit(self, save=True):
+        """Work out every rated marker's rating again from all battle results (ranking.py).
+        save=True writes the new ratings (marker_meta.json). Returns {id: (rating, strength, sd, battles)}"""
+        import ranking
+        hid = self.hidden()
+        alive = {m["id"] for m in self.markers if not m.get("deleted") and m["id"] not in hid}   # Hidden ones keep their rating, untouched
+        ids = [k for k, v in self.meta.items() if v.get("rating") is not None and k in alive]
+        for k in ids:   # the hand rating is the starting point; ratings from before battles count as hand ratings
+            self.meta[k].setdefault("r0", self.meta[k]["rating"])
+        res = ranking.fit(ids, {k: self.meta[k].get("r0") for k in ids},
+                          [(e["a"], e["b"], e["w"]) for e in self.battle_log()["log"] if e.get("w") is not None],
+                          {k: self.meta[k].get("s0") for k in ids})
+        if save:
+            changed = 0
+            for k, (r, *_rest) in res.items():
+                if self.meta[k].get("rating") != r:
+                    self.meta[k]["rating"] = r; changed += 1
+            write_json(self.meta_path, self.meta)
+            self.meta_ver += 1
+        return res
+
+    def battle_result(self, a, b, w, promote=None):
+        """Record one battle and rate everything again. promote: an unrated starting marker that won or drew its
+        first battle and so becomes rated (by battles only, no hand rating)"""
+        a, b = str(a), str(b)
+        if promote:
+            promote = str(promote)
+            cur = self.meta.setdefault(promote, {})
+            cur["rating"] = 50; cur["r0"] = None; cur["updated"] = time.strftime("%Y-%m-%d %H:%M")
+        lg = self.battle_log()
+        lg["log"].append({"t": round(time.time()), "a": a, "b": b, "w": float(w), **({"promote": promote} if promote else {})})
+        lg["log"] = lg["log"][-20000:]
+        write_json(self.cache.root / "battles.json", lg)
+        res = self.battle_fit()
+        if promote and getattr(self, "mcprev", None) and self.mcprev_auto:
+            self.mcprev.enqueue([promote], front=True)
+        return res
+
+    def battle_undo(self):
+        lg = self.battle_log()
+        if not lg["log"]:
+            return None, self.battle_fit(save=False)
+        e = lg["log"].pop()
+        write_json(self.cache.root / "battles.json", lg)
+        if e.get("promote"):   # it was rated by that battle: back to unrated
+            cur = self.meta.get(e["promote"], {})
+            cur.pop("rating", None); cur.pop("r0", None); cur.pop("s0", None)
+            if not cur or set(cur) <= {"updated"}:
+                self.meta.pop(e["promote"], None)
+        return e, self.battle_fit()
+
+    def battle_data(self, mid, pf=None):
+        """The marker to place and every rated marker it can be compared with (ratings are Marker Clusters' own).
+        pf: a performer's battle instead: its markers (rated or not) go first, starting from one of them at random"""
+        if pf:
+            import random
+            hid0 = self.hidden()
+            mine = [m["id"] for m in self.markers if not m.get("deleted") and m["id"] not in hid0
+                    and any(str(x.get("id")) == str(pf) for x in self.eff_perfs(m))]
+            if not mine:
+                return 404, {"error": "This performer has no markers here."}
+            mid = random.choice(mine)
+        def ui(m):
+            md = self.ui_marker_meta(m)
+            return {"id": m["id"], "t": m["title"], "p": m["primary_tag"], "s": m["seconds"], "sc": m["scene_id"],
+                    "st": m["scene_title"] or os.path.basename(m["path"]), "pf": md["pf"], "r": md.get("r"),
+                    **({"mv": 1} if md.get("mv") else {}), **({"pk": md["pk"]} if md.get("pk") else {})}
+        byid = {m["id"]: m for m in self.markers}
+        if mid not in byid:
+            return 404, {"error": "That marker is not in Marker Clusters."}
+        fitted = self.battle_fit(save=False)
+        # groups for preferring similar opponents: the Auto cluster ("a<label>", not Unclustered) and Custom clusters ("c<id>")
+        groups = {}
+        for c in (self.result or {}).get("clusters", []):
+            if c.get("label", -1) != -1:
+                for x in c.get("members", []):
+                    groups.setdefault(x, []).append(f"a{c['label']}")
+        for st in self.sets.get("sets", []):
+            for x in st.get("pos", []):
+                groups.setdefault(str(x), []).append(f"c{st['id']}")
+        size = {}   # rated members per group: a group with few rated markers gets less of a bonus
+        for k in fitted:
+            for g in groups.get(k, []):
+                size[g] = size.get(g, 0) + 1
+        pool = [{**ui(m), "sd": round(fitted[m["id"]][2], 3), "n": fitted[m["id"]][3], "g": groups.get(m["id"], [])}
+                for m in self.markers if m["id"] != mid and m["id"] in fitted]
+        met = {}   # how often each pair has met (all time), so a small group doesn't bring the same opponents back again and again
+        for e in self.battle_log()["log"]:
+            k = ":".join(sorted([e["a"], e["b"]])); met[k] = met.get(k, 0) + 1
+        now = time.time()
+        recent = sorted({":".join(sorted([e["a"], e["b"]])) for e in self.battle_log()["log"] if now - e.get("t", 0) < PAIR_REST})
+        hid = self.hidden()
+        sc = str(byid[mid]["scene_id"])
+        same = (lambda m: any(str(x.get("id")) == str(pf) for x in self.eff_perfs(m))) if pf else (lambda m: str(m["scene_id"]) == sc)
+        scene = [{**ui(m), "g": groups.get(m["id"], [])} for m in self.markers   # scene / performer battle: the group's other markers, rated or not
+                 if m["id"] != mid and same(m) and not m.get("deleted") and m["id"] not in hid]
+        return 200, {"anchor": {**ui(byid[mid]), "g": groups.get(mid, [])}, "pool": pool, "scene": scene, "group_size": size, "met": met, "preview_kind": self.preview_kind, "tv": self.thumb_ver(),
+                     "recent": recent, "pair_rest_h": PAIR_REST / 3600,
+                     "version": {"running": VERSION, "files": disk_version()}}
+
+    def ui_marker_meta(self, m):
+        """The fields the page shows for rating and performers"""
+        md = self.meta.get(m["id"], {})
+        ps = self.eff_perfs(m)
+        out = {"pf": [x["name"] for x in ps], "pi": [x["id"] for x in ps]}
+        if md.get("rating") is not None:
+            out["r"] = md["rating"]
+        mp = getattr(self, "mcprev", None)
+        if mp and mp.has(m["id"]):
+            out["mv"] = 1   # Marker Clusters' own thumbnail video exists (the list adds ?mc=1 so an older cached one is not used)
+        if getattr(self, "pver", {}).get(m["id"]):
+            out["pk"] = self.pver[m["id"]]   # changed in Stash this many times: part of the preview addresses
+        if md.get("performers") is not None:
+            out["po"] = [[x["id"], x["name"]] for x in m.get("performers") or []]   # scene's own, for "use scene performers"
+        return out
+
+    def scene_code(self, scene_id):
+        """Studio code and title of a scene (cached)"""
+        c = self.__dict__.setdefault("_codes", {})
+        if scene_id not in c:
+            try:
+                q = "query($id: ID!) { findScene(id: $id) { code title } }"
+                sc = Stash(self.args.stash_url, self.args.api_key).gql(q, {"id": scene_id})["findScene"] or {}
+            except Exception:
+                sc = {}
+            c[scene_id] = (sc.get("code") or "", sc.get("title") or "")
+        return c[scene_id]
+
+    def download_name(self, m, suffix=""):
+        """<studio code> <hh-mm-ss> m<marker id>.mp4 (scene title or file name when there is no code)"""
+        code, title = self.scene_code(m.get("scene_id"))
+        head = code or title or m.get("scene_title") or os.path.splitext(os.path.basename(m.get("path") or ""))[0]
+        sec = int(m.get("seconds") or 0)
+        base = f"{head} {sec // 3600:02d}-{sec % 3600 // 60:02d}-{sec % 60:02d} m{m['id']}{suffix}"
+        return "".join(c for c in base if c not in '\\/:*?"<>|').strip()[:150] + ".mp4"
+
+    def find_ffmpeg(self):
+        """ffmpeg for cutting clips: FFMPEG in settings, then PATH, then the copy Stash downloaded"""
+        import shutil
+        cands = [os.environ.get("FFMPEG") or "", shutil.which("ffmpeg") or ""]
+        try:   # newer Stash reports its ffmpeg path
+            cands.append(Stash(self.args.stash_url, self.args.api_key)
+                         .gql("query { configuration { general { ffmpegPath } } }")["configuration"]["general"].get("ffmpegPath") or "")
+        except Exception:
+            pass
+        home = Path.home()
+        exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+        cands += [str(home / ".stash" / exe), str(home / ".stash" / "ffmpeg" / exe),
+                  str(Path(os.environ.get("APPDATA", "")) / "stash" / exe) if os.name == "nt" else ""]
+        return next((c for c in cands if c and os.path.isfile(c)), None)
+
+    @staticmethod
+    def watermark_font():
+        """A font file for the watermark, preferring ones with Japanese glyphs (scene titles can be Japanese)"""
+        if os.name == "nt":
+            fd = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
+            cands = [fd / n for n in ("meiryo.ttc", "YuGothM.ttc", "msgothic.ttc", "arial.ttf", "segoeui.ttf")]
+        elif sys.platform == "darwin":
+            cands = [Path(p) for p in ("/System/Library/Fonts/ヒラギノ角ゴシック W4.ttc", "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                                       "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf",
+                                       "/System/Library/Fonts/Helvetica.ttc")]
+        else:
+            cands = [Path(p) for p in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                                       "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")]
+        return next((str(c) for c in cands if c.is_file()), None)
+
+    def cut_clip(self, m, wm=False):
+        """Cut the marker's stretch from the original video.
+        wm=False: no re-encoding (seconds; the start may move back a little to the previous keyframe).
+        wm=True : re-encode at up to 1080p with "<studio code>  <running time>" burned in at the bottom right
+                  (slower; starts exactly at the marker). Returns (path, error)"""
+        out = self.cache.root / "clips" / (f"{m['id']}.wm.mp4" if wm else f"{m['id']}.mp4")
+        if out.exists():
+            return out, None
+        ff = self.find_ffmpeg()
+        if not ff:
+            return None, "ffmpeg not found. Install ffmpeg, or set FFMPEG in settings to the ffmpeg Stash uses."
+        start = float(m.get("seconds") or 0)
+        end = m.get("end_seconds")
+        dur = float(end) - start if end and float(end) > start else 20.0   # like Stash's marker previews
+        src = m.get("path") or ""
+        if not (src and os.path.isfile(src)):   # Stash on another computer: read the original over Stash's stream
+            src = f"{self.args.stash_url.rstrip('/')}/scene/{m['scene_id']}/stream"
+            if self.args.api_key:
+                src += f"?apikey={self.args.api_key}"
+        out.parent.mkdir(exist_ok=True)
+        tmp = out.with_suffix(".part.mp4")
+        import subprocess
+        base = [ff, "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{start:.3f}", "-i", src, "-t", f"{dur:.3f}",
+                "-map", "0:v:0", "-map", "0:a:0?", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"]
+        tries = [["-c", "copy"], ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]]   # retry with AAC audio if mp4 refuses it
+        if wm:
+            font = self.watermark_font()
+            if not font:
+                return None, "No font found for the watermark."
+            code, title = self.scene_code(m.get("scene_id"))
+            head = "".join(c for c in (code or title or m.get("scene_title") or "") if c not in "%\\")[:60]
+            txt = out.with_suffix(".txt")
+            # %{pts:gmtime:<start>:...} prints the time in the original video, counting up as the clip plays
+            txt.write_text(f"{head}  %{{pts:gmtime:{start:.3f}:%H\\:%M\\:%S}}", encoding="utf-8")
+            esc = lambda pth: "'" + str(pth).replace("\\", "/").replace(":", "\\:").replace("'", "\\'") + "'"
+            vf = ("scale='if(gt(iw,ih),-2,min(1080,iw))':'if(gt(iw,ih),min(1080,ih),-2)',"   # shorter side at most 1080
+                  f"drawtext=fontfile={esc(font)}:textfile={esc(txt)}:expansion=normal:fontsize=max(14\\,h*0.035):"
+                  "fontcolor=white@0.75:shadowcolor=black@0.55:shadowx=2:shadowy=2:x=w-tw-h*0.03:y=h-th-h*0.03")
+            tries = [["-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                      "-c:a", "aac", "-b:a", "192k"]]
+        err = ""
+        for codec in tries:
+            try:
+                p = subprocess.run(base + codec + [str(tmp)], capture_output=True, text=True, timeout=900)
+            except Exception as e:
+                err = str(e); continue
+            if p.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
+                os.replace(tmp, out)
+                self.trim_previews()
+                return out, None
+            err = (p.stderr or "").strip().splitlines()[-1:] or [f"exit {p.returncode}"]
+            err = err[0]
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        return None, f"ffmpeg could not {'make the watermarked clip' if wm else 'cut the clip'}: {err[:200]}"
+
+    def check_changed(self):
+        """Markers moved or made longer/shorter in Stash: drop their kept Stash previews and clips (fetched again when
+        next shown), and count the change so the page asks for the new file instead of a copy the browser kept"""
+        path = self.cache.root / "preview_keys.json"
+        keys = read_json(path, {})
+        changed, dirty = [], False
+        for m in self.markers:
+            if m.get("deleted"):
+                continue
+            k, old = image_key(m), keys.get(m["id"])
+            if old is None:
+                keys[m["id"]] = [k, 0]; dirty = True
+            elif old[0] != k:
+                keys[m["id"]] = [k, old[1] + 1]; dirty = True
+                changed.append(m["id"])
+        for mid in changed:
+            for f in (self.cache.root / "previews" / f"{mid}.webp", self.cache.root / "previews" / f"{mid}.mp4",
+                      self.cache.root / "clips" / f"{mid}.mp4", self.cache.root / "clips" / f"{mid}.wm.mp4"):
+                try:
+                    f.unlink()
+                except OSError:
+                    pass
+        if dirty:
+            write_json(path, keys)
+        if changed:
+            log(f"{len(changed)} marker(s) changed in Stash: their kept previews will be fetched again")
+        self.pver = {mid: v[1] for mid, v in keys.items() if v[1]}
+
+    def trim_previews(self, limit=1 << 30):
+        """Keep the preview cache under about 1 GB, removing the least recently written files first"""
+        d, c = self.cache.root / "previews", self.cache.root / "clips"
+        files = sorted([*d.glob("*.webp"), *d.glob("*.mp4"), *c.glob("*.mp4")], key=lambda f: f.stat().st_mtime)
+        total = sum(f.stat().st_size for f in files)
+        while files and total > limit:
+            f = files.pop(0)
+            total -= f.stat().st_size
+            try:
+                f.unlink()
+            except OSError:
+                pass
+
+    def stash_tags(self):
+        """All tags in Stash (not only those on markers), for adding to a marker. Cached for 5 minutes"""
+        now = time.time()
+        if not getattr(self, "_stash_tags", None) or now - self._stash_tags[0] > 300:
+            st = Stash(self.args.stash_url, self.args.api_key)
+            self._stash_tags = (now, [{"id": str(t["id"]), "name": t["name"], "aliases": t.get("aliases") or []}
+                                      for t in st.all_tags()])
+        return self._stash_tags[1]
+
+    def edit_marker_tag(self, marker_ids, tag_id, remove=False, log_label=None):
+        """Add (or remove) one tag on many markers in Stash, then update the local copy.
+        Each marker's tags are read fresh from Stash first (one read per scene); the primary tag is never touched.
+        Returns ({changed, unchanged, skipped, failed, edit}, error). Changes are logged so they can be undone"""
+        tag_id = str(tag_id)
+        byid = {x["id"]: x for x in self.markers}
+        ids = [str(i) for i in dict.fromkeys(marker_ids)]
+        res = {"changed": [], "unchanged": [], "skipped": [], "failed": []}
+        lock = FileLock(self.cache.root / "fetch.lock")
+        if not lock.acquire():
+            return None, "A fetch is running. Edit tags after it finishes."
+        try:
+            st = Stash(self.args.stash_url, self.args.api_key)
+            scenes = {}
+            for i in ids:
+                m = byid.get(i)
+                if m is None or m.get("deleted") or not m.get("scene_id"):
+                    res["skipped"].append(i)
+                else:
+                    scenes.setdefault(m["scene_id"], []).append(m)
+            for sid, ms in scenes.items():
+                try:
+                    q = "query($id: ID!) { findScene(id: $id) { scene_markers { id primary_tag { id name } tags { id name } } } }"
+                    cur = {str(x["id"]): x for x in ((st.gql(q, {"id": sid})["findScene"] or {}).get("scene_markers") or [])}
+                except Exception as e:
+                    res["failed"] += [(m["id"], str(e)[:200]) for m in ms]
+                    continue
+                for m in ms:
+                    c = cur.get(m["id"])
+                    if c is None:
+                        res["skipped"].append(m["id"]); continue
+                    tids = [str(t["id"]) for t in c.get("tags") or []]
+                    prim = str((c.get("primary_tag") or {}).get("id", ""))
+                    if remove:
+                        new = [t for t in tids if t != tag_id]
+                    else:
+                        new = tids if (tag_id in tids or tag_id == prim) else tids + [tag_id]
+                    if new != tids:
+                        try:
+                            c = st.set_marker_tags(m["id"], new)
+                        except Exception as e:
+                            res["failed"].append((m["id"], str(e)[:200])); continue
+                        res["changed"].append(m["id"])
+                    else:
+                        res["unchanged"].append(m["id"])
+                    m.update({k: v for k, v in slim_marker({**c, "scene": {}}).items() if k in ("tags", "primary_tag")})
+            if res["changed"]:
+                write_json(self.cache.markers_path, self.markers)
+                self.loaded_mtimes = self._mtimes()   # our own write: no full reload needed
+                self._feat_key = None                 # tags changed: rebuild features on the next Re-cluster
+                known = {t["id"]: t["name"] for t in (getattr(self, "_stash_tags", None) or (0, []))[1]}
+                known.update({k: v["name"] for k, v in tag_index(self.markers).items()})
+                name = known.get(tag_id, tag_id)
+                res["edit"] = self.log_tag_edit({"op": "remove" if remove else "add", "tag": tag_id, "tag_name": name,
+                                                 "markers": res["changed"], "label": log_label or ""})
+            return res, None
+        finally:
+            lock.release()
+
+    def edit_scene_tag(self, scene_ids, tag_id, remove=False, log_label=None):
+        """Add (or remove) one tag on many scenes in Stash (bulkSceneUpdate), then update the local copies
+        (scene list, and the scene tags kept with the markers). Only scenes whose tags really change are
+        sent and logged, so an undo touches exactly those. Returns ({changed, unchanged, skipped, failed, edit}, error)"""
+        import sprites as sp
+        tag_id = str(tag_id)
+        ids = [str(i) for i in dict.fromkeys(scene_ids)]
+        res = {"changed": [], "unchanged": [], "skipped": [], "failed": []}
+        lock = FileLock(self.cache.root / "fetch.lock")
+        if not lock.acquire():
+            return None, "A fetch is running. Edit tags after it finishes."
+        try:
+            st = Stash(self.args.stash_url, self.args.api_key)
+            cur = {}
+            for i in range(0, len(ids), 200):
+                q = "query($ids: [ID!]) { findScenes(ids: $ids, filter: {per_page: -1}) { scenes { id tags { id name } } } }"
+                for sc in st.gql(q, {"ids": ids[i:i + 200]})["findScenes"]["scenes"]:
+                    cur[str(sc["id"])] = sc
+            todo = []
+            for i in ids:
+                sc = cur.get(i)
+                if sc is None:
+                    res["skipped"].append(i)
+                    continue
+                has = tag_id in {str(t["id"]) for t in sc.get("tags") or []}
+                (todo if has == remove else res["unchanged"]).append(i)
+            mode = "REMOVE" if remove else "ADD"
+            m = ("mutation($ids: [ID!], $t: [ID!]) { bulkSceneUpdate(input: {ids: $ids, tag_ids: {ids: $t, mode: %s}}) "
+                 "{ id tags { id name } } }" % mode)
+            new_tags = {}
+            for i in range(0, len(todo), 100):
+                part = todo[i:i + 100]
+                try:
+                    for sc in st.gql(m, {"ids": part, "t": [tag_id]})["bulkSceneUpdate"] or []:
+                        new_tags[str(sc["id"])] = [{"id": str(t["id"]), "name": t["name"]} for t in sc.get("tags") or []]
+                    res["changed"] += part
+                except Exception as e:
+                    res["failed"] += [(x, str(e)[:200]) for x in part]
+            if res["changed"]:
+                changed = set(res["changed"])
+                # the marker copies keep their scene's tags (used for clustering)
+                for mk in self.markers:
+                    sid = str(mk.get("scene_id"))
+                    if sid in changed and sid in new_tags:
+                        mk["scene_tags"] = new_tags[sid]
+                write_json(self.cache.markers_path, self.markers)
+                self.loaded_mtimes = self._mtimes()
+                self._feat_key = None
+                lp = sp.root(self.cache.root) / "scenes.json"
+                data = read_json(lp, {})
+                for sc in data.get("scenes", []):
+                    if sc["id"] in changed and sc["id"] in new_tags:
+                        sc["tags"] = [t["name"] for t in new_tags[sc["id"]]]
+                        sc["tids"] = [t["id"] for t in new_tags[sc["id"]]]
+                if data:
+                    write_json(lp, data)
+                name = next((t["name"] for ts in new_tags.values() for t in ts if t["id"] == tag_id), None) \
+                    or self.tag_name(tag_id)
+                res["edit"] = self.log_tag_edit({"op": "remove" if remove else "add", "kind": "scene", "tag": tag_id,
+                                                 "tag_name": name, "markers": [], "scenes": res["changed"],
+                                                 "label": log_label or ""})
+            return res, None
+        finally:
+            lock.release()
+
+    def tag_name(self, tag_id):
+        known = {t["id"]: t["name"] for t in (getattr(self, "_stash_tags", None) or (0, []))[1]}
+        known.update({k: v["name"] for k, v in tag_index(self.markers).items()})
+        return known.get(str(tag_id), str(tag_id))
+
+    # ── Missing tags (pairing.html) ──
+    def _pairing_data(self, target):
+        import sprites as sp
+        emb = set(self.emb_ids)
+        ms = [{"id": m["id"], "scene_id": str(m["scene_id"]), "tags": [str(t["id"]) for t in m.get("tags") or []],
+               "scene_tags": [str(t["id"]) for t in m.get("scene_tags") or []]}
+              for m in self.markers if m["id"] in emb and not m.get("deleted") and m["id"] not in self.hidden()]   # Hidden ones count nowhere
+        names = {k: v["name"] for k, v in tag_index(self.markers).items()}
+        scenes = []
+        if target == "scenes":
+            scenes = read_json(sp.root(self.cache.root) / "scenes.json", {}).get("scenes", [])
+            for s in scenes:
+                for i, n in zip(s.get("tids") or [], s.get("tags") or []):
+                    names.setdefault(i, n)
+        return ms, scenes, names
+
+    def pairing_tags(self, target):
+        """The tags to choose from, with how often they are used"""
+        ms, scenes, names = self._pairing_data(target)
+        cnt = {}
+        if target == "scenes":
+            for s in scenes:
+                for t in s.get("tids") or []:
+                    cnt[t] = cnt.get(t, 0) + 1
+            other = {}
+            for m in ms:
+                for t in m["tags"]:
+                    other[t] = other.get(t, 0) + 1
+        else:
+            for m in ms:
+                for t in m["tags"]:
+                    cnt[t] = cnt.get(t, 0) + 1
+            other = {}
+            for m in ms:
+                for t in m["scene_tags"]:
+                    other[t] = other.get(t, 0) + 1
+        ids = set(cnt) | set(other)
+        ign = {str(x) for x in self.ignored}
+        out = [{"id": i, "name": names.get(i, i), "count": cnt.get(i, 0), "other": other.get(i, 0),
+                **({"ignored": True} if i in ign else {})} for i in ids]
+        out.sort(key=lambda t: (t.get("ignored", False), -t["count"], -t["other"], t["name"].lower()))
+        need_refresh = target == "scenes" and bool(scenes) and "tids" not in scenes[0]
+        return {"tags": out, "scenes_listed": len(scenes), "old_list": need_refresh}
+
+    def pairing_text_scores(self, q):
+        """Text closeness of every scene (with text vectors) to the words typed, like Sprite search: ({scene id: score}, model)"""
+        q = (q or "").strip()
+        if not q:
+            return None, None
+        model = self.best_text_model()
+        if not model:
+            raise RuntimeError("No text vectors yet. Build them on the Text similarity page.")
+        tidx = self.text_idx(model)
+        V, H = tidx.field("both")
+        qv = tidx.encoder().encode([q], query=True)[0]
+        ts = V @ qv
+        return {sid: float(ts[i]) for sid, i in tidx.pos.items() if H[i]}, model
+
+    def pairing_filter(self, target, f, scenes):
+        """The Markers tab's filters (text, performer group, show, Custom cluster) as a set of ids, or None"""
+        import unicodedata
+        f = f or {}
+        norm = lambda x: unicodedata.normalize("NFKC", x or "").lower()
+        toks = norm(f.get("q")).split()
+        inc = [t for t in toks if not t.startswith("-")]
+        exc = [t[1:] for t in toks if t.startswith("-") and len(t) > 1]
+        ps = self.perf_set_members(f.get("ps")) if f.get("ps") else None
+        show = f.get("show") or "all"
+        cs = next((x for x in self.sets["sets"] if str(x["id"]) == str(f.get("set") or "")), None)
+        pos = {str(i) for i in cs.get("pos", [])} if cs else None
+        if not (inc or exc or ps is not None or show != "all" or pos is not None):
+            return None
+        names = {k: v["name"] for k, v in tag_index(self.markers).items()}
+        ok = lambda hay: all(t in hay for t in inc) and not any(t in hay for t in exc)
+        out = set()
+        if target == "scenes":
+            in_set = {str(m["scene_id"]) for m in self.markers if m["id"] in pos} if pos is not None else None
+            mtags = {}
+            for m in self.markers:
+                mtags.setdefault(str(m["scene_id"]), set()).update(t["name"] for t in m.get("tags") or [])
+            for sc in scenes:
+                if in_set is not None and sc["id"] not in in_set:
+                    continue
+                if ps is not None and not set(sc.get("pids") or []) & ps:
+                    continue
+                if show == "rated" and sc.get("rating") is None or show == "unrated" and sc.get("rating") is not None:
+                    continue
+                if inc or exc:
+                    hay = norm(" ".join([sc.get("title") or "", sc.get("code") or "", sc.get("studio") or "", sc.get("file") or "",
+                                         *(sc.get("performers") or []), *(sc.get("tags") or []), *mtags.get(sc["id"], ())]))
+                    if not ok(hay):
+                        continue
+                out.add(sc["id"])
+            return out
+        for m in self.markers:
+            if pos is not None and m["id"] not in pos:
+                continue
+            perfs = self.eff_perfs(m)
+            if ps is not None and not {str(p["id"]) for p in perfs} & ps:
+                continue
+            md = self.meta.get(m["id"], {})
+            r = md.get("rating")
+            if show == "rated" and r is None or show == "unrated" and r is not None or show == "po" and md.get("performers") is None:
+                continue
+            if inc or exc:
+                hay = norm(" ".join([m.get("title") or "", m.get("scene_title") or "", os.path.basename(m.get("path") or ""),
+                                     m.get("primary_tag") or "", *[t["name"] for t in m.get("tags") or []],
+                                     *[t["name"] for t in m.get("scene_tags") or []], *[p["name"] for p in perfs]]))
+                if not ok(hay):
+                    continue
+            out.add(m["id"])
+        return out
+
+    def pairing_recommend(self, target, tags, W, filt=None, text_q="", alpha=1.0, show_dismissed=False):
+        import pairing as pr
+        ms, scenes, names = self._pairing_data(target)
+        tscore, tmodel = self.pairing_text_scores(text_q)
+        only = self.pairing_filter(target, filt, scenes)
+        ign = {str(x) for x in self.ignored}
+        if target == "scenes":
+            recs = pr.recommend_scenes(scenes, ms, tags, names,
+                                       {sc["id"]: sc.get("rating") for sc in scenes}, only, ign, W)
+            byid = {s["id"]: s for s in scenes}
+            mcount = {}
+            for m in ms:
+                mcount[m["scene_id"]] = mcount.get(m["scene_id"], 0) + 1
+            items = [{**r, "title": byid[r["id"]].get("title") or byid[r["id"]].get("file") or f"Scene {r['id']}",
+                      "sub": " · ".join(x for x in (byid[r["id"]].get("code"), byid[r["id"]].get("studio"),
+                                                     byid[r["id"]].get("date")) if x),
+                      "shot": byid[r["id"]].get("shot") or "", "mk": mcount.get(r["id"], 0)} for r in recs]
+        else:
+            hid = self.hidden()
+            ms = [m for m in ms if m["id"] not in hid]
+            recs = pr.recommend_markers(ms, tags, names,
+                                        {k: v.get("rating") for k, v in self.meta.items()}, only, ign, W)
+            byid = {m["id"]: m for m in self.markers}
+            items = []
+            for r in recs:
+                m = byid[r["id"]]
+                items.append({**r, "title": m.get("title") or m.get("primary_tag") or "",
+                              "sub": f"{fmt_time(m['seconds'])} · {m.get('scene_title') or ''}", "scene": str(m["scene_id"])})
+        no_text = 0
+        if tscore is not None:
+            # like Sprite search: (tag evidence) x (text closeness ^ strength). Nothing is dropped: a scene
+            # without text vectors gets the middle text score, so it is ordered by its tags alone
+            vals = sorted(tscore.values())
+            mid = vals[len(vals) // 2] if vals else 0.0
+            for it in items:
+                sid = it["id"] if target == "scenes" else it["scene"]
+                t = tscore.get(sid)
+                if t is None:
+                    no_text += 1
+                it["text"] = round(t if t is not None else mid, 3)
+                it["rank"] = (0.05 + it["score"]) * max(it["text"], 0.0) ** alpha
+            num = lambda i: int(i) if str(i).isdigit() else 0
+            items.sort(key=lambda r: (-r["rank"], -r["score"], -num(r["id"])))
+        for it in items:
+            it.pop("part", None)
+            it.pop("rank", None)
+        gone = pr.Dismissed(self.cache.root).get(target, tags)
+        n_gone = sum(1 for it in items if it["id"] in gone)
+        if show_dismissed:
+            for it in items:
+                if it["id"] in gone:
+                    it["dismissed"] = True
+        else:
+            items = [it for it in items if it["id"] not in gone]
+        with_reasons = sum(1 for it in items if it["score"] > 0)
+        return {"items": items[:1500], "total": len(items), "with_reasons": with_reasons, "dismissed": n_gone, "text_model": tmodel, "no_text": no_text,
+                "filtered": only is not None,
+                "names": {t: names.get(t, t) for t in tags}, "tv": self.thumb_ver()}
+
+    def tag_edits(self):
+        return read_json(self.cache.root / "tag_edits.json", {"next_id": 1, "edits": []})
+
+    def log_tag_edit(self, e):
+        log_ = self.tag_edits()
+        e = {"id": log_["next_id"], "time": time.strftime("%Y-%m-%d %H:%M"), **e}
+        log_["next_id"] += 1
+        log_["edits"] = (log_["edits"] + [e])[-200:]   # keep the last 200 operations
+        write_json(self.cache.root / "tag_edits.json", log_)
+        return e
+
+    def undo_tag_edit(self, edit_id):
+        """Undo a logged edit: remove an added tag from exactly the markers that got it (or re-add a removed one)"""
+        log_ = self.tag_edits()
+        e = next((x for x in log_["edits"] if x["id"] == int(edit_id)), None)
+        if e is None:
+            return None, "That edit is not in the log."
+        if e.get("undone"):
+            return None, "That edit was already undone."
+        if e.get("kind") == "scene":
+            res, err = self.edit_scene_tag(e["scenes"], e["tag"], remove=(e["op"] == "add"),
+                                           log_label=f"Undo of #{e['id']}")
+        else:
+            res, err = self.edit_marker_tag(e["markers"], e["tag"], remove=(e["op"] == "add"),
+                                            log_label=f"Undo of #{e['id']}")
+        if err:
+            return None, err
+        log_ = self.tag_edits()   # re-read: the undo itself was just logged
+        for x in log_["edits"]:
+            if x["id"] == e["id"]:
+                x["undone"] = time.strftime("%Y-%m-%d %H:%M")
+        write_json(self.cache.root / "tag_edits.json", log_)
+        return res, None
+
+    def save_ui(self):
+        write_json(self.cache.ui_path, {"ignored": sorted(self.ignored), "params": self.params,
+                                        "explore": self.explore, "player": self.player,
+                                        "model": [self.cache.model, self.cache.pretrained],
+                                        "perf_weights": self.perf_weights, "allow_write": self.allow_write,
+                                        "preview_kind": self.preview_kind, "mcprev_auto": self.mcprev_auto,
+                                        "backup_dir": self.backup_dir})
+
+    def state(self):
+        emb = set(self.emb_ids)
+        tags = sorted(tag_index(self.markers).values(), key=lambda t: (-t["count"], -t["scount"]))
+        public = (self.args.stash_public_url or self.args.stash_url).rstrip("/")
+        return {
+            "markers": {m["id"]: {
+                "t": m["title"], "s": m["seconds"], "sc": m["scene_id"], "st": m["scene_title"],
+                "p": m["primary_tag"], "g": [x["id"] for x in m["tags"]],
+                "sg": [x["id"] for x in m.get("scene_tags") or []],
+                **self.ui_marker_meta(m),
+                "f": os.path.basename(m["path"]),
+                **({"d": m.get("deleted_at") or 1} if m.get("deleted") else {}),
+            } for m in self.markers if m["id"] in emb},
+            "tags": tags,
+            "ignored": sorted(self.ignored),
+            "params": self.params,
+            "defaults": DEFAULT_PARAMS,
+            "result": self.result,
+            "stash_url": public,
+            "blank": sorted(self.blank),
+            "tv": self.thumb_ver(),
+            "explore": self.explore,
+            "flips": len(self.flips[0]),
+            "perf_sets": self.perf_sets_light(),
+            "restartable": os.environ.get("MC_LOOP") == "1",
+            "player": self.player,
+            "allow_write": self.allow_write,
+            "preview_kind": self.preview_kind,
+            "version": {"running": VERSION, "files": disk_version()},
+            "model": {"key": self.cache.key, "model": self.cache.model, "pretrained": self.cache.pretrained},
+            "models": self.cache.models(),
+            "presets": MODEL_PRESETS,
+            # when giving an external player the Stash video URL, add apikey if auth is needed
+            "stream_key": self.args.api_key or "",
+            "fetch": self.fetch.status(),
+            "sets": self.sets["sets"],
+            "scn": self.scene_info(),   # scene id → [studio, code], for the filter boxes
+            "hidden": sorted(self.hidden()),
+        }
+
+
+def make_handler(app: App):
+    index_path = HERE / "index.html"
+    import auth as au
+    from http.cookies import SimpleCookie
+    gate = au.Auth(app.cache.root)
+    any_source = bool(getattr(app.args, "any_source", False))
+    # In-memory only, bounded. A key contains effective examples and index/metadata revisions.
+    recommend_cache = OrderedDict()
+    recommend_cache_lock = threading.Lock()
+    find_cache = OrderedDict()
+    find_cache_lock = threading.Lock()
+    def file_rev(path):
+        try:
+            s = path.stat(); return (s.st_mtime_ns, s.st_size)
+        except FileNotFoundError: return (0, 0)
+
+    if gate.enabled:
+        log(f"Password on: {len(gate.data['devices'])} device(s) signed in (this PC never needs it)")
+
+    class H(BaseHTTPRequestHandler):
+        def send_response(self, code, message=None):
+            super().send_response(code, message)
+            self.send_header("X-Marker-Clusters", VERSION)   # tells the Stash plugin which program answered
+
+        def log_message(self, fmt, *a):
+            if "/thumbs/" not in (a[0] if a else ""):
+                sys.stderr.write("[http] " + fmt % a + "\n")
+
+        def send(self, code, body: bytes, ctype="application/json; charset=utf-8", cache=False):
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=86400" if cache else "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def send_ranged(self, f: Path, ctype, filename=None):
+            """Serve a file with byte-range support (Safari needs it to play <video>)"""
+            size = f.stat().st_size
+            rng = self.headers.get("Range") or ""
+            m = __import__("re").match(r"bytes=(\d*)-(\d*)$", rng.strip())
+            if m and (m.group(1) or m.group(2)):
+                if m.group(1):
+                    a = int(m.group(1)); b = int(m.group(2)) if m.group(2) else size - 1
+                else:   # the last N bytes
+                    a = max(0, size - int(m.group(2))); b = size - 1
+                b = min(b, size - 1)
+                if a > b or a >= size:
+                    self.send_response(416); self.send_header("Content-Range", f"bytes */{size}"); self.end_headers(); return
+                with open(f, "rb") as fh:
+                    fh.seek(a); body = fh.read(b - a + 1)
+                self.send_response(206)
+                self.send_header("Content-Range", f"bytes {a}-{b}/{size}")
+            else:
+                body = f.read_bytes()
+                self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Accept-Ranges", "bytes")
+            if filename:   # download instead of play (ASCII fallback + UTF-8 name)
+                from urllib.parse import quote as _q
+                ascii_name = "".join(c if 32 <= ord(c) < 127 and c not in '"\\' else "_" for c in filename)
+                self.send_header("Content-Disposition", f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{_q(filename)}')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def json(self, code, obj, headers=None):
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            for k, v in (headers or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        # ── access control ──
+        def cookie_token(self):
+            try:
+                c = SimpleCookie(self.headers.get("Cookie") or "")
+                return c[au.COOKIE].value if au.COOKIE in c else None
+            except Exception:
+                return None
+
+        def blocked(self, path):
+            """True when the request was answered with a refusal or a sign-in redirect"""
+            ip = self.client_address[0]
+            try:
+                own = self.connection.getsockname()[0]
+            except Exception:
+                own = None
+            # this PC: 127.0.0.1, or any of its own addresses (e.g. Stash calling our Tailscale address)
+            self.local = au.is_local(ip) or (own is not None and ip == own)
+            if not any_source and not au.source_ok(ip):
+                self.send(403, b"Marker Clusters accepts connections only from this PC, the local network and Tailscale.",
+                          "text/plain; charset=utf-8")
+                return True
+            self.dev = gate.device(self.cookie_token(), ip) if gate.enabled else None
+            if not gate.enabled or self.local or self.dev or path in ("/login", "/api/login", "/favicon.ico"):
+                return False
+            if path.startswith("/api/") or self.command != "GET":
+                self.json(401, {"error": "Sign in with the password first", "login": True}, {"X-MC-Login": "1"})
+            elif path == "/" or path.endswith(".html") or "." not in path.rsplit("/", 1)[-1]:   # a page
+                from urllib.parse import quote as _q
+                self.send_response(302)
+                self.send_header("Location", "/login?next=" + _q(self.path, safe=""))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+            else:
+                self.send(401, b"", "text/plain")
+            return True
+
+        def restore_backup(self):
+            """Body: the backup zip itself, or JSON {"name": one in <program>/backups}"""
+            import backup as bk
+            import tempfile
+            if app.fetch.running() or app.sprite_job.running():
+                return self.json(409, {"error": "Wait until fetch / sprite vectorizing has finished."})
+            n = int(self.headers.get("Content-Length") or 0)
+            tmp = None
+            try:
+                if (self.headers.get("Content-Type") or "").startswith("application/json"):
+                    name = os.path.basename(json.loads(self.rfile.read(n) or b"{}").get("name") or "")
+                    src = app.bk_find(name)
+                    if not src:
+                        return self.json(404, {"error": "No such backup."})
+                else:
+                    fd, tmp = tempfile.mkstemp(suffix=".zip", dir=str(app.cache.root))
+                    with os.fdopen(fd, "wb") as out:
+                        left = n
+                        while left > 0:
+                            chunk = self.rfile.read(min(1 << 20, left))
+                            if not chunk:
+                                break
+                            out.write(chunk)
+                            left -= len(chunk)
+                    src = Path(tmp)
+                    bk.make(app.cache.root, HERE, VERSION, full=False, label="before-restore", out_dir=app.bk_dir())   # just in case
+                res = bk.restore(src, app.cache.root, HERE)
+            except (ValueError, __import__("zipfile").BadZipFile) as e:
+                return self.json(400, {"error": str(e)})
+            except Exception as e:
+                return self.json(500, {"error": f"Restore failed: {e}"})
+            finally:
+                if tmp:
+                    Path(tmp).unlink(missing_ok=True)
+            log(f"Restored {res['restored']} files from a backup made {res['created']} (version {res['from_version']})")
+            res["restartable"] = os.environ.get("MC_LOOP") == "1"
+            return self.json(200, res)
+
+        def device_cookie(self, token):
+            return {"Set-Cookie": f"{au.COOKIE}={token}; Max-Age={au.COOKIE_AGE}; Path=/; HttpOnly; SameSite=Lax"}
+
+        def auth_post(self, path, data):
+            ip = self.client_address[0]
+            if path == "/api/login":
+                if not gate.enabled:
+                    return self.json(200, {"ok": True})
+                w = gate.wait_left(ip)
+                if w:
+                    return self.json(429, {"error": f"Too many wrong passwords. Try again in {w} s", "wait": w})
+                if not gate.check_password(data.get("password")):
+                    gate.failed(ip)
+                    w = gate.wait_left(ip)
+                    return self.json(403, {"error": "Wrong password" + (f". Wait {w} s before trying again" if w else "")})
+                gate.succeeded(ip)
+                tok = gate.add_device(data.get("name"), self.headers.get("User-Agent"), ip)
+                log(f"Device signed in: {au.device_name(self.headers.get('User-Agent'))} from {ip}")
+                return self.json(200, {"ok": True}, self.device_cookie(tok))
+            if path == "/api/auth/password":
+                pw = data.get("password") or ""
+                if gate.enabled and not self.local and not gate.check_password(data.get("current")):
+                    gate.failed(ip)
+                    return self.json(403, {"error": "The current password is wrong"})
+                if len(pw) < au.MIN_LEN:
+                    return self.json(400, {"error": f"Use at least {au.MIN_LEN} characters"})
+                gate.set_password(pw)
+                hdr = None
+                if not self.local:   # keep the device that set it signed in
+                    tok = gate.add_device(data.get("name"), self.headers.get("User-Agent"), ip)
+                    hdr = self.device_cookie(tok)
+                    self.dev = gate.device(tok)
+                log("Password set; all other devices must sign in again")
+                return self.json(200, gate.status(self.dev, self.local), hdr)
+            if path == "/api/auth/off":
+                if gate.enabled and not self.local and not gate.check_password(data.get("current")):
+                    gate.failed(ip)
+                    return self.json(403, {"error": "The current password is wrong"})
+                gate.clear_password()
+                log("Password removed")
+                return self.json(200, gate.status(None, self.local))
+            if path == "/api/auth/revoke":
+                gate.revoke(str(data.get("id") or ""))
+                return self.json(200, gate.status(self.dev, self.local))
+            if path == "/api/auth/rename":
+                gate.rename(str(data.get("id") or ""), data.get("name"))
+                return self.json(200, gate.status(self.dev, self.local))
+            return self.json(404, {"error": "not found"})
+
+        def body(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            return json.loads(self.rfile.read(n) or b"{}")
+
+        def do_GET(self):
+            path = unquote(urlparse(self.path).path)
+            if self.blocked(path):
+                return
+            if path == "/login":
+                if not gate.enabled or self.local or self.dev:
+                    nxt = (parse_qs(urlparse(self.path).query).get("next") or ["/"])[0]
+                    self.send_response(302)
+                    self.send_header("Location", nxt if nxt.startswith("/") and not nxt.startswith("//") else "/")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                return self.send(200, (HERE / "login.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/auth":
+                return self.json(200, gate.status(self.dev, self.local))
+            if path == "/api/version":
+                return self.json(200, {"version": VERSION})
+            if path == "/api/auto":
+                return self.json(200, app.auto.status())
+            if path == "/api/backup/status":   # a backup being saved on the PC
+                return self.json(200, app.bk_job or {})
+            if path == "/api/backup/list":
+                d = app.bk_dir()
+                fs = {}
+                for dd in (d, HERE / "backups"):   # the chosen folder, plus older ones left in the program's folder
+                    if dd.is_dir():
+                        for f in dd.glob("marker-cluster-backup-*.zip"):
+                            fs.setdefault(f.name, f)
+                items = [{"name": f.name, "size": f.stat().st_size, "t": time.strftime("%Y-%m-%d %H:%M", time.localtime(f.stat().st_mtime)),
+                          "folder": str(f.parent)} for f in sorted(fs.values(), key=lambda f: f.stat().st_mtime, reverse=True)]
+                return self.json(200, {"backups": items, "folder": str(d), "chosen": app.backup_dir, "default": str(HERE / "backups")})
+            if path == "/api/backup/download":
+                import backup as bk
+                q = parse_qs(urlparse(self.path).query)
+                name = (q.get("name") or [""])[0]
+                if name:   # one that is already there
+                    f = app.bk_find(name)
+                    if not f:
+                        return self.send(404, b"")
+                else:
+                    try:
+                        f = bk.make(app.cache.root, HERE, VERSION, full=(q.get("full") or ["0"])[0] == "1")
+                    except Exception as e:
+                        return self.json(500, {"error": f"Could not make the backup: {e}"})
+                return self.send_ranged(f, "application/zip", filename=f.name)
+            if path == "/api/visage":
+                return self.json(200, app.visage.status())
+            if path == "/api/visage/job":
+                st = app.visage.get((parse_qs(urlparse(self.path).query).get("id") or [""])[0])
+                return self.json(200, {"job": st})
+            if path in ("/", "/index.html"):
+                return self.send(200, index_path.read_bytes(), "text/html; charset=utf-8")
+            if path in ("/text", "/text.html") and (HERE / "text.html").exists():
+                return self.send(200, (HERE / "text.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/text/state":
+                import importlib.util
+                import text_embed as te
+                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                return self.json(200, {
+                    "models": te.TEXT_MODELS, "built": te.built_models(app.cache.root),
+                    "preferred": te.preferred_model(app.cache.root),
+                    "ruri_ready": importlib.util.find_spec("sentence_transformers") is not None,
+                    "scenes": read_json(te.text_root(app.cache.root) / "scenes.json", []),
+                    "job": app.text_job.status(), "stash_url": public, "stream_key": app.args.api_key or ""})
+            if path in ("/performers", "/performers.html") and (HERE / "performers.html").exists():
+                return self.send(200, (HERE / "performers.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/perf/sets":
+                return self.json(200, {"sets": app.perf_sets_light()})
+            if path == "/api/perf/sets/members":
+                sid = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
+                ms = app.perf_set_members(sid) if sid else None
+                return self.json(200, {"members": sorted(ms) if ms else []})
+            if path == "/api/perf/state":
+                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                base = {"stash_url": public, "stream_key": app.args.api_key or "", "image_model": app.cache.model}
+                try:
+                    app.reload_if_changed()
+                    idx = app.perf_idx()
+                except Exception as e:
+                    return self.json(200, {**base, "error": str(e), "performers": []})
+                import performers as pf
+                return self.json(200, {**base, "performers": app.perf_listing(idx), "views": idx.available(),
+                                       "weights": {**pf.DEFAULT_WEIGHTS, **(app.perf_weights or {})},
+                                       "default_weights": pf.DEFAULT_WEIGHTS, "text_model": idx.text_model, "built": idx.built,
+                                       "look_parts": [x for x in ("markers", "sprites") if x in idx.views],
+                                       "sets": pf.load_sets(app.cache.root)["sets"]})
+            if path in ("/sprites", "/sprites.html") and (HERE / "sprites.html").exists():
+                return self.send(200, (HERE / "sprites.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/sprites/state":
+                import sprites as sp
+                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                data = read_json(sp.root(app.cache.root) / "scenes.json", {})
+                index, speed = sp.status(app.cache.root, app.cache.model, app.cache.pretrained)
+                st = {sid: ("missing" if v.get("missing") else "done") for sid, v in index.items()}
+                frames = {sid: v.get("n") for sid, v in index.items() if v.get("n")}
+                return self.json(200, {"scenes": data.get("scenes", []), "has_play": data.get("has_play", True),
+                                       "fetched": data.get("fetched"), "status": st, "frames": frames, "speed": speed,
+                                       "model": app.cache.model, "pretrained": app.cache.pretrained,
+                                       "job": app.sprite_job.status(), "stash_url": public, "stream_key": app.args.api_key or ""})
+            if path in ("/find", "/find.html") and (HERE / "find.html").exists():
+                return self.send(200, (HERE / "find.html").read_bytes(), "text/html; charset=utf-8")
+            if path in ("/help", "/help.html") and (HERE / "help.html").exists():
+                import re as _re
+                def _ver(mo):   # each picture's file time in its address, so a phone never shows a cached older screenshot
+                    f = HERE / "help_img" / mo.group(1)
+                    return f"/help_img/{mo.group(1)}?v={int(f.stat().st_mtime) if f.exists() else 0}\""
+                page = _re.sub(r'/help_img/([A-Za-z0-9_.-]+\.jpg)"', _ver, (HERE / "help.html").read_text(encoding="utf-8"))
+                return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            if path.startswith("/help_img/"):
+                f = HERE / "help_img" / os.path.basename(path)
+                if f.suffix == ".jpg" and f.exists():
+                    return self.send(200, f.read_bytes(), "image/jpeg", cache=True)
+                return self.send(404, b"")
+            if path == "/api/state":
+                app.reload_if_changed()
+                return self.json(200, app.state())
+            if path == "/api/fetch/status":
+                return self.json(200, app.fetch.status())
+            if path.startswith("/preview/") or path.startswith("/tpreview/"):   # the marker's preview from Stash (webp animation or mp4 video), kept on disk;
+                # /tpreview/ (thumbnails in the Markers list): Marker Clusters' own tiny video when made
+                name = os.path.basename(path)
+                mid, ext = (name.rsplit(".", 1) + [""])[:2]
+                if ext not in ("webp", "mp4"):
+                    return self.send(404, b"")
+                f = app.cache.root / "previews" / f"{mid}.{ext}"
+                mp = getattr(app, "mcprev", None)
+                if ext == "mp4" and mp and mp.has(mid) and path.startswith("/tpreview/"):
+                    return self.send_ranged(mp.path(mid), "video/mp4")   # Marker Clusters' own tiny thumbnail video
+                if not f.exists():
+                    m = next((x for x in app.markers if x["id"] == mid), None)
+                    if m is None or m.get("deleted") or not m.get("preview"):
+                        return self.send(404, b"")
+                    url = m["preview"]
+                    if ext == "mp4":   # Stash serves the video preview next to the webp: .../scene_marker/<id>/stream
+                        url = url.rsplit("/", 1)[0] + "/stream"
+                    try:
+                        data = Stash(app.args.stash_url, app.args.api_key).get_bytes(url)
+                    except Exception:
+                        data = None
+                    ok = data and (data[:4] == b"RIFF" if ext == "webp" else data[4:8] == b"ftyp")
+                    if not ok:   # missing preview (not generated in Stash)
+                        return self.send(404, b"")
+                    f.parent.mkdir(exist_ok=True)
+                    tmp = f.with_suffix(".tmp" + ext)
+                    tmp.write_bytes(data)
+                    os.replace(tmp, f)
+                    app.trim_previews()
+                if ext == "mp4":
+                    fname = None
+                    if "dl=1" in (urlparse(self.path).query or ""):
+                        m = next((x for x in app.markers if x["id"] == mid), None)
+                        fname = app.download_name(m, " preview") if m else f"m{mid} preview.mp4"
+                    return self.send_ranged(f, "video/mp4", fname)
+                return self.send(200, f.read_bytes(), "image/webp", cache=True)
+            if path in ("/battle", "/battle.html") and (HERE / "battle.html").exists():
+                return self.send(200, (HERE / "battle.html").read_bytes(), "text/html; charset=utf-8")
+            if path in ("/pairing", "/pairing.html") and (HERE / "pairing.html").exists():
+                return self.send(200, (HERE / "pairing.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/pairing/tags":
+                tgt = (parse_qs(urlparse(self.path).query).get("target") or ["markers"])[0]
+                return self.json(200, {**app.pairing_tags("scenes" if tgt == "scenes" else "markers"),
+                                       "allow_write": app.allow_write, "perf_sets": app.perf_sets_light(),
+                                       "weights": __import__("pairing").DEFAULT_W,
+                                       "version": {"running": VERSION, "files": disk_version()},
+                                       "sets": [{"id": x["id"], "name": x["name"], "count": len(x.get("pos", []))}
+                                                for x in app.sets["sets"]]})
+            if path in ("/scenes", "/scenes.html") and (HERE / "scenes.html").exists():
+                return self.send(200, (HERE / "scenes.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/scenes/state":
+                return self.json(200, app.scenes_state())
+            if path.startswith("/shot/"):   # scene screenshot, small
+                sid = os.path.basename(path).rsplit(".", 1)[0]
+                data = app.scene_shot(sid)
+                return self.send(200, data, "image/jpeg", cache=True) if data else self.send(404, b"")
+            if path in ("/scene", "/scene.html") and (HERE / "scene.html").exists():
+                return self.send(200, (HERE / "scene.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/scene_frames":
+                sid = (parse_qs(urlparse(self.path).query).get("id") or [""])[0]
+                try:
+                    out = app.scene_frames(sid)
+                except Exception as e:
+                    return self.json(502, {"error": f"Could not read the scene from Stash: {e}"})
+                if out is None:
+                    return self.json(404, {"error": "Scene not found in Stash."})
+                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                return self.json(200, {**out, "stash_url": public, "player": app.player,
+                                       "stream_key": app.args.api_key or ""})
+            if path.startswith("/sprite/"):   # the scene's sprite sheet, fetched from Stash
+                sid = os.path.basename(path).rsplit(".", 1)[0]
+                try:
+                    q = "query($id: ID!) { findScene(id: $id) { paths { sprite } } }"
+                    sc = Stash(app.args.stash_url, app.args.api_key).gql(q, {"id": sid})["findScene"] or {}
+                    url = (sc.get("paths") or {}).get("sprite")
+                    data = Stash(app.args.stash_url, app.args.api_key).get_bytes(url) if url else None
+                except Exception:
+                    data = None
+                if not data:
+                    return self.send(404, b"")
+                self.send_response(200)   # the page adds ?v=<version>; kept for an hour in case Stash regenerates it identically named
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "max-age=3600")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if path.startswith("/clip/"):   # original-quality cut of the marker, for download
+                mid = os.path.basename(path).rsplit(".", 1)[0]
+                m = next((x for x in app.markers if x["id"] == mid), None)
+                if m is None or m.get("deleted"):
+                    return self.send(404, b"Marker not found", "text/plain")
+                wm = "wm=1" in (urlparse(self.path).query or "")
+                with app.__dict__.setdefault("_clip_lock", threading.Lock()):   # one cut at a time
+                    t0 = time.time()
+                    f, err = app.cut_clip(m, wm=wm)
+                if err:
+                    log(f"Clip m{mid}: {err}")
+                    return self.send(500, err.encode(), "text/plain; charset=utf-8")
+                if wm and time.time() - t0 > 1:
+                    log(f"Watermarked clip m{mid}: {time.time() - t0:.1f}s")
+                return self.send_ranged(f, "video/mp4", app.download_name(m, " wm" if wm else ""))
+            if path.startswith("/thumbs/"):
+                name = os.path.basename(path)
+                f = app.cache.thumbs / name
+                if f.suffix == ".jpg" and f.exists():
+                    return self.send(200, f.read_bytes(), "image/jpeg", cache=True)
+                return self.send(404, b"")
+            self.send(404, b"not found", "text/plain")
+
+        def do_POST(self):
+            path = urlparse(self.path).path
+            if self.blocked(path):
+                return
+            if path == "/api/backup/restore":
+                return self.restore_backup()
+            try:
+                data = self.body()
+            except Exception:
+                return self.json(400, {"error": "bad json"})
+            if path == "/api/login" or path.startswith("/api/auth/"):
+                return self.auth_post(path, data)
+            if path == "/api/hook":   # from the Marker Clusters plugin in Stash
+                app.auto.hook(data)
+                return self.json(200, {"ok": True})
+            if path.startswith("/api/pairing/"):
+                import pairing as pr
+                tgt = "scenes" if data.get("target") == "scenes" else "markers"
+                tags = [str(t) for t in data.get("tags") or []][:3]
+                if not tags:
+                    return self.json(400, {"error": "Choose a tag first."})
+                if path == "/api/pairing/recommend":
+                    W = pr.weights(data.get("weights"))
+                    try:
+                        alpha = max(0.25, min(4.0, float(data.get("text_strength") or 1.0)))
+                        return self.json(200, app.pairing_recommend(tgt, tags, W, data.get("filter"),
+                                                                    data.get("text") or "", alpha,
+                                                                    bool(data.get("show_dismissed"))))
+                    except RuntimeError as e:
+                        return self.json(400, {"error": str(e)})
+                if path == "/api/pairing/dismiss":
+                    n = pr.Dismissed(app.cache.root).change(tgt, tags, data.get("ids") or [], undo=bool(data.get("undo")))
+                    return self.json(200, {"dismissed": n})
+                if path == "/api/pairing/save":
+                    if not app.allow_write:
+                        return self.json(403, {"error": "Tag editing is off (Settings → Tag editing)."})
+                    ids = [str(i) for i in data.get("ids") or []]
+                    if not ids or len(ids) > 2000:
+                        return self.json(400, {"error": "Pick 1 to 2000 items."})
+                    out = []
+                    try:
+                        for t in tags:
+                            fn = app.edit_scene_tag if tgt == "scenes" else app.edit_marker_tag
+                            res, err = fn(ids, t, log_label="Missing tags")
+                            if err:
+                                return self.json(409, {"error": err, "done": out})
+                            out.append({"tag": t, "changed": len(res["changed"]), "unchanged": len(res["unchanged"]),
+                                        "failed": len(res["failed"]), "edit": (res.get("edit") or {}).get("id")})
+                    except Exception as e:
+                        return self.json(502, {"error": f"Stash refused the change: {e}", "done": out})
+                    log(f"Missing tags: {tgt} {', '.join(app.tag_name(t) for t in tags)}: "
+                        + ", ".join(f"{o['changed']} changed" for o in out))
+                    return self.json(200, {"done": out})
+                return self.json(404, {"error": "not found"})
+            if path == "/api/backup/dir":   # choose the backup folder on the PC ("" = the program's own backups folder)
+                raw = str(data.get("dir") or "").strip().strip('"')
+                if raw:
+                    d = Path(os.path.expandvars(os.path.expanduser(raw)))
+                    if not d.is_absolute():
+                        return self.json(400, {"error": "Give the full path of a folder on the PC (for example D:\\Backups\\Marker Clusters)."})
+                    try:
+                        d.mkdir(parents=True, exist_ok=True)
+                        t = d / ".mc-write-test"
+                        t.write_text("ok"); t.unlink()
+                    except OSError as e:
+                        return self.json(400, {"error": f"Can't write to {d}: {e}"})
+                    raw = str(d)
+                app.backup_dir = raw
+                app.save_ui()
+                return self.json(200, {"folder": str(app.bk_dir()), "chosen": raw})
+            if path == "/api/backup/save":   # make a backup in <program>/backups on the PC (no download), in the background
+                job = app.bk_job or {}
+                if job.get("running"):
+                    return self.json(409, {"error": "A backup is already being made."})
+                full = bool(data.get("full"))
+                app.bk_job = {"running": True, "full": full, "started": time.strftime("%H:%M:%S")}
+
+                def work():
+                    import backup as bk
+                    t0 = time.time()
+                    try:
+                        f = bk.make(app.cache.root, HERE, VERSION, full=full, out_dir=app.bk_dir())
+                        app.bk_job = {"running": False, "full": full, "name": f.name, "folder": str(f.parent),
+                                      "size": f.stat().st_size, "secs": round(time.time() - t0)}
+                        log(f"Backup saved: {f}")
+                    except Exception as e:
+                        app.bk_job = {"running": False, "full": full, "error": str(e)}
+                threading.Thread(target=work, daemon=True, name="backup").start()
+                return self.json(200, app.bk_job)
+            if path == "/api/backup/restore":
+                return self.json(400, {"error": "Send the zip file itself"})
+            if path.startswith("/api/visage/"):
+                v = app.visage
+                try:
+                    if path == "/api/visage/settings":
+                        v.save(data.get("kind") or "", data.get("url") or "")
+                        return self.json(200, v.status())
+                    if path == "/api/visage/test":
+                        be = v.backend()
+                        err = be.check() if be else "Choose a backend first."
+                        return self.json(200, {"ok": err is None, "error": err, "desc": be.desc if be else ""})
+                    if path == "/api/visage/start":
+                        return self.json(200, {"job": v.start(data.get("id"))})
+                    if path == "/api/visage/cancel":
+                        v.cancel(data.get("id"))
+                        return self.json(200, {"ok": True})
+                except Exception as e:
+                    return self.json(400, {"error": str(e)})
+                return self.json(404, {"error": "not found"})
+            if path == "/api/auto/opts":
+                app.auto.set_opts(data)
+                return self.json(200, app.auto.status())
+            if path == "/api/ignored":
+                # Changes only (add / remove), never the whole list: a page left open in another tab (with an older
+                # list) must not overwrite what was ignored since. The whole list is refused (an older page).
+                if "ignored" in data and not ("add" in data or "remove" in data):
+                    return self.json(409, {"error": "This page is out of date: reload it, then change the tags again.",
+                                           "ignored": sorted(app.ignored)})
+                before = set(app.ignored)
+                app.ignored |= {str(x) for x in data.get("add") or []}
+                app.ignored -= {str(x) for x in data.get("remove") or []}
+                if app.ignored == before:
+                    return self.json(200, {"ok": True, "ignored": sorted(app.ignored)})
+                app.save_ui()
+                return self.json(200, {"ok": True, "ignored": sorted(app.ignored)})
+            if path == "/api/cluster":
+                if not app.lock.acquire(blocking=False):
+                    return self.json(409, {"error": "Clustering is already running"})
+                try:
+                    # ("ignored" sent by a page is not taken: the server's list is the one kept; see /api/ignored)
+                    app.params = {**DEFAULT_PARAMS, **app.params, **(data.get("params") or {})}
+                    app.save_ui()
+                    reloaded = app.reload_if_changed()
+                    t = time.time()
+                    res = cluster(app.markers, app.emb_ids, app.emb_vecs, app.ignored, app.params, app.exclude(), app.flips)
+                    res["stats"]["timings"]["total"] = round(time.time() - t, 2)
+                    emb = set(app.emb_ids)   # "excluded" counted Hidden ones too: show them apart
+                    nh = len(app.hidden() & emb)
+                    res["stats"]["excluded_hidden"] = nh
+                    res["stats"]["excluded_blank"] = max(0, res["stats"].get("excluded_blank", 0) - nh)
+                    res["reloaded"] = reloaded
+                    app.result = res
+                    write_json(app.cache.model_dir / "result.json", res)
+                    return self.json(200, res)
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+                finally:
+                    app.lock.release()
+            if path == "/api/find":
+                import sprites as sp
+                try:
+                    app.reload_if_changed()
+                    src = data.get("source") or {}
+                    by_id = {m["id"]: m for m in app.markers}
+                    pos, neg, name = [], [], None
+                    if src.get("type") == "auto":
+                        cl = next((c for c in (app.result or {}).get("clusters", []) if c["label"] == int(src.get("label", -99))), None)
+                        if not cl:
+                            return self.json(400, {"error": "That auto cluster no longer exists. Re-open it from the Auto tab."})
+                        names = ", ".join(t["name"] for t in cl["tags"][:3])
+                        rank = [c["label"] for c in app.result["clusters"]].index(cl["label"]) + 1
+                        name = ("Unclustered" if cl["label"] == -1 else f"Auto #{rank}") + (f" · {names}" if names else "")
+                        pos = cl["members"]
+                    elif src.get("type") in ("marker", "examples"):
+                        pos = [str(src.get("id"))] if src.get("type") == "marker" else [str(x) for x in src.get("pos", [])]
+                        neg = [] if src.get("type") == "marker" else [str(x) for x in src.get("neg", [])]
+                        name = "Marker #" + pos[0] if src.get("type") == "marker" else str(src.get("name") or "Search examples")[:160]
+                    elif src.get("type") == "custom":
+                        sid = src.get("id")
+                        st = next((x for x in app.sets["sets"] if x["id"] == sid), None) if sid else None
+                        pos = (st or app.explore).get("pos", [])
+                        neg = (st or app.explore).get("neg", [])
+                        name = f"Custom #{st['id']} {st['name']}" if st else "Custom (unsaved)"
+                    flip = bool(data.get("flip"))
+                    Q = QF = N = NF = None
+                    if name:   # Hidden markers are not used as examples
+                        hid = app.hidden()
+                        pos = [x for x in pos if str(x) not in hid]
+                        neg = [x for x in neg if str(x) not in hid]
+                        Q, QF = app.member_vectors(pos, flip)
+                        if Q is None:
+                            return self.json(400, {"error": "The cluster has no members with image vectors."})
+                        N, NF = app.member_vectors(neg, flip)
+                    idx = app.sprite_idx()
+                    if not len(idx.V):
+                        return self.json(400, {"error": "No sprite vectors for this image model yet. Vectorize some scenes on the Sprites page."})
+                    # Add temporary sprite examples without creating Stash markers or changing saved sets.
+                    sprite_examples = data.get("sprite_examples") or []
+                    if not isinstance(sprite_examples, list) or len(sprite_examples) > 64:
+                        return self.json(400, {"error": "Choose at most 64 sprite examples."})
+                    example_scenes = set()
+                    if sprite_examples:
+                        first = idx.scene_bounds()
+                        scene_pos = {sid: i for i, sid in enumerate(idx.scene_ids)}
+                        extra, seen_examples = [], set()
+                        for e in sprite_examples:
+                            sid, frame = str(e.get("scene_id")), int(e.get("frame", -1))
+                            si = scene_pos.get(sid)
+                            if si is None or not 0 <= frame < first[si+1]-first[si]:
+                                return self.json(400, {"error": "A sprite example is no longer indexed. Clear examples and search again."})
+                            row = int(first[si]+frame)
+                            if abs(float(idx.t[row])-float(e.get("t", -999))) > 0.1:
+                                return self.json(400, {"error": "Sprite timing changed. Clear examples and search again."})
+                            if (sid, frame) in seen_examples: continue
+                            seen_examples.add((sid, frame)); example_scenes.add(sid); extra.append(idx.V[row])
+                        E = np.asarray(extra, dtype=np.float32)
+                        if QF is not None: QF = np.concatenate([QF, np.repeat(E[:,None,:],3,axis=1)])
+                        Q = E if Q is None else np.concatenate([Q,E])
+                        if name is None: name = "Selected sprite frames"
+                    t = time.time()
+                    scenes = {x["id"]: x for x in read_json(sp.root(app.cache.root) / "scenes.json", {}).get("scenes", [])}
+
+                    exclude = {by_id[m]["scene_id"] for m in pos if m in by_id} if (name and data.get("hide_member_scenes", True)) else set()
+                    if data.get("hide_member_scenes", True): exclude |= example_scenes
+                    fl = text_filter(data.get("filter", ""))
+                    if fl:   # filter by performer, title, studio, file name, then take the top
+                        exclude |= {sid for sid in idx.scene_ids
+                                    if not fl(norm_text(" ".join([scenes.get(sid, {}).get("title", ""), scenes.get(sid, {}).get("studio", ""),
+                                                                   scenes.get(sid, {}).get("file", "")] + scenes.get(sid, {}).get("performers", []))))}
+                    ps = app.perf_set_members(data.get("perf_set"))
+                    if ps is not None:   # performer set: only scenes with any member
+                        import performers as pf
+                        sp_ids = pf.scene_performer_ids(app.cache.root)
+                        exclude |= {sid for sid in idx.scene_ids if not (sp_ids.get(sid, set()) & ps)}
+                    k = max(1, min(27000, int(data.get("k", 60))))
+                    offset = max(0, int(data.get("offset", 0)))
+                    per_scene = max(1, min(20, int(data.get("per_scene", 3))))
+                    text_q = (data.get("text") or "").strip()
+                    tm = app.best_text_model() if text_q else None
+                    if tm:
+                        import text_embed as te
+                        text_rev = file_rev(te.model_dir(app.cache.root, tm) / "vectors.npz")
+                    else: text_rev = None
+                    # Hash query vectors, not all library vectors. Include effective exclusions and data revisions.
+                    qhash = hashlib.sha256()
+                    for v in (Q,QF,N,NF):
+                        qhash.update(str(None if v is None else v.shape).encode())
+                        if v is not None: qhash.update(np.ascontiguousarray(v).tobytes())
+                    key = (app._sprite_key, app.loaded_mtimes, file_rev(sp.root(app.cache.root) / "scenes.json"),
+                           qhash.hexdigest(), tuple(sorted(exclude)), text_q, tm, text_rev,
+                           float(data.get("text_weight",1.0)), data.get("match","mean"), per_scene)
+                    with find_cache_lock:
+                        cached = find_cache.get(key)
+                        if cached is not None: find_cache.move_to_end(key)
+                    hit = cached is not None
+                    if hit:
+                        segs, tmodel, no_text = cached
+                    else:
+                        # text closeness (per scene), using the best text model available
+                        text_q = (data.get("text") or "").strip()
+                        tscore, tmodel, no_text = None, None, 0
+                        if text_q:
+                            tmodel = app.best_text_model()
+                            if not tmodel:
+                                return self.json(400, {"error": "No text vectors yet. Build them on the Text similarity page."})
+                            tidx = app.text_idx(tmodel)
+                            V, H = tidx.field("both")
+                            qv = tidx.encoder().encode([text_q])[0]
+                            ts = V @ qv
+                            tscore = {sid: float(ts[i]) for sid, i in tidx.pos.items() if H[i]}
+                            no_text = sum(1 for sid in idx.scene_ids if sid not in tscore)
+
+                        alpha = float(data.get("text_weight", 1.0))
+                        if Q is not None:
+                            score = idx.score(Q, QF, N, NF, match=data.get("match", "mean"), exclude_scenes=exclude)
+                            img = score if tscore is not None else None
+                            if tscore is not None:
+                                # image closeness × text closeness^strength (negatives become 0; scenes without text get 0)
+                                text_factors = np.array([max(tscore.get(sid, 0.0), 0.0) ** alpha for sid in idx.scene_ids], np.float32)
+                                score = np.maximum(score, 0) * text_factors[idx.scene]
+                            segs = idx.segments(score, k=4000, per_scene=per_scene, exclude_scenes=exclude)
+                            if tscore is not None:   # also return the breakdown (image, text)
+                                first = idx.scene_bounds()[:-1]   # position of each scene's first frame
+                                spos = {sid: k_ for k_, sid in enumerate(idx.scene_ids)}
+                                for g in segs:
+                                    g["img"] = round(float(img[first[spos[g["scene_id"]]] + g["frame"]]), 3)
+                                    g["text"] = round(tscore.get(g["scene_id"], 0.0), 3)
+                        else:
+                            if tscore is not None:
+                                order = sorted((sid for sid in idx.scene_ids if sid in tscore), key=lambda x: -tscore[x])
+                            else:   # filter only: newest added first
+                                order = sorted(idx.scene_ids, key=lambda x: scenes.get(x, {}).get("added", ""), reverse=True)
+                            segs = sp.scene_results(idx, order, k=len(idx.scene_ids), exclude_scenes=exclude, scores=tscore)
+                            for g in segs:
+                                if tscore is not None:
+                                    g["text"] = g["score"]
+                        with find_cache_lock:
+                            find_cache[key] = (segs, tmodel, no_text)
+                            find_cache.move_to_end(key)
+                            while len(find_cache) > 4: find_cache.popitem(last=False)
+                    total = len(segs)
+                    # Decorate just this page; do not modify the cached raw rows.
+                    segs = [dict(g) for g in segs[offset:offset+k]]
+                    sec = round(time.time() - t, 2)
+                    for g in segs:
+                        sc = scenes.get(g["scene_id"], {})
+                        g.update({"title": sc.get("title") or sc.get("file") or g["scene_id"], "studio": sc.get("studio", ""),
+                                  "performers": sc.get("performers", []), "dur": sc.get("dur", 0), "added": sc.get("added", ""),
+                                  "markers": sc.get("markers", 0), "sprite": sc.get("sprite", "")})
+                        try:
+                            cues = app.vtt_cues(sc) if sc else []
+                            if g["frame"] < len(cues):
+                                g["xywh"] = list(cues[g["frame"]][2:6])
+                        except Exception:
+                            pass
+                    public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                    return self.json(200, {"name": name, "members": int(len(Q)) if Q is not None else 0,
+                                           "excluded": int(len(N)) if N is not None else 0,
+                                           "frames": int(len(idx.V)), "scenes": len(idx.scene_ids), "sec": sec,
+                                           "segments": segs, "total": total, "offset": offset, "cached": hit, "flips": len(app.flips[0]), "stash_url": public,
+                                           "text_model": tmodel, "no_text": no_text,
+                                           "stream_key": app.args.api_key or "", "player": app.player})
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+            if path.startswith("/api/sprites/"):
+                import sprites as sp
+                try:
+                    if path == "/api/sprites/refresh":
+                        sp.cmd_scenes(argparse.Namespace(stash_url=app.args.stash_url, api_key=app.args.api_key,
+                                                         cache_dir=str(app.cache.root)))
+                        return self.json(200, {"ok": True})
+                    if path == "/api/sprites/build":
+                        if app.sprite_job.running():
+                            return self.json(409, {"error": "Already running"})
+                        ids = [str(x) for x in data.get("ids", [])]
+                        if not ids:
+                            return self.json(400, {"error": "No scenes selected"})
+                        q = sp.root(app.cache.root) / "queue.json"
+                        write_json(q, ids)
+                        prefix = (json.loads(os.environ["MARKER_CLUSTER_SPRITE_CMD"]) if os.environ.get("MARKER_CLUSTER_SPRITE_CMD")
+                                  else [sys.executable, str(HERE / "sprites.py")])
+                        cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "build",
+                                        "--ids-file", str(q), "--model", app.cache.model, "--pretrained", app.cache.pretrained]
+                        if data.get("force"):
+                            cmd.append("--force")
+                        app.sprite_job.start_cmd(app, cmd, {"count": len(ids), "force": bool(data.get("force"))})
+                        return self.json(200, app.sprite_job.status())
+                    if path == "/api/sprites/stop":
+                        if app.sprite_job.running():
+                            app.sprite_job.proc.terminate()
+                        return self.json(200, {"ok": True})
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+                return self.json(404, {"error": "not found"})
+            if path.startswith("/api/perf/"):
+                import performers as pf
+                try:
+                    if path == "/api/perf/build":
+                        a = argparse.Namespace(stash_url=app.args.stash_url, api_key=app.args.api_key,
+                                               cache_dir=str(app.cache.root))
+                        pf.cmd_build(a)
+                        return self.json(200, {"ok": True})
+                    if path == "/api/perf/sets/save":
+                        cur, sets = pf.save_set(app.cache.root, data)
+                        return self.json(200, {"set": cur, "sets": sets})
+                    if path == "/api/perf/sets/delete":
+                        return self.json(200, {"sets": pf.delete_set(app.cache.root, data.get("id"))})
+                    if path == "/api/perf/weights":
+                        app.perf_weights = {k: float(v) for k, v in (data.get("weights") or {}).items() if k in pf.WEIGHT_KEYS}
+                        app.save_ui()
+                        return self.json(200, {"ok": True})
+                    idx = app.perf_idx()
+                    w = {**pf.DEFAULT_WEIGHTS, **(app.perf_weights or {}), **(data.get("weights") or {})}
+                    if path == "/api/perf/similar":
+                        return self.json(200, {"results": idx.similar(str(data.get("id")), w, int(data.get("k", 40)))})
+                    if path == "/api/perf/suggest":
+                        return self.json(200, {"results": idx.suggest(
+                            [str(x) for x in data.get("members", [])], [str(x) for x in data.get("excluded", [])], w,
+                            match=data.get("match", "mean"), k=int(data.get("k", 60)),
+                            unrated_only=bool(data.get("unrated_only")))})
+                    if path == "/api/perf/discover":
+                        return self.json(200, idx.discover(w, int(data.get("min_rating", 80))))
+                    if path == "/api/perf/groups":
+                        t = time.time()
+                        res = idx.groups(w, int(data.get("min_size", 5)), int(data.get("min_scenes", 2)))
+                        res["sec"] = round(time.time() - t, 1)
+                        return self.json(200, res)
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+                return self.json(404, {"error": "not found"})
+            if path.startswith("/api/text/"):
+                import text_embed as te
+                try:
+                    if path == "/api/text/build":
+                        import importlib.util
+                        mid = data.get("model", te.DEFAULT_MODEL)
+                        if mid != "tfidf" and importlib.util.find_spec("sentence_transformers") is None \
+                                and not os.environ.get("MARKER_CLUSTER_FAKE_TEXT"):
+                            return self.json(400, {"error": "This model needs extra packages. Run setup_text (.bat on Windows, .command on Mac) once, then Restart server."})
+                        if app.text_job.running():
+                            return self.json(409, {"error": "Already building"})
+                        prefix = (json.loads(os.environ["MARKER_CLUSTER_TEXT_CMD"]) if os.environ.get("MARKER_CLUSTER_TEXT_CMD")
+                                  else [sys.executable, str(HERE / "text_embed.py")])
+                        cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root),
+                                        "build", "--model", mid]
+                        app.text_job.start_cmd(app, cmd, {"model": mid})
+                        return self.json(200, app.text_job.status())
+                    if path == "/api/text/stop":
+                        if app.text_job.running():
+                            app.text_job.proc.terminate()
+                        return self.json(200, {"ok": True})
+                    idx = app.text_idx(data.get("model", te.DEFAULT_MODEL))
+                    f = data.get("field", "both")
+                    if path == "/api/text/search":
+                        return self.json(200, {"results": idx.search(data.get("q", ""), f, int(data.get("k", 50)))})
+                    if path == "/api/text/similar":
+                        return self.json(200, {"results": idx.similar(str(data.get("id")), f, int(data.get("k", 50)))})
+                    if path == "/api/text/check":
+                        scenes = read_json(te.text_root(app.cache.root) / "scenes.json", [])
+                        t = time.time()
+                        res = te.neighbor_check(idx, scenes, f)
+                        res["sec"] = round(time.time() - t, 2)
+                        return self.json(200, res)
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+                return self.json(404, {"error": "not found"})
+            if path == "/api/model":
+                m, pre = data.get("model"), data.get("pretrained")
+                if not any(x["model"] == m and x["pretrained"] == pre for x in app.cache.models()):
+                    return self.json(400, {"error": "No vectors for this model yet. Build them first."})
+                keep = (app.ignored, app.params, app.explore, app.player, app.perf_weights)
+                app.cache.set_model(m, pre)
+                app.reload()
+                app.ignored, app.params, app.explore, app.player, app.perf_weights = keep
+                app.result = None   # don't mix results from another model
+                app.save_ui()
+                log(f"Switched model: {m} / {pre} ({len(app.emb_ids)} embeddings)")
+                return self.json(200, {"ok": True})
+            if path == "/api/mcprev":   # Marker Clusters' own previews: status / turn auto on or off / make for all rated
+                mp = app.mcprev
+                if "auto" in data:
+                    app.mcprev_auto = bool(data["auto"]); app.save_ui()
+                if data.get("all"):
+                    rated = [k for k, v in app.meta.items() if v.get("rating") is not None]
+                    known = {m["id"] for m in app.markers if not m.get("deleted")}
+                    mp.enqueue([k for k in sorted(rated, key=lambda k: -(app.meta[k].get("rating") or 0)) if k in known])
+                return self.json(200, mp.status())
+            if path == "/api/clientlog":   # the phone page reports that it was reloaded unexpectedly (crash notes)
+                line = time.strftime("%Y-%m-%d %H:%M:%S ") + json.dumps({k: data.get(k) for k in list(data)[:20]}, ensure_ascii=False)[:1500]
+                with open(app.cache.root / "client.log", "a", encoding="utf-8") as f:
+                    f.write(line + "\n")
+                log("Page crash note: " + line[20:300])
+                return self.json(200, {"ok": True})
+            if path == "/api/battle":   # rating battles: one marker against rated ones
+                return self.json(*app.battle_data(str(data.get("id") or ""), str(data.get("pf") or "") or None))
+            if path in ("/api/battle/result", "/api/battle/undo"):   # one pick (or taking the last one back): all ratings again
+                if path == "/api/battle/result":
+                    if not data.get("a") or not data.get("b") or data.get("w") not in (0, 0.5, 1):
+                        return self.json(400, {"error": "bad result"})
+                    res, undone = app.battle_result(data["a"], data["b"], data["w"], data.get("promote")), None
+                else:
+                    undone, res = app.battle_undo()
+                return self.json(200, {"ok": True, "undone": undone,
+                                       "r": {k: [v[0], round(v[2], 3), v[3]] for k, v in res.items()}})
+            if path == "/api/marker/meta":
+                out, err = app.set_marker_meta(data.get("id"), {k: data[k] for k in ("rating", "performers") if k in data})
+                if err:
+                    return self.json(404, {"error": err})
+                return self.json(200, {"ok": True, "m": out})
+            if path == "/api/performers/all":
+                return self.json(200, {"performers": app.all_performers()})
+            if path == "/api/settings/preview":
+                app.preview_kind = "video" if data.get("kind") == "video" else "webp"
+                app.save_ui()
+                return self.json(200, {"ok": True, "preview_kind": app.preview_kind})
+            if path == "/api/settings/write":
+                app.allow_write = bool(data.get("on"))
+                app.save_ui()
+                return self.json(200, {"ok": True, "allow_write": app.allow_write})
+            if path == "/api/stash/tags":
+                if not app.allow_write:
+                    return self.json(403, {"error": "Tag editing is off (Settings → Tag editing)."})
+                try:
+                    return self.json(200, {"tags": app.stash_tags()})
+                except Exception as e:
+                    return self.json(502, {"error": f"Could not get tags from Stash: {e}"})
+            if path in ("/api/marker/add_tag", "/api/marker/tag_bulk", "/api/tag_edits/undo"):
+                if not app.allow_write:
+                    return self.json(403, {"error": "Tag editing is off (Settings → Tag editing)."})
+                try:
+                    if path == "/api/tag_edits/undo":
+                        res, err = app.undo_tag_edit(data.get("id"))
+                    else:
+                        ids = [data.get("id")] if path == "/api/marker/add_tag" else (data.get("ids") or [])
+                        if not ids or len(ids) > 2000:
+                            return self.json(400, {"error": "Pick 1 to 2000 markers."})
+                        res, err = app.edit_marker_tag(ids, data.get("tag"), remove=bool(data.get("remove")),
+                                                       log_label=data.get("label"))
+                except Exception as e:
+                    return self.json(502, {"error": f"Stash refused the change: {e}"})
+                if err:
+                    return self.json(409, {"error": err})
+                log(f"Tag edit {path.rsplit('/', 1)[-1]}: {len(res['changed'])} changed, {len(res['unchanged'])} unchanged,"
+                    f" {len(res['skipped'])} skipped, {len(res['failed'])} failed")
+                touched = set(res["changed"]) | set(res["unchanged"])
+                return self.json(200, {"ok": True, **res,
+                                       "g": {m["id"]: [t["id"] for t in m["tags"]] for m in app.markers if m["id"] in touched},
+                                       "tags": sorted(tag_index(app.markers).values(), key=lambda t: (-t["count"], -t["scount"]))})
+            if path == "/api/tag_edits":
+                return self.json(200, {"edits": list(reversed(app.tag_edits()["edits"][-30:]))})
+            if path == "/api/player":
+                app.player = {"mode": data.get("mode", "one"), "id": data.get("id", "infuse")}
+                app.save_ui()
+                return self.json(200, {"ok": True})
+            if path == "/api/explore":
+                ex = data or {}
+                app.explore = {"pos": [str(x) for x in ex.get("pos", [])],
+                               "neg": [str(x) for x in ex.get("neg", [])],
+                               "seen": [str(x) for x in ex.get("seen", [])],
+                               "mode": ex.get("mode", "image"),
+                               "match": ex.get("match", "mean"),
+                               "hide_same_scene": bool(ex.get("hide_same_scene", True)),
+                               "set_id": ex.get("set_id"),
+                               "flip": bool(ex.get("flip"))}
+                d = ex.get("draft") if ex.get("set_id") is not None else None   # the Unsaved cluster, kept while a saved one is open
+                if isinstance(d, dict):
+                    app.explore["draft"] = {k: [str(x) for x in d.get(k) or []] for k in ("pos", "neg", "seen")}
+                app.save_ui()
+                return self.json(200, {"ok": True})
+            if path == "/api/sets/save":
+                st = app.sets
+                sid = data.get("id")
+                now = time.strftime("%Y-%m-%d %H:%M:%S")
+                fields = {"name": (data.get("name") or "").strip(),
+                          "pos": [str(x) for x in data.get("pos", [])],
+                          "neg": [str(x) for x in data.get("neg", [])],
+                          "seen": [str(x) for x in data.get("seen", [])],
+                          "mode": data.get("mode", "image"), "match": data.get("match", "mean"),
+                          "flip": bool(data.get("flip")), "updated": now}
+                cur = next((x for x in st["sets"] if x["id"] == sid), None) if sid else None
+                if cur:
+                    cur.update(fields)
+                else:
+                    cur = {"id": st["next_id"], "created": now, **fields}
+                    if not cur["name"]:
+                        cur["name"] = f"Set {cur['id']}"
+                    st["next_id"] += 1
+                    st["sets"].append(cur)
+                write_json(app.sets_path, st)
+                return self.json(200, {"set": cur, "sets": st["sets"]})
+            if path == "/api/recommend":   # Custom → Recommended: unrated markers predicted from the rated ones (recommend.py)
+                import recommend as rec
+                app.reload_if_changed()
+                F = app.features()
+                by_id = {m["id"]: m for m in app.markers}
+                fl = text_filter(data.get("filter", ""))
+                ps = app.perf_set_members(data.get("perf_set"))
+                scope = str(data.get("scope") or "all")
+                sinfo = app.scene_info() if fl else {}
+                hid = app.hidden()
+                ratings = {k: v["rating"] for k, v in app.meta.items()
+                           if v.get("rating") is not None and k in by_id and not by_id[k].get("deleted") and k not in hid}
+                perfs_of = lambda mid: [str(x.get("id")) for x in app.eff_perfs(by_id[mid])] if mid in by_id else []
+                cands = [m["id"] for m in app.markers if not m.get("deleted") and m["id"] not in hid and m["id"] not in ratings
+                         and (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])))))
+                         and (ps is None or any(x["id"] in ps for x in app.eff_perfs(m)))]
+                names = {m["id"]: (m.get("title") or m.get("primary_tag") or "") for m in app.markers}
+                try:
+                    rkey = (app.loaded_mtimes, app._feat_key, app.meta_ver, tuple(ratings.items()), tuple(cands))
+                    with recommend_cache_lock:
+                        item = recommend_cache.get(rkey)
+                        if item is not None: recommend_cache.move_to_end(rkey)
+                    if item is None:
+                        item = rec.recommend(F, by_id, ratings, perfs_of, cands, names)
+                        with recommend_cache_lock:
+                            recommend_cache[rkey] = item
+                            recommend_cache.move_to_end(rkey)
+                            while len(recommend_cache) > 2: recommend_cache.popitem(last=False)
+                    res, check = item
+                except Exception as e:
+                    return self.json(500, {"error": f"Recommendation failed: {e}"})
+                k = int(data.get("k", 60))
+                return self.json(200, {"results": res[:k], "total": len(res), "check": check})
+            if path == "/api/hidden":   # the special Custom cluster "Hidden": {ids, hide: true/false}
+                cur = [str(x) for x in app.sets.get("hidden", [])]
+                ids = [str(x) for x in (data.get("ids") or [])]
+                if data.get("hide"):
+                    cur += [x for x in ids if x not in cur]
+                else:
+                    cur = [x for x in cur if x not in set(ids)]
+                app.sets["hidden"] = cur
+                write_json(app.sets_path, app.sets)
+                return self.json(200, {"hidden": cur})
+            if path == "/api/sets/delete":
+                st = app.sets
+                st["sets"] = [x for x in st["sets"] if x["id"] != data.get("id")]
+                write_json(app.sets_path, st)
+                return self.json(200, {"sets": st["sets"]})
+            if path == "/api/similar":
+                try:
+                    app.reload_if_changed()
+                    # ("ignored" sent by a page is not taken: the server's list is the one kept; see /api/ignored)
+                    if "params" in data:
+                        app.params = {**DEFAULT_PARAMS, **app.params, **(data.get("params") or {})}
+                    F = app.features()
+                    by_id = {m["id"]: m for m in app.markers}
+                    fl = text_filter(data.get("filter", ""))
+                    ps = app.perf_set_members(data.get("perf_set"))
+                    allowed = None
+                    scope = str(data.get("scope") or "all")
+                    sinfo = app.scene_info() if fl else {}
+                    rated_only = bool(data.get("rated_only"))
+                    if fl or ps is not None or rated_only:   # text filter AND performer set AND rated only
+                        allowed = {m["id"] for m in app.markers
+                                   if (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])))))
+                                   and (ps is None or any(x["id"] in ps for x in app.eff_perfs(m)))
+                                   and (not rated_only or app.meta.get(m["id"], {}).get("rating") is not None)}
+                    if not data.get("pos"):   # no members yet: every marker is a candidate (rated first, then newest)
+                        neg = {str(x) for x in data.get("neg", [])}
+                        hid = app.hidden()
+                        ms = [m for m in app.markers if not m.get("deleted") and m["id"] not in neg and m["id"] not in hid
+                              and (allowed is None or m["id"] in allowed)]
+                        rt = lambda m: app.meta.get(m["id"], {}).get("rating")
+                        ms.sort(key=lambda m: (rt(m) is None, -(rt(m) or 0), -int(m["id"]) if str(m["id"]).isdigit() else 0))
+                        return self.json(200, {"results": [{"id": m["id"], "score": None} for m in ms[:int(data.get("k", 60))]],
+                                               "all": True, "total": len(ms)})
+                    res = similar(F, by_id, [str(x) for x in data.get("pos", [])],
+                                  [str(x) for x in data.get("neg", [])],
+                                  k=int(data.get("k", 60)), mode=data.get("mode", "image"),
+                                  hide_same_scene=bool(data.get("hide_same_scene", True)),
+                                  match=data.get("match", "mean"), flip=bool(data.get("flip")),
+                                  allowed=allowed, total=(tot := []))
+                    return self.json(200, {"results": res, "total": tot[0] if tot else None})
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+            if path == "/api/neighbor_check":
+                try:
+                    app.reload_if_changed()
+                    F = app.features()
+                    by_id = {m["id"]: m for m in app.markers}
+                    t = time.time()
+                    res = neighbor_check(F, by_id, k=int(data.get("k", 10)))
+                    res["sec"] = round(time.time() - t, 2)
+                    return self.json(200, res)
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+            if path == "/api/fetch":
+                if app.fetch.running():
+                    return self.json(409, {"error": "Fetch is already running"})
+                try:
+                    app.fetch.start(app, data)
+                    return self.json(200, app.fetch.status())
+                except Exception as e:
+                    return self.json(500, {"error": str(e)})
+            if path == "/api/fetch/stop":
+                if app.fetch.running():
+                    app.fetch.proc.terminate()
+                return self.json(200, {"ok": True})
+            if path == "/api/restart":
+                if os.environ.get("MC_LOOP") != "1":
+                    return self.json(400, {"error": "Start the server with serve (.bat on Windows, .command on Mac) to use restart"})
+                if app.fetch.running():
+                    return self.json(409, {"error": "Wait for fetch to finish first"})
+                log("Restarting from the UI…")
+                threading.Timer(0.5, lambda: os._exit(3)).start()   # the serve script sees exit code 3 and starts again
+                return self.json(200, {"ok": True})
+            if path == "/api/reload":
+                app.reload()
+                return self.json(200, {"ok": True})
+            self.json(404, {"error": "not found"})
+
+    return H
+
+
+def lan_ip():
+    """This PC's LAN IP (no traffic is actually sent)"""
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except OSError:
+        return None
+
+
+def cmd_backup(args):
+    import backup as bk
+    p = bk.make(Path(args.cache_dir), HERE, VERSION, full=args.full)
+    log(f"Backup saved: {p} ({p.stat().st_size / 1e6:.1f} MB)")
+
+
+def cmd_restore(args):
+    import backup as bk
+    res = bk.restore(Path(args.zip), Path(args.cache_dir), HERE)
+    log(f"Restored {res['restored']} files (backup made {res['created']}, version {res['from_version']}).")
+    if res["kept"]:
+        log(f"The files it replaced are in {res['kept']}")
+
+
+def cmd_serve(args):
+    ip = lan_ip() if args.host in ("0.0.0.0", "") else None
+    if ip and not args.stash_public_url:
+        # if Stash is on the same PC, the phone must open it by the PC's IP, not localhost
+        p = urlparse(args.stash_url)
+        if p.hostname in ("localhost", "127.0.0.1"):
+            args.stash_public_url = f"{p.scheme}://{ip}:{p.port or 9999}"
+    app = App(args)
+    from automate import Auto
+    app.auto = Auto(app)
+    from visage import Visage
+    app.visage = Visage(app)
+    from mcprev import MCPreviews
+    app.mcprev = MCPreviews(app)
+    try:
+        import backup as bk
+        try:
+            app.bk_dir().mkdir(parents=True, exist_ok=True)
+            bdir = app.bk_dir()
+        except OSError as e:   # the chosen folder isn't there (e.g. a drive not connected): use the program's own
+            log(f"Backup folder {app.bk_dir()} is not available ({e}); using {HERE / 'backups'}")
+            bdir = HERE / "backups"
+        p = bk.auto_backup(app.cache.root, HERE, VERSION, out_dir=bdir)
+        if p:
+            log(f"Backup of your data: {p}")
+    except Exception as e:
+        log(f"Automatic backup failed: {e}")
+    if not app.markers:
+        log("markers.json not found. Run `python marker_cluster.py fetch` first")
+        sys.exit(1)
+    n_del = sum(1 for m in app.markers if m.get("deleted"))
+    log(f"Marker Clusters {VERSION}")
+    log(f"Model: {app.cache.model} / {app.cache.pretrained}")
+    log(f"{len(app.markers)} markers ({n_del} deleted in Stash) / {len(app.emb_ids)} embeddings"
+        f" (clustering uses the embedded ones) / {len(app.flips[0])} flipped / {len(app.ignored)} ignored tags")
+    if len(app.emb_ids) < len(app.markers) * 0.9:
+        log("  Note: only some markers have embeddings. Run the fetch script (or Fetch from Stash in Settings) to use them all (the server reloads them on Re-cluster)")
+    import socket as _sock
+
+    class Server(ThreadingHTTPServer):
+        # On Windows, SO_REUSEADDR lets a second program take the same port, and requests then go to
+        # whichever is more specific (an old copy on 127.0.0.1 gets the Stash plugin's notices).
+        # Use the port exclusively there, so a second copy fails to start instead.
+        allow_reuse_address = os.name != "nt"
+
+        def server_bind(self):
+            if os.name == "nt" and hasattr(_sock, "SO_EXCLUSIVEADDRUSE"):
+                self.socket.setsockopt(_sock.SOL_SOCKET, _sock.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
+
+    def who_answers():
+        """What already answers on this port: a description, or None when nothing does"""
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open(f"http://127.0.0.1:{args.port}/", timeout=2) as r:
+                hdr, body = r.headers, r.read(4000)
+        except urllib.error.HTTPError as e:
+            hdr, body = e.headers, b""
+        except Exception:
+            return None
+        if hdr.get("X-Marker-Clusters"):
+            return f"Marker Clusters {hdr.get('X-Marker-Clusters')}"
+        if b"Marker Clusters" in body:
+            return "an older Marker Clusters (before 1.14.1)"
+        return "another program" + (f" (Server: {hdr.get('Server')})" if hdr.get("Server") else "")
+
+    handler = make_handler(app)
+    srv, t0 = None, time.time()
+    while srv is None:
+        try:
+            srv = Server((args.host, args.port), handler)
+        except OSError as e:
+            other = who_answers()
+            if other or time.time() - t0 > 60:   # right after a restart Windows may hold the port for a moment
+                log(f"Cannot use port {args.port}: {other or 'another program'} is using it ({e}).")
+                if os.name == "nt":
+                    log(f"  To find it: run  netstat -ano | findstr :{args.port}  and look up the number at the end "
+                        f"(PID) in Task Manager → Details. End it, or set MC_PORT in settings.bat to use another port.")
+                else:
+                    log(f"  To find it: lsof -i :{args.port}. Or set MC_PORT in settings.sh to use another port.")
+                sys.exit(1)
+            time.sleep(2)
+    log(f"Open on this PC:  http://127.0.0.1:{args.port}")
+    if ip:
+        log(f"Open on iPhone:   http://{ip}:{args.port}   (same network / Tailscale, in Safari)")
+    log("Press Ctrl+C in this window to stop")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Cluster Stash markers by image + tags")
+    ap.add_argument("--stash-url", default=os.environ.get("STASH_URL", "http://localhost:9999"))
+    ap.add_argument("--api-key", default=os.environ.get("STASH_API_KEY"))
+    ap.add_argument("--cache-dir", default=str(HERE / "cache"))
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    f = sub.add_parser("fetch", help="get markers and build embeddings (changes only)")
+    f.add_argument("--model", default="ViT-B-32")
+    f.add_argument("--pretrained", default="laion2b_s34b_b79k")
+    f.add_argument("--positions", default="0.3,0.6",
+                   help="which webp frames to use (fractions from the start, comma-separated). The frame embeddings are averaged")
+    f.add_argument("--batch", type=int, default=32)
+    f.add_argument("--workers", type=int, default=8, help="parallel downloads")
+    f.add_argument("--device", default="auto", help="auto / cpu / cuda / mps")
+    f.add_argument("--limit", type=int, default=0, help="process only the first N (for a test)")
+    f.add_argument("--skip-failed", action="store_true", help="don't retry markers that failed last time")
+    f.add_argument("--flips", action="store_true",
+                   help="also build mirror / vertical flip / 180° vectors (for Flip-invariant; automatic after the first run)")
+    f.add_argument("--redo-blank", action="store_true",
+                   help="re-fetch markers judged blank (after generating previews in Stash)")
+    f.set_defaults(func=cmd_fetch)
+
+    s = sub.add_parser("serve", help="start the UI")
+    s.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to view from a phone")
+    s.add_argument("--port", type=int, default=int(os.environ.get("MC_PORT") or 8766))
+    s.add_argument("--any-source", action="store_true",
+                   help="accept connections from any address (by default only this PC, the local network and Tailscale)")
+    s.add_argument("--stash-public-url", default=os.environ.get("STASH_PUBLIC_URL"),
+                   help="Stash URL used when opening Stash from the UI (the PC's LAN IP when viewing from a phone)")
+    s.set_defaults(func=cmd_serve)
+
+    bkp = sub.add_parser("backup", help="save your data (and settings) to a zip in the backups folder")
+    bkp.add_argument("--full", action="store_true", help="also vectors, thumbnails and markers (large)")
+    bkp.set_defaults(func=cmd_backup)
+    rst = sub.add_parser("restore", help="put a backup zip back (stop the server first)")
+    rst.add_argument("zip")
+    rst.set_defaults(func=cmd_restore)
+
+    args = ap.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

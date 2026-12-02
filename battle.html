@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rating battle</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--bad:#c0392b;--win:#1f9d55}
+@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--acc-ink:#0b1730;--chip:#2a2a2a;--bad:#ff7a6b;--win:#4cc27e}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+body{display:flex;flex-direction:column;height:100svh}
+header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar a{color:var(--acc);text-decoration:none;font-size:14px;white-space:nowrap}
+.muted{color:var(--sub);font-size:13px}
+.est{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px}
+.est b{font-size:15px}
+.est{min-height:22px}
+.track{position:relative;flex:1;height:8px;border-radius:99px;background:var(--chip);min-width:60px}
+.track .band{position:absolute;top:0;bottom:0;border-radius:99px;background:color-mix(in srgb,var(--acc) 35%,transparent)}
+.track .dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--acc);border:2px solid var(--panel)}
+.track .was{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--sub);opacity:.7}
+/* the two markers: stacked on a portrait phone, side by side otherwise */
+.arena{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 3rem minmax(0,1fr);gap:10px;padding:10px 12px;max-width:1200px;width:100%;margin:0 auto}
+.vs{display:flex;align-items:center;justify-content:center}
+.vs::before{content:"VS";display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;font:800 .8rem/1 system-ui,sans-serif;letter-spacing:.1em;
+  color:var(--acc);background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.card{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;
+  transition:transform .12s ease,border-color .15s;animation:in .25s cubic-bezier(.22,1,.36,1) both}
+.card:active{transform:scale(.985)}
+.card.win{border-color:var(--win);box-shadow:0 0 0 2px var(--win) inset}
+.card.lose{opacity:.55}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.media{position:relative;flex:1 1 auto;min-height:0;background:#000}
+.media img,.media video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.snd{position:absolute;top:8px;right:8px;z-index:3;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.28);
+  background:rgba(0,0,0,.38);color:rgba(255,255,255,.9);padding:0;display:grid;place-items:center;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.snd svg{width:15px;height:15px;display:block}
+.snd.on{background:rgba(255,255,255,.92);color:#111;border-color:transparent}
+.cap .s .tm{color:var(--ink)}
+.cap .go{float:right;margin-left:8px;color:var(--acc);text-decoration:none;font-size:15px;line-height:1.4;padding:0 2px}
+.tagl{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px}
+.cap{flex:none;padding:7px 10px 8px;min-width:0}
+.cap .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap .s{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap .r{float:right;margin-left:8px;font-size:13px;color:var(--sub)}
+.acts{flex:none;display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:1200px;width:100%;margin:0 auto}
+.btn{flex:1 1 0;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 8px;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.btn[disabled]{opacity:.45;cursor:default}
+.empty{margin:30px 16px;text-align:center;color:var(--sub)}
+.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:9px 14px;border-radius:12px;font-size:14px;display:none;gap:12px;align-items:center;z-index:50;max-width:92vw}
+.toast.on{display:flex}
+.toast button{border:0;background:transparent;color:var(--acc);font-weight:700;cursor:pointer}
+.arena{position:relative}
+/* shown only when the phone holds autoplay back: small, next to the VS mark */
+#tapPlay{position:absolute;left:50%;top:50%;transform:translate(calc(-50% + 3.4rem),-50%);z-index:5;border:1px solid var(--line);border-radius:999px;
+  padding:3px 10px;font-size:12px;font-weight:600;background:var(--panel);color:var(--acc);box-shadow:0 1px 6px rgba(0,0,0,.12);cursor:pointer}
+@media not ((max-width:48rem) and (orientation:portrait)){ #tapPlay{transform:translate(-50%,calc(-50% + 2.4rem))} }   /* side by side: under the VS mark */
+.hint{text-align:center;font-size:12px;color:var(--sub);padding:0 12px}
+@media (max-width:48rem) and (orientation:portrait){
+  .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0 minmax(0,1fr);gap:8px;padding:8px 10px}
+  .vs{height:0;position:relative;z-index:3}
+  .hint{display:none}
+}
+/* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  .arena,.acts{max-width:1680px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Rating battle</h1><span class="muted" id="count"></span></div>
+  <div class="est" id="est"></div>
+</header>
+<div class="arena" id="arena"><div class="empty">Loading…</div></div>
+<div class="hint" id="hint">Click the better marker · ← / → keys · ↓ draw · S skip · Backspace undo · Ratings are saved after each pick</div>
+<div class="acts">
+  <button class="btn" id="undo" disabled>Undo</button>
+  <button class="btn" id="draw">Draw</button>
+  <button class="btn" id="skip" title="Another opponent for the one on top">Skip</button>
+</div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" style="display:none">Undo</button></div>
+<script>
+/* Rating battle. Two ways to start (from the ⚔ in the marker details):
+   - Rating battle: the steps below, starting with this marker.
+   - Scene battle (?mode=scene), or a performer's battle (?pf=<performer id>, from the Performers page): first
+     winner stays on against every other marker of the same scene (or of that performer), rated or
+     not, once each in random order (results are kept; unrated ones that lose stay unrated). The scene's winner
+     then goes on to the steps below as the starting marker.
+   1) Placement: the marker the button was pressed on stays on top for 10 battles whatever the results, each
+      time against a rated marker near its current rating (so its place narrows down like a binary search).
+      It has a rating from its first battle on; leaving early keeps what those battles showed.
+   2) Battle 11: two rated markers drawn at random from those sharing an Auto or Custom cluster, ratings ignored.
+   3) From then on, winner stays on: the next challenger is near the top one's rating (3 of 4 similar, 1 of 4 a
+      check match some way off), the top one steps aside after 5 wins in a row or 10 battles this visit.
+   Every result is kept on the PC, and after each pick the PC works out all ratings again from all results
+   (ranking.py): hand ratings are the starting point, the shown rating comes from the order (0-100, spread out).
+   A marker has at most 10 battles per visit; the same two meet at most once in 4 hours. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>{ t=Math.floor(t||0); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0'); };
+const S={hist:[], pairs:[], log:[], skip:new Set(), rested:new Set(), n:0};
+function toast(msg,undo){
+  $('#toastMsg').textContent=msg; $('#toastUndo').style.display=undo?'':'none'; S.undo=undo;
+  $('#toast').classList.add('on'); clearTimeout(S.tt); S.tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?6000:3200);
+}
+$('#toastUndo').onclick=()=>{ $('#toast').classList.remove('on'); if(S.undo) S.undo(); };
+
+const NEAR=10;          // rating gap where a "similar" match has dropped to about a third
+const FAR=25;           // a check match is at least this far off
+const REST=8;           // markers seen in the last 8 battles sit out (when there are enough others)
+const MAX_STREAK=5;     // after 5 wins in a row the one on top steps aside
+const PER_VISIT=10;     // at most 10 battles for one marker per visit
+const PLACE=10;         // placement: the starting marker's battles before winner-stays begins
+const counts=()=>{ const c={}; for(const [a,b] of S.log.slice(S.mainStart||0)) { c[a]=(c[a]||0)+1; c[b]=(c[b]||0)+1; } return c; };   // scene-battle rounds don't count
+function draw(cand,weight){
+  const ws=cand.map(weight), tot=ws.reduce((a,b)=>a+b,0); if(!tot) return cand[Math.floor(Math.random()*cand.length)];
+  let r=Math.random()*tot; for(let i=0;i<cand.length;i++){ r-=ws[i]; if(r<=0) return cand[i]; } return cand[cand.length-1];
+}
+const unsure=m=>Math.min(3,(m.sd||1)/0.6);   // more uncertain ratings are wanted more
+// Similar content compares better: sharing an Auto cluster or a Custom cluster makes a marker up to 6 times as
+// likely (full bonus from 7 rated members up). The bonus is smaller for groups with few rated markers, and pairs that have met before (ever) are less likely, so a
+// small group doesn't serve up the same few opponents again and again.
+const pairKey=(a,b)=>[a,b].sort().join(':');
+function affinity(k,m){
+  let best=0; const kg=new Set(k.g||[]);
+  for(const g of m.g||[]) if(kg.has(g)) best=Math.max(best,5*Math.min(1,((S.gsize[g]||1)-1)/6));
+  return (1+best)/Math.pow(1+(S.met[pairKey(k.id,m.id)]||0),1.5);
+}
+function pickChallenger(){
+  const k=S.king, x=k.r==null?S.mid:k.r, cnt=counts(), rest=new Set([...S.rested,...S.pairs]);   // pairs that met in the last 4 hours wait
+  const resting=new Set(S.log.slice(-REST).flat()); resting.delete(k.id);
+  const pair=m=>[k.id,m.id].sort().join(':');
+  let cand=S.pool.filter(m=>m.id!==k.id&&!S.skip.has(m.id)&&!rest.has(pair(m))&&(cnt[m.id]||0)<PER_VISIT);
+  const rested=cand.filter(m=>!resting.has(m.id)); if(rested.length>=5) cand=rested;
+  if(!cand.length) return null;
+  const check=!S.placing&&S.n%4===3;   // every 4th (after placement): a check against a marker some way off with few battles
+  if(check){ const far=cand.filter(m=>Math.abs(m.r-x)>=FAR);
+    if(far.length){ S.check=true; return draw(far,m=>affinity(k,m)*unsure(m)/Math.pow(1+(m.n||0),1)); } }
+  S.check=false;
+  return draw(cand,m=>Math.exp(-(((m.r-x)/NEAR)**2))*affinity(k,m)*unsure(m)/Math.pow(1+(cnt[m.id]||0),1.5));
+}
+// When the one on top steps aside (5 wins in a row, or 10 battles this visit), the next one comes from the part of
+// the scale this visit has seen least (0-20, 20-40, … by shown rating), so long win streaks at the top don't keep
+// the battles up there; within that part, a marker with few battles so far.
+// When the one on top has to step aside (5 wins in a row, 10 battles this visit, or nobody left to meet), the next
+// one comes from the part of the 0-100 range that has had the fewest battles this visit, the lower part first on
+// a tie, so the low ratings get looked at too instead of the top ones going round and round.
+function freshKing(){
+  const cnt=counts(), cand=S.pool.filter(m=>m.id!==S.king.id&&(cnt[m.id]||0)<PER_VISIT); if(!cand.length) return S.king;
+  const band=m=>Math.min(3,Math.floor((m.r||0)/25)), seen=[0,0,0,0];
+  for(const [a,b] of S.log) for(const id of [a,b]){ const m=S.byId[id]; if(m&&m.r!=null) seen[band(m)]++; }
+  const have=[0,1,2,3].filter(b=>cand.some(m=>band(m)===b));
+  const pickBand=have.sort((x,y)=>seen[x]-seen[y]||x-y)[0];
+  const inBand=cand.filter(m=>band(m)===pickBand);
+  return draw(inBand,m=>unsure(m)/Math.pow(1+(cnt[m.id]||0),2)/(1+(m.n||0)));
+}
+// The battle always tries the mp4 preview first; without one it falls back to the animated image, then the still
+function media(m){
+  return `<video data-id="${m.id}" src="/preview/${m.id}.mp4${m.pk?`?k=${m.pk}`:''}" poster="/thumbs/${m.id}.jpg?v=${S.tv}" muted loop autoplay playsinline preload="auto"></video>`;
+}
+function pvk(id){ const m=S.byId&&S.byId[id]; return m&&m.pk?`&k=${m.pk}`:''; }   // marker changed in Stash: ask for the new preview
+function fallback(v){
+  const id=v.dataset.id, img=document.createElement('img'); img.alt='';
+  img.onerror=()=>{ if(!img.dataset.retry){ img.dataset.retry=1; setTimeout(()=>{ img.src=`/preview/${id}.webp?r=1${pvk(id)}`; },1200); } else { img.onerror=null; img.src=`/thumbs/${id}.jpg?v=${S.tv}`; } };
+  const b=v.parentElement&&v.parentElement.querySelector('.snd'); if(b) b.style.display='none';   // no sound without the video
+  img.src=`/preview/${id}.webpX.slice(1):''}`; v.replaceWith(img);
+}
+// speaker outlines (line icons, like the rest of the page's plain controls)
+const SPK='<path d="M4 9.5h3l4-3.5v12l-4-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>';
+const ICON_OFF=`<svg viewBox="0 0 24 24" aria-hidden="true">${SPK}<path d="M15.5 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+const ICON_ON=`<svg viewBox="0 0 24 24" aria-hidden="true">${SPK}<path d="M15 9a4.2 4.2 0 010 6M17.6 6.6a7.6 7.6 0 010 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+function card(m,side,label){
+  const pf=(m.pf||[]).length?` · ${esc(m.pf.join(', '))}`:'';
+  return `<div class="card" data-side="${side}">
+    <div class="media">${media(m)}${label?`<span class="tagl">${label}</span>`:''}<button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ICON_OFF}</button></div>
+    <div class="cap"><div class="t"><a class="go" href="/?m=${encodeURIComponent(m.id)}" target="_blank" rel="noopener" title="Open the marker details (new tab; not a vote)">↗</a>${esc(m.t||m.p)}</div>
+      <div class="s"><span class="tm">${fmt(m.s)}${pf}</span> · ${esc(m.st)}</div></div></div>`;
+}
+// Sound: one card at a time; turning one on mutes the other. Taps on it never count as a vote.
+function setSound(side){
+  document.querySelectorAll('#arena .card').forEach(c=>{ const v=c.querySelector('video'), b=c.querySelector('.snd'), on=c.dataset.side===side&&!!v;
+    if(v){ v.muted=!on; if(on) v.play().catch(()=>{}); }
+    if(b){ b.innerHTML=on?ICON_ON:ICON_OFF; b.classList.toggle('on',on); b.style.display=v?'':'none'; } });
+  S.sound=side;
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('.snd'); if(!b) return;
+  e.stopPropagation(); e.preventDefault(); setSound(b.classList.contains('on')?null:b.dataset.snd); },true);
+function renderHead(){
+  const what=S.qual?`<b style="font-weight:600">${S.groupName} ${S.qual.i+1}/${S.qual.order.length}</b>`:S.placing?`<b style="font-weight:600">${Math.min(S.place+1,PLACE)}/${PLACE}</b>`+(S.prov?' · unrated':'')
+    :(S.n?`${S.n} battle${S.n>1?'s':''}`:'')+(S.check&&S.ch?' · check match':'')+(S.random11?(S.cluster11?' · same cluster, random pick':' · random pick'):'');
+  $('#est').innerHTML=`<span class="muted" style="white-space:nowrap">${what}</span>${S.last?`<span class="muted" style="flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${S.last}</span>`:''}`;
+  $('#undo').disabled=!S.hist.length;
+}
+function render(){
+  renderHead();
+  if(!S.king||!S.ch){ $('#arena').innerHTML=`<div class="empty">${S.pool.length>1||S.prov?'No more opponents to show.':'Rate a few markers first: battles are between rated markers.'}</div>`;
+    $('#draw').disabled=$('#skip').disabled=true; return; }
+  $('#draw').disabled=$('#skip').disabled=false;
+  const lab=S.qual?(S.king.id===S.qual.first?'Starting marker':`${S.groupName} winner so far`):S.placing?'Starting marker':S.streak?`👑 ${S.streak} win${S.streak>1?'s':''}`:'';
+  $('#arena').innerHTML=card(S.king,'a',lab)+'<div class="vs"></div>'+card(S.ch,'b','');
+  startVideos(); checkPlaying(); setSound(null);   // each new pair starts muted
+}
+// A video put in with innerHTML may not count as muted for autoplay, and before the first touch on the page
+// (or in Low Power Mode) iPhones hold autoplay back: set muted on the element, start it, and again on a touch.
+function startVideos(){ document.querySelectorAll('#arena video').forEach(v=>{ if(v.error){ fallback(v); return; } if(!v.onerror) v.onerror=()=>fallback(v); v.muted=!(S.sound&&v.closest('.card')?.dataset.side===S.sound); v.defaultMuted=true; v.playsInline=true; if(v.paused) v.play().catch(()=>{}); }); }
+// If the phone still holds them back (no touch on this page yet), one tap on "Play" starts both; it is not a vote
+function checkPlaying(){
+  clearTimeout(S.pt); S.pt=setTimeout(()=>{
+    // paused = held back (iPhones in Low Power Mode, or before the first touch, may not even start loading: no readyState check)
+    const vs=[...document.querySelectorAll('#arena video')], held=vs.some(v=>v.paused&&!v.error);
+    $('#tapPlay')?.remove();
+    if(held){ const b=document.createElement('button'); b.id='tapPlay'; b.textContent='▶ Play'; b.title='Start the previews (your phone holds autoplay back until a tap)'; $('#arena').appendChild(b); }
+  },900);
+  clearTimeout(S.pt2); S.pt2=setTimeout(()=>{ if(!$('#tapPlay')&&[...document.querySelectorAll('#arena video')].some(v=>v.paused&&!v.error)) checkPlaying(); },3000);   // look again a little later
+}
+document.addEventListener('click',e=>{ if(e.target.id==='tapPlay'){ e.stopPropagation(); startVideos(); e.target.remove(); } },true);
+addEventListener('touchend',startVideos,{passive:true});
+addEventListener('pageshow',startVideos);
+// Another tab or app in front (e.g. ↗ opened the details): stop both previews (and any sound); go on when back
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) document.querySelectorAll('#arena video').forEach(v=>v.pause()); else startVideos(); });
+addEventListener('pagehide',()=>document.querySelectorAll('#arena video').forEach(v=>v.pause()));
+function nextChallenger(){
+  if(S.qual){ S.ch=S.byId[S.qual.order[S.qual.i]]||null; if(S.ch){ render(); return; } startMain(); }
+  if(S.placing){ S.ch=pickChallenger(); if(S.ch){ render(); return; } endPlacement(); render(); return; }   // nobody left for it: placement ends early
+  S.ch=pickChallenger();
+  if(!S.ch){ const was=S.king; S.king=freshKing(); S.streak=0; if(S.king!==was) S.ch=pickChallenger(); }   // this one has met everyone lately: another one goes on top
+  render();
+}
+// After the scene battle: its winner starts the usual 10 battles
+function startMain(){
+  const w=S.king; S.qual=null; S.mainStart=S.log.length;
+  S.anchor=w; S.prov=w.r==null; S.placing=true; S.place=0; S.streak=0; S.skip.clear();
+  if(S.n) S.last=`${esc(w.t||w.p)} wins the ${S.groupName.toLowerCase()} battle · on to the 10 battles`;
+}
+// Battle 11: two rated markers at random (ratings ignored) from those sharing a cluster: first one that shares a
+// cluster with the starting marker, then one that shares a cluster with it. Without shared clusters: any rated ones.
+function endPlacement(){
+  S.placing=false; S.streak=0; S.check=false;
+  const cnt=counts(), rest=new Set([...S.rested,...S.pairs]), ok=m=>m.id!==S.anchor.id&&(cnt[m.id]||0)<PER_VISIT&&!S.skip.has(m.id);
+  const shares=(a,b)=>{ const g=new Set(a.g||[]); return (b.g||[]).some(x=>g.has(x)); };
+  const any=a=>a[Math.floor(Math.random()*a.length)];
+  const pool=S.pool.filter(ok); if(pool.length<2){ S.ch=null; return; }
+  const near=pool.filter(m=>shares(S.anchor,m)), A=any(near.length?near:pool);
+  const free=pool.filter(m=>m.id!==A.id&&!rest.has(pairKey(A.id,m.id))), mates=free.filter(m=>shares(A,m));
+  const B=mates.length?any(mates):free.length?any(free):null;
+  S.king=A; S.ch=B; S.cluster11=!!(B&&shares(A,B)); S.random11=true;
+}
+async function post(url,body){   // → the PC's new ratings for everyone (or null on failure)
+  try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(!r.ok) throw 0; return await r.json();
+  }catch(e){ toast('Could not save: restart the server after updating?'); return null; }
+}
+function applyRatings(j){   // r: {id: [rating, sd, battles]}; markers not in it are unrated
+  const seen=new Set();
+  for(const [id,[r,sd,n]] of Object.entries(j.r||{})){ const m=S.byId[id]; if(!m) continue; seen.add(id);
+    if(m.r!==r) note(id,r); m.r=r; m.sd=sd; m.n=n; }
+  for(const m of Object.values(S.byId)) if(m.r!=null&&!seen.has(m.id)){ m.r=null; note(m.id,null); }
+  syncPool();
+}
+function syncPool(){ S.pool=Object.values(S.byId).filter(m=>m.r!=null); }
+function note(id,v){   // tells the main page (when it comes back) which ratings changed
+  try{ const k='mc.battleSaved', o=JSON.parse(localStorage.getItem(k)||'{}'); o[id]=v; localStorage.setItem(k,JSON.stringify(o)); }catch(e){}
+}
+let busy=false;
+async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5 draw
+  if(!S.ch||busy) return; busy=true;
+  const k=S.king, c=S.ch, kr=k.r, cr=c.r;
+  if(w!==.5){ document.querySelector(`.card[data-side="${w?'a':'b'}"]`)?.classList.add('win'); document.querySelector(`.card[data-side="${w?'b':'a'}"]`)?.classList.add('lose'); }
+  const snap={king:k, ch:c, streak:S.streak, prov:S.prov, placing:S.placing, place:S.place, last:S.last, n:S.n, pairs:S.pairs.length, log:S.log.length,
+    qual:S.qual&&{...S.qual}, anchor:S.anchor, mainStart:S.mainStart};
+  const promote=!S.qual&&S.prov?k.id:null;   // (scene battle: nobody is promoted; results are kept and count once both are rated)   // an unrated starting marker is rated from its first battle on, won or lost
+  const j=await post('/api/battle/result',{a:k.id, b:c.id, w, promote});
+  if(!j){ busy=false; render(); return; }
+  applyRatings(j);
+  S.random11=false;
+  const rt=(a,b)=>a==null&&b==null?'unrated':`${a!=null?`★${a}→`:'★'}${b??'–'}`;
+  let msg=`${esc(k.t||k.p)} ${rt(kr,k.r)} · ${esc(c.t||c.p)} ${rt(cr,c.r)}`;
+  S.prov=false;
+  S.met[pairKey(k.id,c.id)]=(S.met[pairKey(k.id,c.id)]||0)+1;
+  S.hist.push(snap); S.n++; S.pairs.push([k.id,c.id].sort().join(':')); S.log.push([k.id,c.id]); S.skip.clear();
+  if(S.qual){   // scene battle: winner stays on; each other marker of the scene once
+    if(w===0) S.king=c; S.qual.i++;
+    S.last=msg; setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
+  }
+  if(S.placing){   // placement: the starting marker stays on top whatever the result
+    S.place++;
+    if(S.place>=PLACE){ endPlacement(); msg+=' · placement done'; S.last=msg; setTimeout(()=>{ busy=false; render(); },260); return; }
+    S.last=msg; setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
+  }
+  if(w===0){ S.king=c; S.streak=1; } else S.streak=(S.streak||0)+(w===1?1:0);
+  const cnt=counts();
+  if(S.streak>=MAX_STREAK||(cnt[S.king.id]||0)>=PER_VISIT){ const was=S.king; S.king=freshKing(); S.streak=0;
+    if(S.king!==was) msg+=` · ${esc(was.t||was.p)} steps aside`; }
+  S.last=msg;
+  setTimeout(()=>{ busy=false; nextChallenger(); },260);
+}
+document.addEventListener('click',e=>{ if(e.target.closest('a')) return; const c=e.target.closest('.card'); if(c) vote(c.dataset.side==='a'?1:0); });
+$('#draw').onclick=()=>vote(.5);
+$('#skip').onclick=()=>{ if(!S.ch) return; S.skip.add(S.ch.id); nextChallenger(); };
+$('#undo').onclick=async()=>{
+  const h=S.hist[S.hist.length-1]; if(!h||busy) return; busy=true;
+  const j=await post('/api/battle/undo',{}); if(!j){ busy=false; return; }
+  applyRatings(j);
+  { const pk=pairKey(h.king.id,h.ch.id); if(S.met[pk]) S.met[pk]--; }
+  S.hist.pop(); S.king=h.king; S.ch=h.ch; S.streak=h.streak; S.prov=h.prov; S.placing=h.placing; S.place=h.place; S.qual=h.qual; S.anchor=h.anchor; S.mainStart=h.mainStart; S.last=h.last; S.n=h.n; S.pairs.length=h.pairs; S.log.length=h.log;
+  busy=false; render(); toast('Undone: ratings worked out again without that pick');
+};
+addEventListener('keydown',e=>{
+  if(e.target.closest('input,select,textarea')) return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp'){ vote(1); e.preventDefault(); }
+  else if(e.key==='ArrowRight'){ vote(0); e.preventDefault(); }
+  else if(e.key==='ArrowDown'){ vote(.5); e.preventDefault(); }
+  else if(e.key==='s'||e.key==='S') $('#skip').click();
+  else if(e.key==='Backspace'){ $('#undo').click(); e.preventDefault(); }
+});
+$('#back').onclick=e=>{ if(history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin){ e.preventDefault(); history.back(); } };
+(async()=>{
+  const id=new URLSearchParams(location.search).get('m');
+  const pf=new URLSearchParams(location.search).get('pf');   // a performer's battle: their markers first
+  const r=await fetch('/api/battle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pf})});
+  const j=await r.json().catch(()=>({error:'Restart the server after updating'}));
+  if(!r.ok){ $('#arena').innerHTML=`<div class="empty">${esc(j.error||'Could not load')}</div>`; return; }
+  S.anchor=j.anchor; S.kind=j.preview_kind; S.tv=j.tv; S.rested=new Set(j.recent||[]); S.gsize=j.group_size||{}; S.met=j.met||{};
+  S.byId=Object.fromEntries(j.pool.map(m=>[m.id,m])); S.byId[S.anchor.id]=S.anchor;
+  const sceneMode=(pf||new URLSearchParams(location.search).get('mode')==='scene')&&(j.scene||[]).length>0;
+  S.groupName=pf?'Performer':'Scene';
+  if(sceneMode){ for(const m of j.scene) S.byId[m.id]=S.byId[m.id]||m;
+    const order=j.scene.map(m=>m.id); for(let i=order.length-1;i>0;i--){ const r=Math.floor(Math.random()*(i+1)); [order[i],order[r]]=[order[r],order[i]]; }
+    S.qual={order, i:0, first:S.anchor.id}; }
+  S.mainStart=0;
+  S.prov=S.anchor.r==null; S.king=S.anchor; S.streak=0; S.placing=true; S.place=0;
+  { const rs=j.pool.map(m=>m.r).sort((a,b)=>a-b); S.mid=rs.length?rs[Math.floor(rs.length/2)]:50; }   // an unrated start meets the middle first
+  syncPool();
+  if(j.version&&j.version.running!==j.version.files) toast(`Restart the server: it still runs ${j.version.running}`);
+  nextChallenger();
+})();
+</script>
+</body>
+</html>

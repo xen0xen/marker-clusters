@@ -1,0 +1,12 @@
+# Your own settings (made from settings.example.* on first run)
+settings.bat
+settings.sh
+
+# Data and environments made on your computer
+cache/
+backups/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db

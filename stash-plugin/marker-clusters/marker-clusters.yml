@@ -1,0 +1,30 @@
+name: Marker Clusters
+description: Tells Marker Clusters when markers or scenes change, so it can fetch them by itself. What it does then is chosen in Marker Clusters (Settings → Automation).
+version: 1.1
+exec:
+  - python
+  - "{pluginDir}/mc_notify.py"
+interface: raw
+settings:
+  mcUrl:
+    displayName: Marker Clusters address
+    description: "Where Marker Clusters runs, as seen from this PC. Empty = http://127.0.0.1:8766"
+    type: STRING
+hooks:
+  - name: Notify Marker Clusters (markers)
+    description: Sends the marker id to Marker Clusters when a marker is created, changed or deleted.
+    triggeredBy:
+      - SceneMarker.Create.Post
+      - SceneMarker.Update.Post
+      - SceneMarker.Destroy.Post
+  - name: Notify Marker Clusters (scenes)
+    description: Sends the scene id to Marker Clusters when a scene is added, changed or deleted.
+    triggeredBy:
+      - Scene.Create.Post
+      - Scene.Update.Post
+      - Scene.Destroy.Post
+tasks:
+  - name: Send a test notice
+    description: Checks that Marker Clusters can be reached. The notice shows in its Settings → Automation.
+    defaultArgs:
+      mode: test

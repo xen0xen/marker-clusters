@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Missing tags</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--bad:#c0392b}
+@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--acc-ink:#0b1730;--chip:#2a2a2a;--bad:#ff7a6b}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar a{color:var(--acc);text-decoration:none;font-size:14px;white-space:nowrap}
+.bar select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:14px}
+.tagrow{display:flex;gap:6px;align-items:center;margin-top:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tagrow::-webkit-scrollbar{display:none}
+.addtag{flex:0 0 auto;border:1px dashed var(--acc);color:var(--acc);background:transparent;border-radius:999px;padding:5px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
+.stag{flex:0 0 auto;border:0;background:var(--acc);color:var(--acc-ink);border-radius:999px;padding:5px 10px;font-size:14px;cursor:pointer;white-space:nowrap}
+.lead{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.35}
+.hint{font-size:13px;color:var(--sub);white-space:nowrap}
+main{padding:10px 12px 90px;max-width:1100px;margin:0 auto}
+.ctl{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.ctl select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:13px}
+.fbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.fbox[hidden]{display:none}
+.frow>*{min-width:0}
+.frow{display:flex;gap:6px}
+.frow input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.frow select{flex:1;min-width:0;padding:7px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px}
+#fps{max-width:38%}
+.btn.on{border-color:var(--acc);color:var(--acc)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--panel);padding:5px 10px;font-size:13px;cursor:pointer}
+.seg button.on{background:var(--acc);color:var(--acc-ink)}
+.chip.ign{opacity:.5}
+.wrow{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:8px;align-items:center;font-size:13px;padding:2px 0}
+.wrow span{color:var(--ink)}.wrow small{display:block;color:var(--sub);font-size:11px;line-height:1.3}
+.wrow input{width:100%;accent-color:var(--acc)}.wrow b{text-align:right;font-weight:600}
+.muted{color:var(--sub);font-size:13px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--sub);margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 8px}
+.it{position:relative;cursor:pointer;min-width:0;border-radius:10px;padding:3px;border:2px solid transparent}
+.it.sel{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.it .im{position:relative;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:var(--chip)}
+.it.scene .im{aspect-ratio:16/9}
+.it img{width:100%;height:100%;object-fit:cover;display:block}
+.it.dis{opacity:.42}
+.dx{position:absolute;left:6px;top:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:12px;cursor:pointer;line-height:1}
+.ck{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);
+  display:grid;place-items:center;color:#fff;font-size:15px;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.it.sel .ck{background:var(--acc);border-color:var(--acc)}
+.it .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:4px;display:flex;gap:4px}
+.it .t span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.it .t a{color:var(--acc);text-decoration:none;font-weight:400}
+.it .t .sc{font-style:normal;font-weight:600;font-size:12px;color:var(--acc);flex:0 0 auto}
+.it .s{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .w{font-size:11px;color:var(--sub);line-height:1.35;margin-top:2px}
+.it .w b{color:var(--ink);font-weight:500}
+.foot{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--panel);border-top:1px solid var(--line);
+  padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center}
+.foot .sp{flex:1}
+.foot .btn{flex:none}
+#disRest{flex:0 1 auto;min-width:0;white-space:normal;line-height:1.2;text-align:center}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.btn[disabled]{opacity:.45;cursor:default}
+.more{width:100%;margin-top:12px}
+.empty{text-align:center;color:var(--sub);padding:30px 10px}
+/* tag panel */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:none}
+.sheet-bg.on{display:block}
+/* opens from the top: with the iPhone keyboard up, the matching tags stay right under the search box */
+.sheet{position:fixed;left:0;right:0;top:0;z-index:31;background:var(--panel);border-radius:0 0 16px 16px;max-height:75vh;max-height:75dvh;
+  display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 14px 14px;transform:translateY(-105%);transition:transform .2s ease,visibility .2s;
+  max-width:720px;margin:0 auto;visibility:hidden;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.sheet.on{transform:none;visibility:visible}
+.sheet .hd{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.sheet .hd input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.chips{overflow:auto;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding-bottom:4px}
+.chip{border:0;border-radius:999px;padding:5px 10px;font-size:13px;background:var(--chip);color:var(--sub);cursor:pointer}
+.chip.on{background:var(--acc);color:var(--acc-ink)}
+.chip small{opacity:.7;margin-left:4px}
+.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  border-radius:12px;padding:9px 14px;font-size:14px;z-index:40;display:none;max-width:92vw;align-items:center;gap:10px}
+.toast.on{display:flex}
+.toast button{border:0;background:transparent;color:var(--acc);font-weight:700;cursor:pointer}
+.pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
+.pager:empty{display:none}
+.pager button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+.pager button[disabled]{opacity:.4;cursor:default}
+.pager select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
+/* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){
+  main{max-width:1680px;padding:14px 24px 90px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 12px}
+}
+</style>
+<script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+</head>
+<body>
+<header>
+  <div class="bar"><a href="/" id="back">← Tags</a><h1>Missing tags</h1>
+    <select id="target" aria-label="What to tag"><option value="markers">Markers</option><option value="scenes">Scenes</option></select></div>
+  <div class="lead">Finds markers or scenes that probably should have a tag but don't, so you can add it in one go.</div>
+  <div class="tagrow" id="tagrow"></div>
+</header>
+<main>
+  <div class="note" id="note" style="display:none"></div>
+  <div class="frow" style="margin-bottom:6px">
+    <input id="sq" type="text" enterkeyhint="search" placeholder="Text: describe the scene (titles &amp; details)" autocomplete="off">
+    <button class="btn" id="sqx" aria-label="Clear">×</button>
+  </div>
+  <div class="ctl" id="swRow" style="display:none">
+    <span class="muted">Text strength</span>
+    <span class="seg" id="sw"><button data-a="0.5">Light</button><button data-a="1" class="on">Normal</button><button data-a="2">Strong</button></span>
+  </div>
+  <div class="ctl">
+    <select id="dis" aria-label="Dismissed suggestions"><option value="hide">Hide dismissed</option><option value="show">Show dismissed</option></select>
+    <button class="btn" id="wbtn" aria-expanded="false">Weights</button>
+    <button class="btn" id="fbtn" aria-expanded="false">Filters</button>
+    <span class="muted" id="sum"></span>
+  </div>
+  <div class="fbox" id="wbox" hidden>
+    <div id="wrows"></div>
+    <div class="frow" style="align-items:center"><span class="muted" style="flex:1;font-size:12px">How much each kind of reason counts. Remembered per target.</span><button class="btn" id="wreset">Defaults</button></div>
+  </div>
+  <div class="fbox" id="fbox" hidden>
+    <div class="frow"><input id="fq" type="text" enterkeyhint="search" placeholder="Filter: title, tag, scene, performer, file" autocomplete="off">
+      <button class="btn" id="fqx" aria-label="Clear">×</button><select id="fps" aria-label="Performer group"></select></div>
+    <div class="frow"><select id="fshow" aria-label="Show"></select><select id="fset" aria-label="Custom cluster"></select>
+      <button class="btn" id="freset">Reset</button></div>
+    <div class="muted" style="font-size:12px">Narrows the list, like the Wall tab (it looks in titles, file names, performers and tags). The tags at the top stay the tags to add.</div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="pager" id="pager"></div>
+</main>
+<div class="foot">
+  <button class="btn" id="selAll" title="Select every suggestion shown">All</button>
+  <button class="btn" id="selNone" title="Clear the selection">Clear</button>
+  <button class="btn" id="disRest" title="Save the selected (when Tag editing is on) and mark the other shown suggestions as not this">Dismiss others</button>
+  <span class="sp"></span>
+  <button class="btn pri" id="save" disabled>Save</button>
+</div>
+<div class="sheet-bg" id="bg"></div>
+<div class="sheet" id="panel">
+  <div class="hd"><input id="tq" type="search" placeholder="Find a tag" autocomplete="off"><button class="btn pri" id="done">Done</button></div>
+  <div class="muted" id="panelNote" style="margin-bottom:6px"></div>
+  <div class="chips" id="chips"></div>
+</div>
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" style="display:none">Undo</button></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>(s||'').normalize('NFKC').toLowerCase();
+const MAX_TAGS=3, PAGE=60;
+const MEM={k:'mc.pairing', all(){ try{ return JSON.parse(localStorage.getItem(this.k)||'{}'); }catch(e){ return {}; } },
+  set(n,v){ try{ const o=this.all(); o[n]=v; localStorage.setItem(this.k,JSON.stringify(o)); }catch(e){} }};
+const S={target:'markers', tags:[], all:[], items:[], sel:new Set(), pg:0, allow:false};
+const pageItems=()=>S.items.slice(S.pg*PAGE,S.pg*PAGE+PAGE);   // the suggestions on screen
+{ const m=MEM.all(); if(m.target) S.target=m.target; S.tags=(m.tags||{})[S.target]||[]; if(m.dis) $('#dis').value=m.dis;
+}
+/* ── Weights, remembered per target ── */
+const W_ROWS={
+  markers:[['scene','On the scene','its scene has the tag',100],['sib','Other markers of the scene','when all of them have it (a third of it for one)',100],
+    ['tog','Tags together','multiplies the measured share ("has Cosplay (45%)")',200],['second','More tags together','the 2nd and 3rd such tags also count, at this share',100],
+    ['rare','Rare pairs count more','a tag that comes with it many times more often than usual counts more',100]],
+  scenes:[['mk','Its markers','when all of its markers have it (half of it for one)',100],['tog','Tags together','multiplies the measured share',200],
+    ['second','More tags together','the 2nd and 3rd such tags also count, at this share',100],
+    ['rare','Rare pairs count more','a tag that comes with it many times more often than usual counts more',100]]};
+function curW(){ const o={}; document.querySelectorAll('#wrows input').forEach(i=>o[i.dataset.w]=+i.value/100); return o; }
+function fillWeights(def){
+  S.wdef=def; const saved=(MEM.all().weights||{})[S.target]||{};
+  $('#wrows').innerHTML=W_ROWS[S.target].map(([k,lab,hint,max])=>{ const v=Math.round(100*(saved[k]!=null?saved[k]:def[k]));
+    return `<label class="wrow"><span>${lab}<small>${hint}</small></span><input type="range" data-w="${k}" min="0" max="${max}" step="5" value="${v}"><b>${v?v+'%':'Off'}</b></label>`; }).join('');
+  wLabel();
+}
+function wLabel(){ const w=curW(), d=S.wdef||{}; const n=Object.keys(w).filter(k=>Math.abs(w[k]-d[k])>1e-6).length;
+  $('#wbtn').textContent=n?`Weights (${n})`:'Weights'; $('#wbtn').classList.toggle('on',!!n); }
+$('#target').value=S.target;
+if(document.referrer.startsWith(location.origin)) $('#back').onclick=e=>{ e.preventDefault(); history.back(); };
+
+function toast(msg,undo){
+  $('#toastMsg').textContent=msg; $('#toastUndo').style.display=undo?'':'none'; S.undo=undo;
+  $('#toast').classList.add('on'); clearTimeout(S.tt); S.tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?9000:3500);
+}
+const tagName=id=>(S.all.find(t=>t.id===id)||{}).name||id;
+function saveTags(){ const t=MEM.all().tags||{}; t[S.target]=S.tags; MEM.set('tags',t); }
+
+async function loadTags(){
+  const r=await fetch('/api/pairing/tags?target='+S.target); const j=await r.json();
+  S.all=j.tags; S.allow=j.allow_write;
+  fillFilters(j); fillWeights(j.weights);
+  S.tags=S.tags.filter(t=>S.all.some(x=>x.id===t));
+  const notes=[];
+  const v=j.version;   // the page is read from disk on every visit; the server's code only on (re)start
+  if(!v||v.running!==v.files) notes.push(`The program files were updated${v?` (${v.running} → ${v.files})`:''}, but the server still runs the old code: some features here will not work until you restart it (Settings → Restart server, or close serve and start it again).`);
+  if(!S.allow) notes.push('Tag editing is off, so Save is not available. Turn it on in Settings → Tag editing.');
+  if(S.target==='scenes'&&!j.scenes_listed) notes.push('No scene list yet: press Refresh on the Scenes page.');
+  else if(j.old_list) notes.push('The scene list was fetched by an older version and has no tag ids: press Refresh on the Scenes page.');
+  $('#note').innerHTML=esc(notes.join(' ')); $('#note').style.display=notes.length?'':'none';
+  renderRow(); renderChips(); recommend(true);
+}
+/* ── Filters (like the Wall tab), remembered per target ── */
+function curFilter(){ return {q:$('#fq').value.trim(),ps:$('#fps').value,show:$('#fshow').value,set:$('#fset').value}; }
+function fillFilters(j){
+  const sc=S.target==='scenes';
+  $('#fps').innerHTML='<option value="">All performers</option>'+(j.perf_sets||[]).map(x=>`<option value="${x.id}">${esc(x.name)} · ${x.count}</option>`).join('');
+  $('#fshow').innerHTML=sc?'<option value="all">All scenes</option><option value="rated">Rated</option><option value="unrated">Unrated</option>'
+    :'<option value="all">All markers</option><option value="rated">Rated</option><option value="unrated">Unrated</option><option value="po">Performers edited</option>';
+  $('#fset').innerHTML='<option value="">All clusters</option>'+(j.sets||[]).map(x=>`<option value="${x.id}">#${x.id} ${esc(x.name)} · ${x.count}</option>`).join('');
+  $('#fq').placeholder=sc?'Filter: title, code, studio, performer, tag, file':'Filter: title, tag, scene, performer, file';
+  const f=(MEM.all().filters||{})[S.target]||{};
+  $('#fq').value=f.q||'';
+  for(const [id,k] of [['fps','ps'],['fshow','show'],['fset','set']]){ const el=$('#'+id); el.value=f[k]||el.options[0].value; if(el.selectedIndex<0) el.selectedIndex=0; }
+  fLabel();
+}
+function fActive(){ const f=curFilter(); return (f.q?1:0)+(f.ps?1:0)+(f.show&&f.show!=='all'?1:0)+(f.set?1:0); }
+function fLabel(){ const n=fActive(); $('#fbtn').textContent=n?`Filters (${n})`:'Filters'; $('#fbtn').classList.toggle('on',!!n); }
+function fChanged(){ const all=MEM.all().filters||{}; all[S.target]=curFilter(); MEM.set('filters',all); fLabel(); recommend(); }
+$('#fbtn').onclick=()=>{ const b=$('#fbox'); b.hidden=!b.hidden; $('#fbtn').setAttribute('aria-expanded',String(!b.hidden)); };
+let fT; const fqLater=()=>{ clearTimeout(fT); fT=setTimeout(fChanged,500); };
+$('#fq').addEventListener('input',e=>{ if(!e.isComposing) fqLater(); });   // not while Japanese input is still being converted
+$('#fq').addEventListener('compositionend',fqLater);
+$('#fqx').onclick=()=>{ $('#fq').value=''; fChanged(); };
+for(const id of ['fps','fshow','fset']) $('#'+id).onchange=fChanged;
+$('#freset').onclick=()=>{ $('#fq').value=''; for(const id of ['fps','fshow','fset']) $('#'+id).selectedIndex=0; fChanged(); };
+
+function renderRow(){
+  $('#tagrow').innerHTML=`<button class="addtag" id="openPanel">＋ Tags</button>`
+    +S.tags.map(t=>`<button class="stag" data-rm="${esc(t)}">${esc(tagName(t))} ×</button>`).join('')
+    +(S.tags.length?'':`<span class="hint">Choose the tags to add (up to ${MAX_TAGS})</span>`);
+}
+function renderChips(){
+  const q=norm($('#tq').value);
+  const list=S.all.filter(t=>!q||norm(t.name).includes(q));
+  const other=S.target==='scenes'?'on markers':'on scenes';
+  const chosen=S.tags;
+  $('#chips').innerHTML=list.slice(0,400).map(t=>`<button class="chip ${chosen.includes(t.id)?'on':''} ${t.ignored?'ign':''}" data-t="${esc(t.id)}" title="${t.count} ${S.target} · ${t.other} ${other}${t.ignored?' · on the Exclude list: not used as evidence':''}">${esc(t.name)}<small>${t.count}${t.other?' · '+t.other:''}${t.ignored?' · excluded':''}</small></button>`).join('')
+    +(list.length>400?`<span class="muted">… ${list.length-400} more: type to narrow</span>`:'');
+  $('#panelNote').textContent=`Tags to add: ${S.tags.length}/${MAX_TAGS} chosen · numbers: ${S.target} with the tag · ${other}`;
+}
+/* The selection is kept across re-sorting / filtering / dismissing: items that are still listed (and not
+   dismissed) stay selected, and the list shows at least down to the last selected one, so Save never
+   touches an item that isn't on the screen. It is cleared when the tags to add or the target change. */
+async function recommend(clear){
+  if(clear) S.sel.clear();
+  if(clear) S.pg=0;
+  const keep=new Set(S.sel); const seq=S.seq=(S.seq||0)+1;
+  if(!S.tags.length){ S.items=[]; render(); return; }
+  $('#sum').textContent='Looking…';
+  const r=await fetch('/api/pairing/recommend',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({target:S.target,tags:S.tags,weights:curW(),filter:curFilter(),text:$('#sq').value.trim(),text_strength:S.alpha||1,
+      show_dismissed:$('#dis').value==='show'})});
+  const j=await r.json(); if(seq!==S.seq) return;   // a newer request was sent meanwhile
+  if(!r.ok){ $('#sum').textContent=j.error||'Error'; return; }
+  S.items=j.items; S.total=j.total; S.dismissed=j.dismissed||0; S.tv=j.tv; S.tmodel=j.text_model; S.withR=j.with_reasons; S.noText=j.no_text; S.filtered=j.filtered;
+  S.sel=new Set();
+  S.items.forEach(it=>{ if(keep.has(it.id)&&!it.dismissed) S.sel.add(it.id); });
+  S.pg=Math.min(S.pg,Math.max(0,Math.ceil(S.items.length/PAGE)-1));
+  render();
+}
+function thumb(it){
+  return S.target==='scenes'?`/shot/${encodeURIComponent(it.id)}.jpg${it.shot?'?v='+encodeURIComponent((it.shot.split('t=')[1]||'').slice(0,16)):''}`
+    :`/thumbs/${encodeURIComponent(it.id)}.jpg?v=${S.tv||0}`;
+}
+function render(){
+  const names=S.tags.map(tagName).join(' + ');
+  if(!S.tags.length){ $('#grid').innerHTML='<div class="empty">Choose the tags to add with ＋ Tags. Then the '+S.target+' that probably need them are listed here, with the reason.</div>'; $('#sum').textContent=''; }
+  else if(!S.items.length){ $('#grid').innerHTML=`<div class="empty">No suggestions for ${esc(names)}.</div>`; }
+  else $('#grid').innerHTML=pageItems().map(it=>`<div class="it ${S.target==='scenes'?'scene':''} ${S.sel.has(it.id)?'sel':''} ${it.dismissed?'dis':''}" data-id="${esc(it.id)}">
+      <div class="im"><img loading="lazy" src="${thumb(it)}" alt="" onerror="this.style.visibility='hidden'">
+        <span class="ck">${S.sel.has(it.id)?'✓':''}</span>
+        <button class="dx" data-dx="${esc(it.id)}" title="${it.dismissed?'Take back (suggest again)':'Not this'}" aria-label="${it.dismissed?'Take back':'Not this'}">${it.dismissed?'↺':'✕'}</button></div>
+      <div class="t"><span>${esc(it.title)}</span><em class="sc" title="How strongly the reasons below point to ${esc(S.tags.map(tagName).join(' + '))}${it.text!=null?'; text = closeness to the words typed':''}">${Math.round(it.score*100)}%${it.text!=null?` · t${it.text.toFixed(2)}`:''}</em><a href="${S.target==='scenes'?'/scenes?open=':'/?m='}${encodeURIComponent(it.id)}" target="_blank" rel="noopener" title="Open details">↗</a></div>
+      <div class="s">${esc(it.sub||'')}${S.target==='scenes'&&it.mk?` · ◆${it.mk}`:''}</div>
+      <div class="w">${it.why.length?'':'<span>no tag reasons</span>'}${it.why.slice(0,3).map(w=>{ const i=w.indexOf(': '); return `<b>${esc(w.slice(0,i))}</b> ${esc(w.slice(i+2))}`; }).join('<br>')}</div></div>`).join('');
+  if(S.tags.length) $('#sum').textContent=`${S.total} suggestion${S.total===1?'':'s'}${S.total>S.items.length?` (best ${S.items.length})`:''}`
+    +` · ${S.withR} with reasons`+(S.dismissed?` · ${S.dismissed} dismissed${$('#dis').value==='hide'?' (hidden)':''}`:'')+(S.tmodel?` · sorted with text (${S.tmodel}${S.noText?`; ${S.noText} without text vectors`:''})`:'')+(S.filtered?' · filtered':'');
+  pager($('#pager'),S.pg,Math.ceil(S.items.length/PAGE),p=>{ S.pg=p; render(); });
+  updFoot();
+}
+/* Pages instead of an ever-longer list: only one page of pictures is in the page at a time */
+function pager(el,page,pages,go){
+  if(pages<=1){ el.innerHTML=''; return; }
+  el.innerHTML=`<button data-pg="${page-1}" ${page?'':'disabled'}>‹ Prev</button><select aria-label="Page">${Array.from({length:pages},(_,i)=>`<option value="${i}" ${i===page?'selected':''}>${i+1}</option>`).join('')}</select><span style="color:var(--sub)">of ${pages}</span><button data-pg="${page+1}" ${page<pages-1?'':'disabled'}>Next ›</button>`;
+  const to=p=>{ go(p); const y=el.parentElement.getBoundingClientRect().top+scrollY-80; if(scrollY>y) scrollTo(0,Math.max(0,y)); };
+  el.onclick=e=>{ const b=e.target.closest('[data-pg]'); if(b&&!b.disabled) to(+b.dataset.pg); };
+  el.querySelector('select').onchange=e=>to(+e.target.value);
+}
+function updFoot(){
+  const n=S.sel.size; $('#save').textContent=n?`Save (${n})`:'Save';
+  $('#save').disabled=!n||!S.allow; $('#selAll').disabled=$('#disRest').disabled=!S.items.length; $('#selNone').disabled=!n;
+  $('#disRest').textContent=n&&S.allow?`Dismiss others & save (${n})`:'Dismiss others';
+}
+async function dismiss(ids,undo){
+  const r=await fetch('/api/pairing/dismiss',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:S.target,tags:S.tags,ids,undo})});
+  if(!r.ok){ toast('Could not save that: restart the server after updating'); throw new Error('dismiss failed'); }
+}
+function openPanel(){ $('#tq').value=''; $('#panel').classList.add('on'); $('#bg').classList.add('on'); renderChips(); }
+function closePanel(){ $('#panel').classList.remove('on'); $('#bg').classList.remove('on'); }
+
+document.addEventListener('click',async e=>{
+  if(e.target.closest('#openPanel')){ openPanel(); return; }
+  const rm=e.target.closest('[data-rm]'); if(rm){ S.tags=S.tags.filter(t=>t!==rm.dataset.rm); saveTags(); renderRow(); recommend(true); return; }
+  const c=e.target.closest('[data-t]'); if(c){ const t=c.dataset.t;
+    if(S.tags.includes(t)) S.tags=S.tags.filter(x=>x!==t);
+    else if(S.tags.length>=MAX_TAGS){ toast(`Up to ${MAX_TAGS} tags at a time`); return; }
+    else S.tags=[...S.tags,t];
+    S.changed=true; saveTags(); renderRow(); renderChips(); return; }
+  if(e.target.closest('#done')||e.target.id==='bg'){ closePanel(); if(S.changed){ S.changed=false; recommend(true); } return; }
+  if(e.target.closest('a')) return;
+  const dx=e.target.closest('[data-dx]'); if(dx){ const id=dx.dataset.dx, it=S.items.find(x=>x.id===id); if(!it) return;
+    const undo=!!it.dismissed; await dismiss([id],undo); S.sel.delete(id);
+    if(undo){ it.dismissed=false; S.dismissed--; }
+    else if($('#dis').value==='show'){ it.dismissed=true; S.dismissed++; }
+    else { S.items=S.items.filter(x=>x.id!==id); S.total--; S.dismissed++;
+      toast('Dismissed',async()=>{ await dismiss([id],true); recommend(); }); }
+    render(); return; }
+  const it=e.target.closest('.it'); if(it){ const id=it.dataset.id; S.sel.has(id)?S.sel.delete(id):S.sel.add(id);
+    it.classList.toggle('sel',S.sel.has(id)); it.querySelector('.ck').textContent=S.sel.has(id)?'✓':''; updFoot(); return; }
+});
+$('#tq').addEventListener('input',renderChips);
+$('#target').onchange=()=>{ S.target=$('#target').value; MEM.set('target',S.target); S.tags=(MEM.all().tags||{})[S.target]||[]; loadTags(); };
+
+$('#wrows').addEventListener('input',e=>{ const i=e.target.closest('input'); if(!i) return; i.nextElementSibling.textContent=+i.value?i.value+'%':'Off'; wLabel(); });
+$('#wrows').addEventListener('change',()=>{ const all=MEM.all().weights||{}; all[S.target]=curW(); MEM.set('weights',all); recommend(); });
+let sqT; const sqLater=()=>{ MEM.set('sq',$('#sq').value); $('#swRow').style.display=$('#sq').value.trim()?'':'none'; clearTimeout(sqT); sqT=setTimeout(recommend,600); };
+$('#sq').addEventListener('input',e=>{ if(!e.isComposing) sqLater(); });
+$('#sq').addEventListener('compositionend',sqLater);
+$('#sqx').onclick=()=>{ $('#sq').value=''; sqLater(); };
+$('#sw').addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b) return; S.alpha=+b.dataset.a; MEM.set('alpha',S.alpha);
+  $('#sw').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); recommend(); });
+{ const m=MEM.all(); if(m.sq){ $('#sq').value=m.sq; $('#swRow').style.display=''; } if(m.alpha){ S.alpha=m.alpha; $('#sw').querySelectorAll('button').forEach(x=>x.classList.toggle('on',+x.dataset.a===m.alpha)); } }
+$('#wreset').onclick=()=>{ const all=MEM.all().weights||{}; delete all[S.target]; MEM.set('weights',all); fillWeights(S.wdef); recommend(); };
+$('#wbtn').onclick=()=>{ const b=$('#wbox'); b.hidden=!b.hidden; $('#wbtn').setAttribute('aria-expanded',String(!b.hidden)); };
+$('#selAll').onclick=()=>{ pageItems().forEach(it=>{ if(!it.dismissed) S.sel.add(it.id); }); render(); };
+$('#selNone').onclick=()=>{ S.sel.clear(); render(); };
+async function saveIds(ids){
+  const r=await fetch('/api/pairing/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:S.target,tags:S.tags,ids})});
+  let j={}; try{ j=await r.json(); }catch(e){}
+  const done=j.done||[], sum=k=>done.reduce((a,d)=>a+(d[k]||0),0);
+  return {ok:r.ok, error:j.error, edits:done.map(d=>d.edit).filter(Boolean), changed:sum('changed'), failed:sum('failed'), already:sum('unchanged')};
+}
+const savedMsg=s=>`Saved: ${s.changed} change${s.changed===1?'':'s'}${s.already?`, ${s.already} already had it (skipped)`:''}${s.failed?`, ${s.failed} failed`:''}`;
+async function undoEdits(edits){ for(const id of [...edits].reverse()) await fetch('/api/tag_edits/undo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id})}); }
+const unit=n=>`${S.target==='scenes'?'scene':'marker'}${n>1?'s':''}`;
+$('#disRest').onclick=async()=>{
+  // Snapshot first: saving removes the selected items and the list refills from below.
+  const shown=pageItems().filter(it=>!it.dismissed);
+  const sel=S.items.filter(it=>S.sel.has(it.id)&&!it.dismissed).map(it=>it.id), others=shown.filter(it=>!S.sel.has(it.id)).map(it=>it.id);
+  const names=S.tags.map(tagName).join(' + '), withSave=sel.length&&S.allow;
+  if(!others.length&&!withSave) return;
+  const q=withSave
+    ? `Add ${names} to the ${sel.length} selected ${unit(sel.length)} in Stash${others.length?`, and dismiss the other ${others.length} shown`:''}?`
+    : `Dismiss the ${others.length} shown suggestion${others.length>1?'s':''} you didn't select, for ${names}?`
+      +(sel.length?`\n\nTag editing is off, so the ${sel.length} selected stay unsaved.`:'');
+  if(!confirm(q)) return;
+  $('#disRest').disabled=$('#save').disabled=true;
+  let s=null;
+  if(withSave){ s=await saveIds(sel); if(!s.ok){ toast(s.error||'Save failed; nothing was dismissed'); await recommend(); return; } }
+  if(others.length){ try{ await dismiss(others,false); }catch(e){ await recommend(); return; } }
+  await recommend();
+  const msg=(s?savedMsg(s):'')+(s&&others.length?' · ':'')+(others.length?`dismissed ${others.length}`:'');
+  toast(msg.charAt(0).toUpperCase()+msg.slice(1),async()=>{
+    if(s) await undoEdits(s.edits);
+    if(others.length) await dismiss(others,true);
+    toast('Undone'); recommend(); });
+};
+$('#dis').onchange=()=>{ MEM.set('dis',$('#dis').value); recommend(); };
+$('#save').onclick=async()=>{
+  const ids=[...S.sel], names=S.tags.map(tagName).join(' + ');
+  if(!confirm(`Add ${names} to ${ids.length} ${unit(ids.length)} in Stash?`)) return;
+  $('#save').disabled=true; $('#save').textContent='Saving…';
+  const s=await saveIds(ids);
+  await recommend();
+  if(!s.ok){ toast(s.error||'Save failed'); return; }
+  toast(savedMsg(s), s.edits.length?async()=>{ await undoEdits(s.edits); toast('Undone'); recommend(); }:null);
+};
+$('#toastUndo').onclick=()=>{ $('#toast').classList.remove('on'); if(S.undo) S.undo(); };
+addEventListener('keydown',e=>{ if(e.key==='Escape') closePanel(); });
+loadTags();
+</script>
+</body>
+</html>

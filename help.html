@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marker Clusters — Help</title>
+<style>
+:root{--bg:#f6f5f2;--card:#fff;--fg:#1d1d1f;--mut:#6b6b70;--line:#e3e1dc;--ac:#2f6fd6;--acbg:#eaf1fc;--warn:#fff6e0}
+@media (prefers-color-scheme:dark){:root{--bg:#161617;--card:#212123;--fg:#ececee;--mut:#9a9aa0;--line:#333336;--ac:#6ea1ff;--acbg:#1f2b40;--warn:#3a3220}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.7 -apple-system,BlinkMacSystemFont,sans-serif}
+main{max-width:860px;margin:0 auto;padding:16px 16px 80px}
+h1{font-size:22px;margin:8px 0 4px}
+h2{font-size:19px;margin:40px 0 10px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:26px 0 8px}
+a{color:var(--ac)}
+.mut{color:var(--mut)}
+code,kbd{font:13px ui-monospace,Menlo,Consolas,monospace;background:var(--acbg);padding:1px 5px;border-radius:5px}
+.b{display:inline-block;font-size:13px;line-height:1.4;padding:1px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);white-space:nowrap}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px;margin:14px 0}
+.toc ol{margin:4px 0;padding-left:20px}
+.note{background:var(--warn);border-radius:10px;padding:8px 12px;margin:10px 0;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:12px 0}
+.shot{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:16px;align-items:start;margin:14px 0}
+.shot img{width:100%;border:1px solid var(--line);border-radius:14px;display:block}
+.shot ul,.shot ol{margin:0;padding-left:20px}
+.shot li{margin:3px 0}
+@media (max-width:640px){.shot{grid-template-columns:1fr}.shot img{max-width:320px;margin:0 auto}}
+@media (max-width:640px){th{white-space:normal;word-break:break-word}}
+/* flow */
+.flow{display:flex;flex-direction:column;gap:6px;margin:14px 0}
+.lane{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;line-height:1.4}
+.st.go{background:var(--acbg);border-color:var(--ac)}
+.ar{color:var(--mut)}
+.lane .lb{font-size:12px;color:var(--mut);width:100%}
+@media (max-width:640px){.lane{flex-direction:column;align-items:stretch;gap:2px;margin-bottom:8px}.lane .ar{transform:rotate(90deg);align-self:center;line-height:1.1}}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+th{white-space:nowrap}
+ol.steps>li{margin:8px 0}
+</style>
+<script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+</head>
+<body>
+<main>
+<h1>How to use Marker Clusters</h1>
+<div class="mut"><a href="/">← Back to Marker Clusters</a></div>
+
+<div class="toc"><b>Contents</b>
+<ol>
+<li><a href="#purpose">What this tool is for</a></li>
+<li><a href="#flow">How it works</a></li>
+<li><a href="#install">Install and first run</a></li>
+<li><a href="#screens">Screens, item by item</a>
+  <span class="mut">— <a href="#s-auto">Auto</a> / <a href="#s-sheet">Marker details</a> / <a href="#s-local">Rating and performers</a> / <a href="#s-battle">Rating battle</a> / <a href="#s-list">Wall</a> / <a href="#s-custom">Custom</a> / <a href="#s-tags">Tags</a> / <a href="#s-settings">Settings</a> / <a href="#s-auto-up">Automation</a> / <a href="#s-pairing">Missing tags</a> / <a href="#s-sprites">Sprite search prep</a> / <a href="#s-scenes">Scenes</a> / <a href="#s-scene">Sprite frames</a> / <a href="#s-find">Sprite search</a> / <a href="#s-perf">Performers</a> / <a href="#s-text">Semantic search prep</a></span></li>
+<li><a href="#terms">Terms</a></li>
+<li><a href="#trouble">Troubleshooting</a></li>
+</ol></div>
+
+<!-- ============================================================ -->
+<h2 id="purpose">1. What this tool is for</h2>
+<p>Across a large Stash library, <b>start from a marker's look and tags, find similar shots you want to see, and jump straight to their timestamps.</b></p>
+<p>The search is <b>visual</b>: it compares what's on screen, not just titles and tags. You can find "scenes framed and lit like this marker" even in videos that have no markers yet.</p>
+<div class="card">
+<ul style="margin:0;padding-left:20px">
+<li><b>Made for the phone.</b> Marker Clusters is designed to be used from an iPhone (or any phone browser): thumbnails, one-hand controls, paged lists light enough for a phone's memory, and playback handed to Stash, Stashy or a player app at the marker time. Everything runs on your computer (Windows or Mac); the phone only shows the pages, at home or anywhere over Tailscale. It also works in a browser on the computer, with bigger cards and marker details in a side panel.</li>
+<li><b>Your own data per marker.</b> Stash has no rating or performers per marker. Marker Clusters keeps them for each marker: a <b>rating</b> (by hand or through quick head-to-head <b>rating battles</b>) and the <b>performers actually in the marker</b> (not just the scene's). These are saved in Marker Clusters only and never written to Stash.</li>
+<li><b>Help identifying performers.</b> With Visage (face recognition), <span class="b">👤 Identify</span> looks at the marker's frames and suggests which of the scene's performers appear in it.</li>
+<li><b>Download a marker.</b> Save the marker's stretch of the original video (seconds, original quality), a version with the studio code and time burned in, or Stash's small preview.</li>
+<li>Images are compared with CLIP (ViT-B-32 / LAION), an image model that needs no training. Another model can be chosen in Settings.</li>
+<li>Stash data is only read, unless you turn on Tag editing in Settings (then marker tags can be added and removed, with Undo).</li>
+</ul></div>
+
+<!-- ============================================================ -->
+<h2 id="flow">2. How it works</h2>
+
+<div class="flow">
+  <div class="lane"><span class="lb">A. Find among your markers</span>
+    <span class="st">Each marker's preview is turned into an image vector</span><span class="ar">→</span>
+    <span class="st">Image + marker tags + scene tags → similarity</span><span class="ar">→</span>
+    <span class="st"><b>Auto</b>: alike markers are grouped into clusters</span><span class="ar">→</span>
+    <span class="st go">Tap a thumbnail → play from the marker time</span>
+  </div>
+  <div class="lane"><span class="lb">B. Rank within one look</span>
+    <span class="st">Rate markers (stars or ⚔ battles)</span><span class="ar">→</span>
+    <span class="st"><b>Wall</b>: filter by a look (an Auto or Custom cluster)</span><span class="ar">→</span>
+    <span class="st go">Ranking of that kind of shot, best first</span>
+  </div>
+  <div class="lane"><span class="lb">C. Find shots that aren't markers yet</span>
+    <span class="st">Collect markers you like into a <b>Custom</b> cluster</span><span class="ar">→</span>
+    <span class="st"><b>Search sprites</b>: similar frames anywhere in every video</span><span class="ar">→</span>
+    <span class="st go">Play from that frame, add a marker in Stash</span>
+  </div>
+  <div class="lane"><span class="lb">D. Mark up a whole scene</span>
+    <span class="st">Pick a scene (<b>Scenes</b>)</span><span class="ar">→</span>
+    <span class="st">Check its sprite frames (<b>▦ Sprite</b>)</span><span class="ar">→</span>
+    <span class="st go">Add markers at those times in Stash or Stashy</span>
+  </div>
+</div>
+
+<h3>A. Find among your markers</h3>
+<ol>
+<li>From each marker's preview animation, two frames are taken (at 30% and 60%) and turned into image vectors.</li>
+<li>These are combined with the marker's tags and its scene's tags to score how alike markers are, and alike markers are grouped: the clusters on the <b>Auto</b> tab.</li>
+<li>Tap a thumbnail for the marker details, then <span class="b">Stash ↗</span> or a player button such as <span class="b">▶ Infuse</span>. Playback starts at the marker time.</li>
+</ol>
+
+<h3>B. Rank within one look</h3>
+<ol>
+<li>Rate markers in their details: tap a star, drag the slider, or press <span class="b">⚔</span> for rating battles (pick the better of two, again and again; the ratings are worked out from all your picks).</li>
+<li>On the <b>Wall</b> tab, sort by <b>Rating: high first</b> and choose a cluster in <b>All clusters</b>: an Auto cluster (a look the tool found) or a Custom cluster (one you built).</li>
+<li>The result is a ranking of that kind of shot only, e.g. your best beach shots or your best close-ups, rather than one list where very different shots compete.</li>
+</ol>
+
+<h3>C. Find shots that aren't markers yet</h3>
+<ol>
+<li>In a marker's details, press <span class="b">New custom</span> to start a <b>Custom</b> cluster from it. Add similar suggestions with ○ to build a set of examples of the shot you're after.</li>
+<li>Press <span class="b">Search sprites</span> in Custom (Auto clusters have the same button). Every frame of the sprites Stash generated (thumbnail grids covering whole videos) is compared with your examples.</li>
+<li>Tap a result and press <span class="b">Stash ↗</span> or a player button to play from that frame. If it's a keeper, add a marker in Stash; after the next Fetch it can serve as an example too.</li>
+</ol>
+<div class="note">Sprite search needs the videos to be vectorized first on the <a href="#s-sprites">Sprite search prep</a> page. This is optional and slow (hours for a large library): run it by hand, in parts if you like.</div>
+
+<h3>D. Mark up a whole scene</h3>
+<ol>
+<li>Open <b>Scenes</b> (the film icon at the top), filter and sort to find a scene, and tap it. From a marker's details, the <b>↗</b> next to the scene name opens the same scene details.</li>
+<li>Press <span class="b">▦ Sprite</span>: every sprite frame of the video in a grid, with existing markers labelled on their frames. You see the whole video at a glance, without playing it.</li>
+<li>Tap a frame for its time, then open it in <span class="b">Stash ↗</span> or <b>Stashy</b> (or another player) at that moment and add the marker there. After the next Fetch (automatic with the Stash plugin) it appears in Marker Clusters.</li>
+</ol>
+
+<h3>Other pages</h3>
+<ul>
+<li><b>Performers</b> (person icon at the top): how alike performers are (scene tags, marker tags, studios, text). Find similar performers, make groups, and use a group as a performer filter everywhere.</li>
+<li><b>Missing tags</b> (Tags tab): pick a tag and get the markers or scenes that probably should have it, with the reason; add it to the ones you choose.</li>
+<li><b>Semantic search prep</b> (Settings): lets searches match titles and descriptions by meaning.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="install">3. Install and first run</h2>
+<p class="mut">README.md has more detail and fixes for common problems. This is the order of steps.</p>
+
+<p>The tool comes for <b>Windows</b> (<code>.bat</code> scripts) and <b>macOS</b> (<code>.command</code> scripts). The steps are the same; only the script names differ.</p>
+<table>
+<tr><th></th><th>Windows</th><th>macOS</th></tr>
+<tr><th>Install</th><td>setup.bat</td><td>setup.command</td></tr>
+<tr><th>Settings</th><td>settings.bat (Notepad)</td><td>settings.sh (TextEdit)</td></tr>
+<tr><th>Test import</th><td>fetch_test.bat</td><td>fetch_test.command</td></tr>
+<tr><th>Full import</th><td>fetch.bat</td><td>fetch.command</td></tr>
+<tr><th>Server</th><td>serve.bat</td><td>serve.command</td></tr>
+<tr><th>Text models (optional)</th><td>setup_text.bat</td><td>setup_text.command</td></tr>
+</table>
+
+<h3>3-1. Setup (once)</h3>
+<ol class="steps">
+<li><b>Install Python</b> 3.12.
+  <ul>
+  <li>Windows: the installer from <code>python.org/downloads/windows</code>. Tick <b>"Add python.exe to PATH"</b> on its first screen.</li>
+  <li>macOS: the installer from <code>python.org/downloads/macos</code> (3.10 or later; the one macOS offers is too old).</li>
+  </ul></li>
+<li><b>Place the files</b>: extract the <b>-dist</b> zip for your system and put its <code>marker-cluster</code> folder somewhere such as <code>C:\marker-cluster</code> or your home folder.</li>
+<li><b>macOS only — allow the scripts</b>: macOS blocks downloaded scripts. Open Terminal once and run <code>xattr -dr com.apple.quarantine ~/marker-cluster</code> (with your folder's path). Or, after a blocked double-click, use System Settings → Privacy &amp; Security → "Open Anyway".</li>
+<li>Double-click <b>setup</b>. With an NVIDIA graphics card on Windows it asks whether to use it (CUDA): say yes, it makes vectorizing several to tens of times faster (about 2.5 GB more to download). It installs PyTorch and other packages, which takes several minutes, and is done when it shows <code>Setup finished.</code> Run it again any time to switch between the GPU and CPU builds.</li>
+<li>Open <b>settings</b> (Notepad / TextEdit) and check <code>STASH_URL</code> (usually <code>http://localhost:9999</code>). Set <code>STASH_API_KEY</code> only if Stash has a login (Stash → Settings → Security → API Key).</li>
+</ol>
+
+<h3>3-2. Import markers</h3>
+<ol class="steps">
+<li><b>fetch_test</b>: imports 100 markers. The first run downloads the image model (about 600 MB). The time at the end tells you roughly how long all markers will take.</li>
+<li><b>fetch</b>: imports everything. If stopped, it resumes where it left off. Later runs only process new markers and markers changed in Stash.</li>
+</ol>
+<div class="note">Once the server is running, Settings → <span class="b">Fetch from Stash</span> does the same import, and with the Stash plugin (3-4) changes come in by themselves.</div>
+
+<h3>3-3. Start the server and open it on the phone</h3>
+<ol class="steps">
+<li>Double-click <b>serve</b>. It shows the address to open (<code>http://…:8766</code>). Keep the window open while you use it (Stash has to be running too).</li>
+<li>On the first run, allow incoming connections: on Windows, allow <b>private networks</b> in the firewall prompt; on macOS, press "Allow" if asked about Python.</li>
+<li>Check that <code>http://127.0.0.1:8766</code> opens in a browser on the computer.</li>
+<li>On the phone, open <code>http://(computer's address):8766</code>: the local address on the same Wi-Fi, or the computer's Tailscale name or IP from anywhere. Adding it to the Home Screen is handy.</li>
+<li>If Auto shows clusters, it works. Tap a thumbnail and check that <span class="b">Stash ↗</span> plays from that time.</li>
+</ol>
+
+<h3>3-4. Recommended: the Stash plugin</h3>
+<p>Copy <code>stash-plugin/marker-clusters</code> into Stash's plugins folder and reload plugins in Stash (details under <a href="#s-auto-up">Automation</a>). New and changed markers then come into Marker Clusters by themselves, without pressing Fetch.</p>
+
+<h3>3-5. Optional: search preparation</h3>
+<p>Not needed for clusters, ratings or battles. Both are slow on a large library, so they run only when you start them, and can be stopped and continued later.</p>
+<ul>
+<li><b>Sprite search prep</b> (for Search sprites): Settings → Search preparation → Sprite search prep ↗, press <span class="b">Refresh</span>, set "Vectorize the top" to about <code>20</code> and press <span class="b">Start</span> to see the speed, then do the rest (overnight is a good time).</li>
+<li><b>Semantic search prep</b> (search by meaning): run <b>setup_text</b> once, then choose a model for your titles' language and press <span class="b">Build</span>. Without setup_text, the <b>TF-IDF</b> option (word overlap, any language) still works.</li>
+<li><b>Performers</b>: press <span class="b">Fetch</span> on the Performers page to import performers.</li>
+</ul>
+
+<h3>3-6. Updating</h3>
+<p>Each release comes as two zips per system (Windows or Mac), with the version in the name:</p>
+<ul>
+<li><code>…-dist.zip</code>: for a new install or for sharing. Includes a blank settings file.</li>
+<li><code>…-update.zip</code>: for updating. No settings file, so your settings stay.</li>
+</ul>
+<p>Copy the files from the update zip's <code>marker-cluster</code> folder over your folder, then press Settings → <span class="b">Restart server</span> (or restart the serve script), and reload the page. The serve window shows the running version.</p>
+
+<!-- ============================================================ -->
+<h2 id="screens">4. Screens, item by item</h2>
+<p class="mut">The screenshots use made-up demo data (drawn film stills, invented titles and names).</p>
+
+<h3 id="s-auto">Auto (automatic clusters)</h3>
+<div class="shot"><img src="/help_img/auto.jpg" alt="Auto" loading="lazy">
+<ul>
+<li><b>?</b>: opens this help. The round icons open <b>Scenes</b> (film) and <b>Performers</b> (person).</li>
+<li><span class="b">Re-cluster</span>: rebuilds the clusters with the current settings. A dot appears on it after you change settings or tags, or when new markers arrive.</li>
+<li><b>Status line</b>: markers used → clusters, markers in no cluster, markers left out as blank (black previews), tags used as features, last update.</li>
+<li><b>Tabs</b>: Auto / Custom / Wall / Tags / Settings.</li>
+<li><b>Filter</b>: narrow by tag, performer, title, studio, studio code or file. Spaces mean AND; <code>-word</code> excludes. It only changes what's shown, not the clustering.</li>
+<li><b>×</b> next to the filter: opens a small menu with <b>Clear the text</b> and <b>Search in</b> (everything, marker tags, scene tags, scene / studio / code, or performers). While the menu is open, × is outlined; tap it again to close.</li>
+<li><b>★</b>: rated markers only.</li>
+<li><b>All performers</b>: pick a performer group (made in Performers) to show only markers with its members.</li>
+<li><b>#1 33 markers</b>: cluster number and size.</li>
+<li><span class="b">Search sprites</span>: opens Sprite search with this cluster as the examples.</li>
+<li><span class="b">Tag all</span> (only with Tag editing on): adds one tag to every marker in the cluster (only the filtered ones when a filter is on), after a confirmation; <span class="b">Undo</span> removes it only where it was just added.</li>
+<li><b>Tag chips</b> (Beach 100% etc.): tags typical of this cluster and their share; <b>Scene</b> chips are scene tags. Tap one to ignore it (struck through) or use it again.</li>
+<li><b>Thumbnails</b>: tap for marker details. Long clusters have "Show all" (in pages of 60) / "Show less".</li>
+</ul></div>
+
+<h3 id="s-sheet">Marker details</h3>
+<div class="shot"><img src="/help_img/sheet.jpg" alt="Marker details" loading="lazy">
+<ul>
+<li><span class="b">Stash ↗</span>: opens the scene in Stash at the marker time.</li>
+<li><span class="b">▶ Infuse</span>: plays from that time in the external player chosen in Settings. With "Choose each time" it becomes <span class="b">▶ Player ▾</span>.</li>
+<li><span class="b">▦ Sprite</span>: every sprite frame of this marker's scene (no vectorizing needed); see <a href="#s-scene">Sprite frames</a>.</li>
+<li><span class="b">⚔</span>: rating battles (see <a href="#s-battle">Rating battle</a>). A menu offers <b>Rating battle</b> and, when the scene has other markers, <b>Scene battle</b>.</li>
+<li><b>‹ ›</b> on the preview: the previous or next marker of the list you opened it from (the cards on that page); "3 / 45" shows where you are.</li>
+<li><b>Preview</b>: the still first, then the preview from Stash: the animated image, or the video if Settings → Preview in marker details is Video (tap it for sound; see-through seek bar at the bottom). If the phone doesn't start the video by itself (e.g. Low Power Mode), a ▶ appears in the middle.</li>
+<li><b>⤓ Download</b> (top right of the preview): <b>Original quality</b> cuts the marker's stretch (to its end time, or 20 s) out of the original video without re-encoding: seconds, full quality, but it may start a few seconds early (nearest keyframe). <b>Original + watermark</b> re-encodes the same stretch at up to 1080p with the studio code and the running time burned in, starting exactly at the marker (slower). <b>Preview video</b> saves Stash's small preview. Files are named <code>&lt;studio code&gt; &lt;hh-mm-ss&gt; m&lt;marker id&gt;.mp4</code>.</li>
+<li><b>Title, time, scene</b>. <b>↗</b> after the scene name opens the scene's details in Scenes (new tab).</li>
+<li><b>Performers</b> (blue outline): tap to filter by that performer. The marker's own performers if you edited them, otherwise the scene's.</li>
+<li><b>Saved in Marker Clusters only</b>: rating and performers for this marker (next section).</li>
+<li><b>Marker tags</b>: the number is how many markers have the tag; struck-through tags are ignored (changed on the Tags tab). With Tag editing on, tap a tag to remove it from this marker in Stash (it asks first; Undo in the toast or in Settings → Recent edits). The primary tag can only be changed in Stash.</li>
+<li><b>Add tag</b> (only with Tag editing on): type to narrow Stash's tags (names and aliases), tap one to add it to this marker in Stash.</li>
+<li><b>Scene</b>: the scene's tags, used as a secondary signal.</li>
+<li><span class="b">New custom</span> / <span class="b">Add to custom</span> / <span class="b">Exclude</span>: start a Custom cluster from this marker, add it to the open one, or add it as a "not like this" example. Add and Exclude keep you here (the buttons turn into Remove / Un-exclude); New custom opens Custom.</li>
+<li><span class="b">Similar moments</span>: Sprite search with just this marker as the example, without making a Custom cluster.</li>
+<li><b>Same scene</b>: the scene's other markers in time order, with their rating.</li>
+<li>On a computer, details open as a panel on the right; click another thumbnail to switch, × or Esc to close.</li>
+</ul></div>
+
+<h3 id="s-local">Marker rating and performers (kept in Marker Clusters)</h3>
+<div class="shot"><img src="/help_img/sheet_local.jpg" alt="Marker rating and performers" loading="lazy">
+<ul>
+<li>Stash has no rating or performers per marker, so Marker Clusters keeps them in its own file (<code>cache/marker_meta.json</code>, included in backups). Nothing here is written to Stash, and fetching again keeps it.</li>
+<li><b>Rating</b> (0–100): tap a star for 20 / 40 / 60 / 80 / 100 (the same star again clears it), or drag the slider for an exact value. <span class="b">Clear</span> removes it. For many markers, rating battles are quicker and more consistent.</li>
+<li><b>Performers</b>: by default the scene's performers. Tap a highlighted performer to take them off this marker (e.g. a two-person scene where the marker shows one), tap again to put them back. <b>Add another performer</b> searches everyone known. "edited" shows the marker has its own list; <span class="b">Use scene performers</span> goes back to the scene's. <span class="b">👤 Identify</span> (with Visage on) suggests who is in the marker.</li>
+<li>The marker's own performers are used wherever markers are filtered by performer (Auto, Custom, Wall, performer groups) and in Performers (marker counts). Sprite search works on whole scenes, so it keeps the scene's performers.</li>
+</ul></div>
+
+<h3 id="s-battle">Rating battle</h3>
+<div class="shot"><img src="/help_img/battle.jpg" alt="Rating battle" loading="lazy">
+<ul>
+<li>Two markers play side by side (one above the other on a phone). Tap the better one; <span class="b">Draw</span> if neither, <span class="b">Skip</span> for another opponent, <span class="b">Undo</span> takes the last pick back. On a computer: ← / → pick, ↓ draw, S skip, Backspace undo.</li>
+<li><b>From a marker</b> (⚔ → Rating battle): that marker stays on top for 10 battles whatever the results, each against a rated marker near its rating, so it gets placed. Then winner stays on: the winner keeps playing, mostly against markers near its rating, sometimes a "check match" further away, preferring the same cluster.</li>
+<li><b>Scene battle</b> (⚔ → Scene battle) and <b>performer battle</b> (Performers → a performer → ⚔ Battle): first a quick qualifier among that scene's or performer's markers (winner stays on, rated or not), then the winner goes on to the normal battles.</li>
+<li>After each pick the ratings are worked out again from every battle so far, starting from the ratings you gave by hand, and spread over 0–100 by order. At most 10 battles per marker per visit, and the same two meet at most once in 4 hours.</li>
+<li>Each card has a sound button and <b>↗</b> to its details. Playback pauses when the page is in the background.</li>
+</ul></div>
+
+<h3 id="s-list">Wall (ranking)</h3>
+<div class="shot"><img src="/help_img/list.jpg" alt="Wall" loading="lazy">
+<ul>
+<li>All markers in one list to sort and filter: rankings.</li>
+<li><b>Filter</b>, <b>×</b> (Search in) and <b>All performers</b>: as on Auto.</li>
+<li><b>All clusters</b>: show only one cluster: a <b>Custom</b> cluster you built, or an <b>Auto (look)</b> cluster. With Rating: high first this gives a ranking within one kind of shot.</li>
+<li><b>Sort</b>: rating high or low first, newest or oldest marker, scene title, time in the video. Unrated markers come after rated ones.</li>
+<li><b>Show</b>: all, rated, unrated, or markers whose performers you edited.</li>
+<li><b>Large</b>: bigger thumbnails (one per row on a phone). Remembered on this device.</li>
+<li><b>Play rated</b>: rated markers play a tiny thumbnail video (made by Marker Clusters; Stash's preview until then). How many play at once is set per device in Settings → Thumbnail videos. Turn it off if scrolling gets slow.</li>
+<li>Changing a rating in the details updates the card's badge but keeps the order ("ratings changed (order held)"), so cards don't jump; the list is sorted again the next time it is drawn. Each tab keeps its scroll position when you switch tabs.</li>
+<li>Sorted by rating, the badge shows rank and rating (<b>#1 · ★100</b>). Lists come in pages (45 here, 60 elsewhere) with ‹ Prev, a page number and Next ›, so a phone only holds one page of pictures at a time.</li>
+</ul></div>
+<div class="shot"><img src="/help_img/list_auto.jpg" alt="Wall filtered by an Auto cluster" loading="lazy">
+<ul>
+<li>Example: <b>All clusters → Auto #1 Beach, Day</b> with <b>Rating: high first</b>. Only beach shots compete, so the order says which beach shots you like best.</li>
+<li>Auto clusters change when you Re-cluster; Custom clusters stay as you saved them, so use Custom for a ranking you keep.</li>
+</ul></div>
+
+<h3 id="s-custom">Custom (clusters you build)</h3>
+<div class="shot"><img src="/help_img/custom.jpg" alt="Custom" loading="lazy">
+<ul>
+<li><b>Cluster picker</b>: your saved Custom clusters, plus:
+  <ul>
+  <li><b>Recommended</b>: unrated markers the tool expects you to rate highly (from your ratings: similar-looking markers, performers and tags). Each says why ("like X ★90", "performer", "tags"); "check ·" ones are deliberate tries outside your usual taste. The "Fit check" ρ says how well the prediction matches your own ratings; it is measured on the same ratings it learned from, so it is optimistic.</li>
+  <li><b>Hidden</b>: markers you don't want to see. Tap ○ on suggestions there to hide them; hidden markers are left out of clustering and everywhere else, and × on one brings it back.</li>
+  <li><b>Unsaved</b>: a cluster not saved yet ("Unsaved · 3" = 3 members). It keeps its own members while you look at saved clusters.</li>
+  </ul></li>
+<li><span class="b">New</span>: start an empty Custom cluster (asks first if Unsaved has members).</li>
+<li><span class="b">Search sprites</span>: Sprite search with the Members as examples. <span class="b">Tag all</span> (with Tag editing on): one tag to every Member, with Undo.</li>
+<li><b>Name</b>, <span class="b">Save</span>, <span class="b">Reset</span> (back to the saved state, with Undo), <span class="b">Delete</span>.</li>
+<li><b>Members</b>: the examples (× removes one). <b>Excluded</b>: "not like this" examples; suggestions close to them move down.</li>
+<li><b>Image / Image + tags</b>: compare by look only, or by look and tags. <b>Average / Any</b>: close to the Members as a whole, or to any one of them (Any suits mixed sets).</li>
+<li><b>Hide same video</b>: leaves out markers from the Members' videos. <b>Flip-invariant</b>: treats mirrored and rotated images as the same (needs flip vectors: Settings → Clustering → Make flip vectors).</li>
+<li><b>Filter suggestions</b>, <b>×</b> (Search in), <b>★</b> (rated only) and <b>All performers</b>: narrow the suggestions. With no Members, suggestions are all markers, so the filter alone can build a cluster.</li>
+<li><b>Suggestions</b>: closest first, in pages (pick a page number to jump). Tap ○ to add to Members, again to remove; tap elsewhere for details. The list stays as it is while you pick, also across pages (so nothing repeats or is skipped); <span class="b">n selected · Update suggestions</span> searches again with the new Members.</li>
+</ul></div>
+
+<h3 id="s-visage">Identify performers by face (Visage)</h3>
+<p>Settings → <b>Face recognition (Visage)</b> chooses a backend:</p>
+<ul>
+<li><b>LocalVisage (this PC)</b>: the LocalVisage plugin's server (start it with its "Start server" task in Stash). It knows your own performers. Nothing leaves your PC.</li>
+<li><b>Visage server (your own)</b>: Visage's private backend on your network.</li>
+<li><b>Visage cloud (Hugging Face)</b>: no setup, but <b>frames of your videos are sent to that service</b>. It matches against StashDB; a match becomes one of your performers when that performer has the same StashDB id.</li>
+</ul>
+<p>Then the marker details get <span class="b">👤 Identify</span> next to Performers. Marker Clusters takes frames from the video with ffmpeg and asks the backend, in steps, stopping as soon as one of the scene's performers is found:</p>
+<ol>
+<li>5 frames spread over the marker (to its end, or 20 s);</li>
+<li>if none: 3 frames up to 60 s before and 3 after it (shown "for reference": the person was near the marker, not necessarily in it);</li>
+<li>if still none: a frame every 2 s inside the marker (at most 20).</li>
+</ol>
+<p>Results show each person with the face, the best confidence, and how many frames they were found in. <b>In scene</b> marks the scene's performers. Tap a person to add or remove them from this marker's performers, or <b>Use only these</b> to keep just the people found. People who aren't in your Stash can't be added (cloud matches link to StashDB). As with all marker performers here, this is saved only in Marker Clusters, never in Stash.</p>
+
+<h3 id="s-pairing">Missing tags</h3>
+<div class="shot"><img src="/help_img/pairing.jpg" alt="Missing tags" loading="lazy"><div>
+<p style="margin:0">Tags tab → <span class="b">Missing tags ↗</span>. Finds markers or scenes that probably should have a tag but don't. Choose the tags to add first (<span class="b">＋ Tags</span>, up to 3), and the markers (or scenes, switch at the top right) that probably need them are listed with the reason:</p>
+<ul>
+<li><b>Markers</b>: the scene has the tag; other markers of the scene have it ("2 of 3 other markers"); the marker has a tag that markers usually have together with it ("has Cosplay (45%)": 45% of Cosplay markers have the tag); its scene has such a tag.</li>
+<li><b>Scenes</b>: some of its markers have the tag ("2 of its 4 markers"); it has a scene tag, or a marker with a tag, that usually comes with it.</li>
+<li>Evidence adds up, and the list is ranked by it: the % on a thumbnail is how strongly it points to the tag (ties: higher rating first).</li>
+<li><span class="b">Weights</span>: one slider per kind of reason (on the scene, other markers of the scene / its markers, tags together, more tags together, rare pairs count more). Remembered per target; <span class="b">Defaults</span> resets them.</li>
+<li><b>Text</b> box: words describing the scene, as in Sprite search. The list is sorted by the tag reasons × how close each scene's title and details are to the words (Light / Normal / Strong). It only sorts; nothing is dropped. A marker uses its scene's text.</li>
+<li>Nothing is cut off: everything that lacks a chosen tag is listed (items without reasons last). Narrow the list with <span class="b">Filters</span>.</li>
+<li><b>✕</b> on a thumbnail means "not this"; <span class="b">Dismiss others</span> dismisses the shown ones you didn't select. With a selection and Tag editing on it becomes <span class="b">Dismiss others &amp; save (N)</span>, which saves the selected and dismisses the rest in one step (one Undo reverses both). Use it rather than Save then Dismiss others: after Save, new suggestions move up into the gap. Dismissed ones are remembered per tag combination: <span class="b">Hide dismissed</span> leaves them out, <span class="b">Show dismissed</span> shows them dimmed, and <b>↺</b> takes one back.</li>
+<li>With several tags, only items with a reason for every missing tag are listed.</li>
+</ul></div></div>
+<p><span class="b">Filters</span> narrows the suggestions with the Wall tab's filters (text, performer group, rated / unrated, Custom cluster). The text filter searches titles, file names, performers and tags. The tags chosen at the top stay the tags to add. Tags on the Exclude list are never used as evidence.</p>
+<p>Tap thumbnails to select them and press <span class="b">Save</span>: the tags are added in Stash (Settings → Tag editing must be on). Items that already have a tag are skipped. Each tag is logged and can be undone. <span class="b">↗</span> opens the marker or scene details in a new tab.</p>
+
+<h3 id="s-tags">Tags</h3>
+<div class="shot"><img src="/help_img/tags.jpg" alt="Tags" loading="lazy">
+<ul>
+<li>All tags. Tap one to switch it between <b>ignored</b> and <b>used</b>. Ignored tags are left out of clustering and of performer comparison.</li>
+<li>Ignoring tags unrelated to what's on screen (like "4K" or "Misc") gives cleaner clusters.</li>
+<li><b>Search box</b>: spaces mean AND; <code>-word</code> excludes.</li>
+<li><b>All / Active / Ignored</b>: everything, used tags, ignored tags.</li>
+<li><b>By count / By name</b>: sort order.</li>
+<li><span class="b">Ignore all shown</span> / <span class="b">Activate all shown</span>: switch every tag currently listed.</li>
+<li>Changes save automatically. Press <span class="b">Re-cluster</span> to apply them. "(2 ignored)" on the tab is the number of ignored tags. The count "303 / S 320" means 303 markers and 320 markers whose scene has the tag.</li>
+</ul></div>
+
+<h3 id="s-settings">Settings</h3>
+<p>Settings come in five groups.</p>
+<div class="shot"><img src="/help_img/settings1.jpg" alt="Settings 1" loading="lazy">
+<ul>
+<li><b>Viewing</b>
+  <ul>
+  <li><b>Preview in marker details</b>: <b>Animated image</b> (the short webp, light) or <b>Video</b> (Stash's marker preview video; several times the data). Markers without a video show the animated image.</li>
+  <li><b>Thumbnail videos (Play rated)</b>: tiny videos Marker Clusters makes of rated markers for Play rated in Wall, and how Play rated plays on <i>this device</i> (Auto / Whole page / On screen).</li>
+  <li><b>External player</b>: <span class="b">One player</span> always uses one player (e.g. Infuse); <span class="b">Choose each time</span> asks each time.</li>
+  </ul></li>
+<li><b>Stash</b>
+  <ul>
+  <li><span class="b">Fetch from Stash</span>: imports new and changed markers (same as the fetch script). Tag-only changes take seconds. Markers deleted in Stash are kept here.</li>
+  <li><b>Automation</b>: what happens when the Stash plugin reports changes (needs the plugin; see Automation in the README).</li>
+  <li><b>Tag editing</b>: off by default. When on, Marker Clusters may change marker tags in Stash: Add tag and tap-to-remove in marker details, <span class="b">Tag all</span>, and saving in Missing tags. This is the only feature that changes Stash data. <b>Recent edits</b> lists the last 30 edits with <span class="b">Undo</span>.</li>
+  <li><b>Search preparation</b>: links to Sprite search prep and Semantic search prep. Optional and slow; run them by hand.</li>
+  </ul></li>
+<li><b>Your data</b>
+  <ul>
+  <li><b>Backup</b>: <b>Data</b> (small: ratings, clusters, settings and logs, plus settings.bat with the Stash API key, so keep it private) or <b>Full</b> (large: also markers, vectors and thumbnails), saved on the PC or downloaded. <span class="b">Restore from a file…</span> puts one back; restart the server afterwards. A Data backup is also made at each server start (the last 10 are kept). The folder on the PC can be changed.</li>
+  <li><b>Access password</b>: off by default. When set, a device that opens Marker Clusters first gets a sign-in page; after entering the password once it stays signed in (about 400 days, or until signed out). Devices are listed with their last visit and can be renamed or signed out. This PC (127.0.0.1) never needs the password, so a forgotten one can be changed there.</li>
+  </ul></li>
+<li><b>Clustering</b> (folded, advanced): the values below, leaving out blank previews (with <span class="b">Fetch blank previews again</span> once they are generated in Stash), Flip-invariant (with <span class="b">Make flip vectors</span> the first time), the <b>Image model</b> (vectors are kept per model; a new model also needs Sprite search prep again), the <b>Image neighbor check</b>, and the last run's timings. They take effect on <span class="b">Re-cluster</span>.</li>
+<li><b>Other</b>: Face recognition (Visage) and <span class="b">Restart server</span> (after updating the program files).</li>
+</ul></div>
+<div class="shot"><img src="/help_img/settings2.jpg" alt="Settings 2" loading="lazy">
+<table>
+<tr><th>Image weight</th><td>Default 0.85. Closer to 1 groups by look, closer to 0 by tags.</td></tr>
+<tr><th>Scene tag share</th><td>Default 0.65. Share of the tag weight given to scene tags. Too high and markers group by source video.</td></tr>
+<tr><th>Min cluster size</th><td>Default 9. Smaller groups aren't clusters. Larger = coarser.</td></tr>
+<tr><th>Min samples</th><td>Default 5. Larger = more conservative, more unclustered markers.</td></tr>
+<tr><th>Min tag usage</th><td>Default 1. Tags used fewer times are left out of the features (shown as "rare").</td></tr>
+<tr><th>UMAP n_neighbors</th><td>Default 9. Smaller = finer local detail, larger = broader overall structure.</td></tr>
+</table>
+<p class="mut" style="font-size:14px">These are in Settings → Clustering (folded). They take effect on <span class="b">Re-cluster</span>; <span class="b">Reset to defaults</span> restores them.</p>
+</div>
+
+<h3 id="s-auto-up">Automation (Stash plugin)</h3>
+<p>With the small Stash plugin in the <code>stash-plugin</code> folder, Stash tells Marker Clusters whenever a marker or scene is added, changed or deleted. What happens then is chosen in Settings → <b>Automation</b>, one switch each. Clustering never runs by itself; the Re-cluster button gets a dot when new markers have arrived.</p>
+<ul>
+<li><b>Fetch changed markers</b> (on): fetches the changes about 20 s after the last one (markers are often added in a row).</li>
+<li><b>Generate previews for new markers</b> (off): asks Stash to generate the previews of just the new or moved markers, waits for Stash to finish, then fetches them. This adds files to Stash's generated folder but changes no data.</li>
+<li><b>Refresh the scene list</b> (on): for Scenes and Sprite search prep.</li>
+<li><b>Vectorize sprites of new scenes</b> (off): scenes added from now on are vectorized once Stash has generated their sprites.</li>
+</ul>
+<p>Stash has no notice for "generating finished". So only while something is waiting (markers still showing "Pending Generate", new scenes without sprites) Marker Clusters asks Stash's job queue every 30 s, and goes on when the jobs are done. With nothing waiting, nothing is asked.</p>
+<p><b>Installing the plugin</b></p>
+<ol>
+<li>Copy the folder <code>stash-plugin/marker-clusters</code> into Stash's plugins folder (the <code>plugins</code> folder next to Stash's <code>config.yml</code>, e.g. <code>C:\Users\you\.stash\plugins</code>).</li>
+<li>In Stash: Settings → Plugins → <b>Reload plugins</b>. "Marker Clusters" appears.</li>
+<li>The plugin runs with Python (standard library only). If Stash can't find Python, set Settings → System → <b>Python executable path</b> in Stash.</li>
+<li>If Marker Clusters doesn't run on this PC at port 8766, set the address in the plugin's settings in Stash.</li>
+<li>In Stash: Settings → Tasks → Plugin Tasks → Marker Clusters → <b>Send a test notice</b>. Marker Clusters' Settings → Automation then shows "Last notice from Stash … Test".</li>
+</ol>
+<p class="mut">Stash runs the plugin once per changed item, so a scan that adds thousands of scenes starts it thousands of times (each run is short). If Marker Clusters isn't running, the notices are dropped; the next Fetch picks the changes up anyway. Notices come from this PC, so they need no password.</p>
+
+<h3 id="s-sprites">Sprite search prep (vectorizing sprites)</h3>
+<div class="shot"><img src="/help_img/sprites.jpg" alt="Sprite search prep" loading="lazy">
+<ul>
+<li>A sprite is the thumbnail grid Stash generates for a whole video. This page turns each frame into an image vector so Sprite search can use it.</li>
+<li><b>Search</b>: opens Sprite search.</li>
+<li><span class="b">Refresh</span>: gets the video list from Stash again. Press after adding videos.</li>
+<li><b>Not done / Done / No sprite / All</b>: not yet processed, processed, no sprite in Stash, everything.</li>
+<li><b>Markers / Plays / Last played</b>: filter by marker count, play count, last played date, e.g. to do the videos you watch most first.</li>
+<li><b>Search box</b>: title, studio, performer, file name.</li>
+<li><b>Sort</b>: date added, marker count, and so on.</li>
+<li><b>Estimate</b>: scenes to process, frames, approximate time.</li>
+<li><b>Vectorize the top N</b>: process the first N rows of the list. Choose <b>Skip done</b>, <b>Re-check</b> (redo only scenes whose sprite changed) or <b>Redo done</b> (redo everything).</li>
+<li><span class="b">Start</span>: begins. Progress is shown while running, and it can be stopped.</li>
+<li><b>Rows</b>: ✓99 is the number of frames done. Each row can be redone or opened in Stash.</li>
+</ul></div>
+
+<h3 id="s-scenes">Scenes</h3>
+<div class="shot"><img src="/help_img/scenes.jpg" alt="Scenes" loading="lazy">
+<ul>
+<li>A grid of the scenes in Stash. Open it with the film icon at the top of the main page. <span class="b">Refresh</span> gets the list again (automatic with the Stash plugin).</li>
+<li><b>Filter box</b>: title, studio code, studio, performer, scene tag, file name, and the tags of the scene's markers. Space = AND, <code>-word</code> = exclude.</li>
+<li><b>Performer group</b>, <b>Show</b> (with / without markers, rated, organized) and <b>Custom cluster</b> (scenes with a marker in that cluster) work like the Wall tab.</li>
+<li><b>Sort</b>: release date, updated date, date added, title, rating, marker count, best marker rating, length, plays, O count.</li>
+<li>Tiles show the marker count (◆), the Stash rating (★) and the length.</li>
+<li><b>Tap a scene</b> for its details: Stash ↗, your player, ▦ Sprite, performers and tags (tap to filter), dates, and the scene's markers. Tap a marker for its details, or <b>Wall ↗</b> to list only this scene's markers there (the chip <b>Scene: … ×</b> goes back to all).</li>
+<li>Filters and sort are remembered on this device.</li>
+</ul></div>
+
+<h3 id="s-scene">Sprite frames (▦ Sprite)</h3>
+<div class="shot"><img src="/help_img/scene.jpg" alt="Sprite frames" loading="lazy">
+<ul>
+<li>Every frame of the scene's sprite (Stash's thumbnail grid of the whole video), with its time. Needs only Stash's sprites, no vectorizing.</li>
+<li>Frames inside the open marker are outlined. Other markers are labelled on the frame where they start; "+2" means more markers in that frame, and tapping the frame lists them all.</li>
+<li>Tap a frame: the bar at the bottom has <span class="b">Stash ↗</span> and your player at that time. Tap a marker name in the list to use its start time instead.</li>
+<li>Use it to see a whole video at a glance and decide where to add markers, in Stash or Stashy.</li>
+</ul></div>
+
+<h3 id="s-find">Sprite search</h3>
+<div class="shot"><img src="/help_img/find.jpg" alt="Sprite search" loading="lazy">
+<ul>
+<li><b>Cluster chip</b> (Auto #2 …, or Marker #… from <span class="b">Similar moments</span>): the examples. Tap to turn it off and search by text only.</li>
+<li><b>Average / Any</b>: as in Custom: close to the examples as a whole, or to any one of them.</li>
+<li><b>Flip-invariant</b>: treats flipped and rotated frames as the same.</li>
+<li><b>Hide videos already in the cluster</b>: leaves out the examples' own videos, to find videos you haven't marked.</li>
+<li><b>Text box</b>: narrows by the meaning of titles and descriptions (e.g. "seaside summer"). The image score is multiplied by the text score, so videos that don't fit the text move down.</li>
+<li><b>Text strength</b>: Light / Normal / Strong, in increasing influence of the text.</li>
+<li><b>Filter / All performers</b>: narrow the results by text or performer group.</li>
+<li><b>Status line</b>: frames and videos searched, time taken ("cached" when the same search is served from memory), how many moments were found, text model used. Pages after the first come from the same search, so they are quick.</li>
+<li><b>Result cards</b>: the best-matching frame and its time. The score reads "total = img (image match) × text (text match)". Up to 3 spots per video.</li>
+<li><b>Tap a card</b>: shows performers (tap to filter by one), <span class="b">Stash ↗</span> and the player button. Both play from that frame's time.</li>
+<li><b>○ on a card → Refine search</b>: pick good moments (on any page) and press <span class="b">Refine search</span> at the bottom: they join the examples and the search runs again, without making markers. Up to 64. <span class="b">Remove n added examples</span> goes back to the original examples. Nothing is saved: it lasts while the page is open.</li>
+</ul></div>
+
+<h3 id="s-perf">Performers</h3>
+<div class="shot"><img src="/help_img/perf_list.jpg" alt="Performers list" loading="lazy">
+<ul>
+<li><span class="b">Fetch</span>: imports performers from Stash. <b>Scenes</b> opens the Scenes page.</li>
+<li><b>List / Discover / Groups / Custom</b>: the list; unrated performers close to those you rated; automatic groups; groups you build.</li>
+<li><b>Compare by</b>: what "similar" means.
+  <ul>
+  <li><b>Scene tags</b>: tags of their scenes. <b>Marker tags</b>: how often each tag appears on their markers (what actually happens in their scenes).</li>
+  <li><b>Studios</b>: which studios they appear for. <b>Text</b>: titles and descriptions of their scenes.</li>
+  <li><b>Mix</b>: weighted average of these. Ignored tags are left out everywhere.</li>
+  </ul></li>
+<li><b>Name</b> filter and <b>sort</b>: scenes, markers, best marker rating, rated markers, scene rating (average), gem score (rare and good: few scenes but well rated), O count, rating, name, or random.</li>
+<li><b>All / Rated / Unrated / Favorites</b>: filter by rating or favorite.</li>
+<li><b>Card</b>: ★ rating · sc = scenes · mk = markers · O = O count, plus the value of the chosen sort.</li>
+</ul></div>
+<div class="shot"><img src="/help_img/perf_weights.jpg" alt="Mix weights" loading="lazy">
+<ul>
+<li><span class="b">Mix weights</span>: the weight of each view in Mix. 0 turns a view off. Mix averages only the views both performers have data for. <span class="b">Reset</span> restores the defaults.</li>
+</ul></div>
+<div class="shot"><img src="/help_img/perf_sheet.jpg" alt="Performer details" loading="lazy">
+<ul>
+<li><b>Performer details</b>: tap a card. "Data:" lists the views available for this performer.</li>
+<li><span class="b">Open in Stash ↗</span>: the performer's Stash page. <span class="b">Markers (n)</span>: their markers in Auto. <span class="b">Scenes (n)</span>: their scenes in Scenes. <span class="b">⚔ Battle</span>: a performer battle between their markers (see <a href="#s-battle">Rating battle</a>).</li>
+<li><span class="b">New custom</span> / <span class="b">Add to custom</span> / <span class="b">Exclude</span>: start, add to, or exclude from a Custom performer group.</li>
+<li><b>Similar</b>: similar performers, closest first, with per-view scores (Tg = tags, St = studios, Tx = text). <b>Unrated only</b> hides rated ones.</li>
+</ul></div>
+<div class="shot"><img src="/help_img/perf_groups.jpg" alt="Groups" loading="lazy">
+<ul>
+<li><b>Groups</b>: press <span class="b">Group</span> for automatic groups under the current Compare by. Another view gives another grouping.</li>
+<li><b>Min size / Min scenes</b>: how fine the groups are, and which performers are included.</li>
+<li><span class="b">Use as filter</span>: makes the group a performer filter ("All performers") in Auto, Custom, Wall, Scenes and Sprite search. <span class="b">Edit</span>: opens it in Custom.</li>
+</ul></div>
+<div class="shot"><img src="/help_img/perf_custom.jpg" alt="Performer custom" loading="lazy">
+<ul>
+<li><b>Custom</b>: build your own performer group, the same way as Custom for markers (open a performer and tap New custom, then add suggestions with ○). Saved groups work as performer filters right away.</li>
+</ul></div>
+
+<h3 id="s-text">Semantic search prep (text vectors)</h3>
+<div class="shot"><img src="/help_img/text.jpg" alt="Semantic search prep" loading="lazy">
+<ul>
+<li><b>Text model</b>: grouped by language.
+  <ul>
+  <li><b>English</b>: BGE base (balanced), MiniLM L6 (fastest).</li>
+  <li><b>German</b>: Cross EN-DE RoBERTa (German and English, balanced), mxbai embed DE large (best, slower).</li>
+  <li><b>Japanese</b>: Ruri v3 30m / 130m / 310m.</li>
+  <li><b>Any</b>: TF-IDF (word overlap, no extra install).</li>
+  </ul>
+  The neural models need <b>setup_text</b> once; each model downloads on its first Build.</li>
+<li><span class="b">Build</span> / <span class="b">Update</span>: builds text vectors with the chosen model. Later runs only process changed videos.</li>
+<li>Sprite search, Missing tags and Performers use the most recently built neural model (TF-IDF if there's none). The info line says which.</li>
+<li><b>Title / Details / Both</b>: compare titles, descriptions, or both.</li>
+<li><span class="b">Check</span>: a quick quality check (are the nearest videos by text really more alike than random ones?).</li>
+<li><b>Search box</b> and <span class="b">Search</span>: search by text. The number is the similarity.</li>
+<li><b>Similar</b> on a result: finds videos with similar text.</li>
+</ul></div>
+
+<!-- ============================================================ -->
+<div class="note">Filters, sort orders and the open tab are remembered on each device, on every page, and come back after a reload. A link that carries its own filter (such as "Markers (n)" from Performers) still wins. On a phone, only one page of thumbnails is kept at a time, and tabs you leave are emptied, so long sessions stay light.</div>
+
+<h2 id="terms">5. Terms</h2>
+<table>
+<tr><th>Marker</th><td>A point in a video marked in Stash. It has a preview and tags; Marker Clusters adds a rating and performers of its own.</td></tr>
+<tr><th>Sprite</th><td>The grid of thumbnails Stash generates across a whole video. Used to find shots without markers.</td></tr>
+<tr><th>Vector</th><td>An image or text turned into a list of numbers. Closer numbers mean more alike.</td></tr>
+<tr><th>Auto</th><td>Clusters made automatically from all markers (alike looks and tags).</td></tr>
+<tr><th>Wall</th><td>All markers in one sortable list, for rankings.</td></tr>
+<tr><th>Rating battle</th><td>Rating by picking the better of two markers, again and again. Ratings are worked out from all picks.</td></tr>
+<tr><th>Hidden</th><td>Markers you've hidden. Left out everywhere except Custom → Hidden.</td></tr>
+<tr><th>Custom</th><td>A cluster (or performer group) built from examples you choose.</td></tr>
+<tr><th>Members / Excluded</th><td>Examples to be like / examples not to be like.</td></tr>
+<tr><th>Flip-invariant</th><td>Treating mirrored, upside-down and 180°-rotated images as the same.</td></tr>
+<tr><th>Ignored tag</th><td>A tag left out of the calculations. Set on the Tags tab; applies to markers and performers.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="trouble">6. Troubleshooting</h2>
+<ul>
+<li><b>The phone can't connect</b>: check that the serve script is running, Tailscale (or the same Wi-Fi) is on, and <code>http://127.0.0.1:8766</code> opens on the computer. On Windows the network profile must be Private. On a Mac, also check it isn't asleep.</li>
+<li><b>"accepts connections only from this PC, the local network and Tailscale"</b>: the request came from another address. Use Tailscale or the home network. To allow any address anyway (not recommended), add <code>--any-source</code> after <code>serve</code> in the serve script.</li>
+<li><b>Forgot the password</b>: open <code>http://127.0.0.1:8766</code> on the PC, then Settings → Access password. Deleting <code>cache/auth.json</code> and restarting also removes it (and signs out every device).</li>
+<li><b>Thumbnails show "Pending Generate"</b>: Stash hadn't generated the marker previews yet when they were fetched. Generate them in Stash (Tasks → Generate → Markers), then press Fetch from Stash: those markers are fetched again automatically. Until then they are left out of clusters and search.</li>
+<li><b>Fetch fails to connect (WinError 10061)</b>: Stash isn't running. Start Stash and try again.</li>
+<li><b>Fewer markers than expected</b>: reload the page. The server reloads after a fetch, but an old page may still be open.</li>
+<li><b>Sprite search finds nothing</b>: check on the Sprite search prep page that some videos are vectorized.</li>
+<li><b>Text: "This model needs extra packages"</b>: run setup_text once, then Restart server.</li>
+<li><b>HF_TOKEN warning</b>: harmless. To silence it, <code>set HF_HUB_OFFLINE=1</code> (only after the models have downloaded).</li>
+<li><b>No change after an update</b>: press Settings → <span class="b">Restart server</span>, then reload the page.</li>
+<li><b>Play, previews or tag editing fail</b>: they need Stash. Check that Stash is running; what Marker Clusters keeps itself (thumbnails, clusters, ratings) works without it.</li>
+<li><b>Vectorizing is slow on a PC with an NVIDIA card</b>: run setup again and answer Y to the GPU question; the fetch log's first lines show <code>device=cuda</code> when the card is used.</li>
+</ul>
+</main>
+</body>
+</html>

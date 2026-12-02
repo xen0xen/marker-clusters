@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Semantic search prep</title>
+<style>
+:root{--bg:#f6f5f2;--panel:#fff;--ink:#1d1d1b;--sub:#6b6a66;--line:#e3e1dc;--acc:#2f6fd6;--acc-ink:#fff;--chip:#eeece7;--warn:#c2571a;--radius:12px}
+@media (prefers-color-scheme: dark){:root{--bg:#141414;--panel:#1e1e1e;--ink:#ecebe8;--sub:#9a9893;--line:#2e2e2e;--acc:#5b93f0;--chip:#2a2a2a;--warn:#f08a4b}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+header h1{font-size:16px;margin:0;flex:1}
+.lead{font-size:12px;color:var(--sub);margin:0 2px 10px;line-height:1.35}
+header a{color:var(--acc);text-decoration:none;font-size:14px}
+main{padding:12px 14px 60px;max-width:900px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:12px}
+.card>label{font-weight:600}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input[type=text]{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:16px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;font-size:14px}
+.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.btn[disabled]{opacity:.45}
+.muted{color:var(--sub);font-size:13px}
+.warn{color:var(--warn);font-size:13px}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--sub)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+pre.log{font-size:12px;color:var(--sub);white-space:pre-wrap;max-height:150px;overflow:auto;margin:8px 0 0}
+.search{display:flex;gap:8px;position:sticky;top:var(--hdr,52px);z-index:5;background:var(--bg);padding:4px 0 10px}
+.search input{flex:1}
+.ctx{display:flex;align-items:center;gap:8px;margin:2px 0 10px;font-size:13px;color:var(--sub)}
+.ctx b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.res{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:8px;margin-bottom:8px;cursor:pointer}
+.res img{width:110px;aspect-ratio:16/10;object-fit:cover;border-radius:8px;background:var(--chip);flex:none}
+.res .b{min-width:0;flex:1}
+.res .t{font-weight:600;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.res .m{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.res .d{font-size:12px;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+.res .s{font-size:12px;color:var(--acc);font-variant-numeric:tabular-nums}
+.res .acts{display:none;gap:8px;margin-top:8px;flex-wrap:wrap}
+.res.open .acts{display:flex}
+.res .acts a,.res .acts button{font-size:13px}
+.res .acts a{text-decoration:none;color:var(--acc-ink);background:var(--acc);border-radius:10px;padding:7px 12px;font-weight:600}
+.res .acts a.pl{color:var(--ink);background:var(--chip)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+td:first-child,th:first-child{text-align:left}
+.empty{text-align:center;color:var(--sub);padding:30px 0}
+</style>
+<script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+</head>
+<body>
+<header id="hdr">
+  <a href="/">← Markers</a>
+  <h1>Semantic search prep</h1>
+</header>
+<main>
+  <p class="lead">Builds text vectors of scene titles and descriptions, so Sprite search's text box and the Performers text view match by meaning, not only by the same words.</p>
+  <div class="card">
+    <label>Text model</label>
+    <div class="row" style="margin-top:6px">
+      <select id="modelSel" style="flex:1"></select>
+      <button class="btn" id="build">Build</button>
+      <button class="btn" id="stop" style="display:none">Stop</button>
+    </div>
+    <div class="muted" id="modelInfo" style="margin-top:6px"></div>
+    <div class="warn" id="ruriWarn" style="display:none;margin-top:6px">This model needs extra packages: run <b>setup_text</b> (.bat on Windows, .command on Mac) once, then Restart server.</div>
+    <div class="muted" id="jobStat" style="margin-top:6px"></div>
+    <pre class="log" id="jobLog" style="display:none"></pre>
+  </div>
+
+  <div class="row" style="margin-bottom:10px">
+    <div class="seg" id="field">
+      <button data-f="title">Title</button>
+      <button data-f="details">Details</button>
+      <button data-f="both" class="on">Both</button>
+    </div>
+    <span style="flex:1"></span>
+    <button class="btn" id="checkBtn">Check</button>
+  </div>
+  <div class="card" id="checkOut" style="display:none"></div>
+
+  <div class="search">
+    <input id="q" type="text" enterkeyhint="search" placeholder="Search scenes by meaning" autocomplete="off">
+    <button class="btn pri" id="go">Search</button>
+  </div>
+  <div class="ctx" id="ctx" style="display:none"></div>
+  <div id="results"><div class="empty">Build vectors, then search or open a scene to find similar ones.</div></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const S={models:[],built:[],scenes:{},field:'both',model:null,stash:'',key:'',ctx:null,ruri:false};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(path,body){
+  const r=await fetch(path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+  const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); return j;
+}
+/* Remember the model, field and search text on this device (restored after a reload) */
+const MEM={k:'mc.text', all(){ try{ return JSON.parse(localStorage.getItem(this.k)||'{}'); }catch(e){ return {}; } },
+  set(n,v){ try{ const o=this.all(); o[n]=v; localStorage.setItem(this.k,JSON.stringify(o)); }catch(e){} }};
+{ const mem=MEM.all();
+  if(mem.field){ S.field=mem.field; document.querySelectorAll('#field button').forEach(b=>b.classList.toggle('on',b.dataset.f===S.field)); }
+  if(mem.q) $('#q').value=mem.q;
+  $('#q').addEventListener('input',()=>MEM.set('q',$('#q').value)); }
+async function load(){
+  const j=await api('/api/text/state');
+  S.models=j.models; S.built=j.built; S.ruri=j.ruri_ready; S.preferred=j.preferred; S.stash=j.stash_url; S.key=j.stream_key;
+  S.scenes=Object.fromEntries(j.scenes.map(s=>[s.id,s]));
+  if(!S.model){ const want=MEM.all().model; S.model=S.models.some(m=>m.id===want)?want:((S.built[0]||{}).id||S.models[0].id); }
+  renderModel(); renderJob(j.job); if(j.job.running) poll();
+}
+function renderModel(){
+  const langs=[...new Set(S.models.map(m=>m.lang))];
+  $('#modelSel').innerHTML=langs.map(l=>`<optgroup label="${esc(l)}">`+S.models.filter(m=>m.lang===l).map(m=>{const b=S.built.find(x=>x.id===m.id);
+    return `<option value="${m.id}" ${m.id===S.model?'selected':''}>${esc(m.label)}${b?` · ${b.count}`:' · not built'}</option>`}).join('')+'</optgroup>').join('');
+  const b=S.built.find(x=>x.id===S.model);
+  const pm=S.models.find(m=>m.id===S.preferred);
+  $('#modelInfo').textContent = (b ? `${b.count} scenes · built ${b.built}` : 'Not built yet. Tap Build.')
+    + (pm ? ` · Sprite search and Performers use: ${pm.label.split(' — ')[0]} (the latest built)` : '');
+  $('#ruriWarn').style.display = (S.model!=='tfidf' && !S.ruri) ? '' : 'none';
+  $('#build').textContent = b ? 'Update' : 'Build';
+  $('#go').disabled=$('#checkBtn').disabled=!b;
+}
+function renderJob(f){
+  if(!f) return;
+  $('#build').disabled=f.running; $('#stop').style.display=f.running?'':'none';
+  const lg=$('#jobLog'); if(f.lines&&f.lines.length){ lg.style.display=''; lg.textContent=f.lines.join('\n'); lg.scrollTop=lg.scrollHeight; }
+  let st='';
+  if(f.running) st=f.progress?`Building ${f.opts.model}… ${f.progress[0]} / ${f.progress[1]}`:`Building ${f.opts.model}… started ${f.started}`;
+  else if(f.ended) st=f.code===0?`Finished at ${f.ended}`:f.code===2?'Another build is running.':`Stopped with an error (code ${f.code}). See the log.`;
+  $('#jobStat').textContent=st;
+}
+let pt; async function poll(){
+  clearTimeout(pt);
+  try{ const j=await api('/api/text/state'); renderJob(j.job);
+    if(j.job.running){ pt=setTimeout(poll,1500); return; }
+    S.built=j.built; S.scenes=Object.fromEntries(j.scenes.map(s=>[s.id,s])); renderModel();
+  }catch(e){ pt=setTimeout(poll,3000); }
+}
+function thumb(id){ return `${S.stash}/scene/${id}/screenshot${S.key?`?apikey=${encodeURIComponent(S.key)}`:''}`; }
+function row(r){
+  const s=S.scenes[r.id]||{id:r.id};
+  const meta=[s.studio,s.date,(s.performers||[]).join(', ')].filter(Boolean).join(' · ');
+  return `<div class="res" data-id="${r.id}"><img loading="lazy" src="${thumb(r.id)}" alt="" onerror="this.style.visibility='hidden'">
+    <div class="b"><div class="t">${esc(s.title||'(no title)')}</div><div class="m">${esc(meta)}</div>
+    ${s.details?`<div class="d">${esc(s.details)}</div>`:''}<div class="s">${r.score.toFixed(3)}</div>
+    <div class="acts"><button class="btn" data-sim="${r.id}">Similar</button><a href="${S.stash}/scenes/${r.id}" target="_blank" rel="noopener">Stash ↗</a><a class="pl" href="stashy://scene/${encodeURIComponent(r.id)}">▶ Stashy</a><a class="pl" href="/scene?id=${encodeURIComponent(r.id)}">▦ Sprite</a></div></div></div>`;
+}
+function show(results){ $('#results').innerHTML = results.length ? results.map(row).join('') : '<div class="empty">No results</div>'; }
+function setCtx(html){ const c=$('#ctx'); c.style.display=html?'':'none'; c.innerHTML=html||''; }
+async function search(){
+  const q=$('#q').value.trim(); if(!q) return;
+  S.ctx={type:'q',q}; setCtx(`Results for <b>${esc(q)}</b>`); $('#results').style.opacity=.5;
+  try{ show((await api('/api/text/search',{q,field:S.field,model:S.model})).results); }
+  catch(e){ $('#results').innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+  $('#results').style.opacity=1;
+}
+async function similar(id){
+  const s=S.scenes[id]||{}; S.ctx={type:'sim',id};
+  setCtx(`Similar to <b>${esc(s.title||id)}</b><button class="btn" id="clr">Clear</button>`); $('#results').style.opacity=.5;
+  try{ show((await api('/api/text/similar',{id,field:S.field,model:S.model})).results); }
+  catch(e){ $('#results').innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+  $('#results').style.opacity=1; window.scrollTo(0,0);
+}
+function rerun(){ if(!S.ctx) return; S.ctx.type==='q'?search():similar(S.ctx.id); }
+document.addEventListener('click',e=>{
+  const sm=e.target.closest('[data-sim]'); if(sm){ e.stopPropagation(); similar(sm.dataset.sim); return; }
+  if(e.target.closest('.acts a')) return;
+  if(e.target.id==='clr'){ S.ctx=null; setCtx(''); $('#results').innerHTML=''; return; }
+  const r=e.target.closest('.res'); if(r){ r.classList.toggle('open'); return; }
+  const f=e.target.closest('#field button'); if(f){ S.field=f.dataset.f; MEM.set('field',S.field);
+    document.querySelectorAll('#field button').forEach(b=>b.classList.toggle('on',b===f)); rerun();
+    if($('#checkOut').style.display!=='none') check(); return; }
+});
+$('#modelSel').onchange=e=>{ S.model=e.target.value; MEM.set('model',S.model); renderModel(); rerun(); $('#checkOut').style.display='none'; };
+$('#build').onclick=async()=>{ try{ renderJob(await api('/api/text/build',{model:S.model})); poll(); }catch(e){ alert(e.message); } };
+$('#stop').onclick=async()=>{ await api('/api/text/stop',{}); setTimeout(poll,800); };
+$('#go').onclick=search;
+$('#q').addEventListener('keydown',e=>{ if(e.key==='Enter') search(); });
+async function check(){
+  const o=$('#checkOut'); o.style.display=''; o.innerHTML='<span class="muted">Running…</span>';
+  try{ const j=await api('/api/text/check',{field:S.field,model:S.model}); const pct=x=>Math.round(x*100)+'%';
+    o.innerHTML=`<label>Nearest ${j.k} by text vs random</label><div class="muted">${j.N} scenes with ${j.field==='both'?'title or details':j.field} · ${j.sec}s</div>
+      <table><tr><th></th><th>Nearest</th><th>Random</th><th></th></tr>${j.rows.map(r=>`<tr><td>${r.name}</td><td>${pct(r.near)}</td><td>${pct(r.random)}</td><td>${r.random>0?(r.near/r.random).toFixed(1)+'×':'-'}</td></tr>`).join('')}</table>`;
+  }catch(e){ o.innerHTML=`<span class="muted">${esc(e.message)}</span>`; }
+}
+$('#checkBtn').onclick=check;
+const setH=()=>document.documentElement.style.setProperty('--hdr',$('#hdr').offsetHeight+'px'); addEventListener('resize',setH); setH();
+load();
+</script>
+</body>
+</html>
