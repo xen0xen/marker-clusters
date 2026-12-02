@@ -1770,11 +1770,11 @@ class App:
             import random
             cands = [m for m in self.markers if m["id"] != mid and m["id"] not in fitted and not m.get("deleted")
                      and m["id"] not in hid and m["id"] not in self.blank]
-            # markers from a scene that already has a rated marker come up 1/10 as often (weighted draw without
+            # markers from a scene that already has a rated marker come up half as often (weighted draw without
             # replacement: the 10 largest random()**(1/weight))
             rated_sc = {str(byid[x]["scene_id"]) for x in fitted if x in byid}
             # and each loss takes another 10% off (10 losses: it no longer comes up)
-            wt = lambda m: (0.1 if str(m["scene_id"]) in rated_sc else 1.0) * max(0.0, 1 - 0.1 * self.loss_of(m["id"]))
+            wt = lambda m: (0.5 if str(m["scene_id"]) in rated_sc else 1.0) * max(0.0, 1 - 0.1 * self.loss_of(m["id"]))
             cands = [(m, wt(m)) for m in cands]
             picked = [m for m, w in sorted(((m, w) for m, w in cands if w > 0),
                                            key=lambda x: random.random() ** (1 / x[1]), reverse=True)[:10]]

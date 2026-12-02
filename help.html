@@ -258,8 +258,8 @@ ol.steps>li{margin:8px 0}
 <li><b>From a marker</b> (⚔ → Rating battle): that marker stays on top for 10 battles whatever the results, each against a rated marker near its rating, so it gets placed. Then winner stays on: the winner keeps playing, mostly against markers near its rating, sometimes a "check match" further away, preferring the same cluster.</li>
 <li><b>Scene battle</b> (⚔ → Scene battle) and <b>performer battle</b> (Performers → a performer → ⚔ Battle): first a quick qualifier among that scene's or performer's markers (winner stays on, rated or not), then the winner goes on to the normal battles.</li>
 <li><b>Gem hunt</b> (⚔ → Gem hunt): the marker takes on 10 random unrated markers, one by one. If one of them wins, it's a gem: it gets rated with the usual 10 battles. If none wins, no ratings are saved. Markers from scenes that already have a rated marker come up less often.</li>
-<li><b>Losses</b>: unrated markers, and markers rated 5 or less, keep count of the battles they lose (draws don't count). The count goes back to 0 once the marker's rating goes above 5, so losses between well-rated markers never count. In Gem hunt each loss makes a marker come up 10% less (after 10 it no longer comes up). A marker rated 5 or less with 3 losses or more is greyed out on Wall: its thumbnail video doesn't play and is deleted. Sort Wall, Scenes or Performers by losses to find what you might delete in Stash to free up space. <span class="b">Clear</span> in the marker details resets the count.</li>
-<li>After each pick the ratings are worked out again from every battle so far, starting from the ratings you gave by hand, and spread over 0–100 by order. At most 10 battles per marker per visit, and the same two meet at most once in 4 hours.</li>
+<li><b>Losses</b>: unrated and very low-rated markers keep count of the battles they lose (draws don't count). The count goes back to 0 once the marker's rating rises, so losses between well-rated markers don't count. Markers with losses come up less in Gem hunt. A low-rated marker that keeps losing is greyed out on Wall: its thumbnail video doesn't play and is deleted. Sort Wall, Scenes or Performers by losses to find what you might delete in Stash to free up space. <span class="b">Clear</span> in the marker details resets the count.</li>
+<li>After each pick the ratings are worked out again from every battle so far, starting from the ratings you gave by hand, and spread over 0–100 by order. Each marker gets a limited number of battles per visit, and the same two don't meet again for a while.</li>
 <li>Each card has a sound button and <b>↗</b> to its details. Playback pauses when the page is in the background.</li>
 </ul></div>
 
@@ -272,7 +272,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Sort</b>: rating high or low first, newest or oldest marker, scene title, time in the video, losses (most first; see <a href="#s-battle">Losses</a>). Unrated markers come after rated ones.</li>
 <li><b>Show</b>: all, rated, unrated, or markers whose performers you edited.</li>
 <li><b>Large</b>: bigger thumbnails (one per row on a phone). Remembered on this device.</li>
-<li><b>Play rated</b>: rated markers play a tiny thumbnail video (made by Marker Clusters; Stash's preview until then). How many play at once is set per device in Settings → Thumbnail videos. Greyed-out markers (rated 5 or less with 3+ losses) don't play. Turn it off if scrolling gets slow.</li>
+<li><b>Play rated</b>: rated markers play a tiny thumbnail video (made by Marker Clusters; Stash's preview until then). How many play at once is set per device in Settings → Thumbnail videos. Greyed-out markers (see <a href="#s-battle">Losses</a>) don't play. Turn it off if scrolling gets slow.</li>
 <li>Changing a rating in the details updates the card's badge but keeps the order ("ratings changed (order held)"), so cards don't jump; the list is sorted again the next time it is drawn. Each tab keeps its scroll position when you switch tabs.</li>
 <li>Sorted by rating, the badge shows rank and rating (<b>#1 · ★100</b>). Lists come in pages (45 here, 60 elsewhere) with ‹ Prev, a page number and Next ›, so a phone only holds one page of pictures at a time.</li>
 </ul></div>
@@ -521,7 +521,7 @@ ol.steps>li{margin:8px 0}
 <tr><th>Wall</th><td>All markers in one sortable list, for rankings.</td></tr>
 <tr><th>Rating battle</th><td>Rating by picking the better of two markers, again and again. Ratings are worked out from all picks.</td></tr>
 <tr><th>Gem hunt</th><td>A battle against 10 random unrated markers, to find unrated ones worth rating.</td></tr>
-<tr><th>Losses</th><td>Battles lost while unrated or rated 5 or less. For finding markers, scenes and performers you could delete.</td></tr>
+<tr><th>Losses</th><td>Battles lost while unrated or very low-rated. For finding markers, scenes and performers you could delete.</td></tr>
 <tr><th>Hidden</th><td>Markers you've hidden. Left out everywhere except Custom → Hidden.</td></tr>
 <tr><th>Custom</th><td>A cluster (or performer group) built from examples you choose.</td></tr>
 <tr><th>Members / Excluded</th><td>Examples to be like / examples not to be like.</td></tr>
