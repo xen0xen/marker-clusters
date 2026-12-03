@@ -136,7 +136,7 @@ ol.steps>li{margin:8px 0}
 
 <!-- ============================================================ -->
 <h2 id="install">3. Install and first run</h2>
-<p class="mut">README.md has more detail and fixes for common problems. This is the order of steps.</p>
+<p class="mut">docs/GUIDE.md (in the program folder) has more detail and fixes for common problems. This is the order of steps.</p>
 
 <p>The tool comes for <b>Windows</b> (<code>.bat</code> scripts) and <b>macOS</b> (<code>.command</code> scripts). The steps are the same; only the script names differ.</p>
 <table>
@@ -360,7 +360,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Stash</b>
   <ul>
   <li><span class="b">Update from Stash</span>: imports new and changed markers (same as the fetch script). Tag-only changes take seconds. Markers deleted in Stash are kept here.</li>
-  <li><b>Automation</b>: what happens when the Stash plugin reports changes (needs the plugin; see Automation in the README).</li>
+  <li><b>Automation</b>: what happens when the Stash plugin reports changes (needs the plugin; see "the Stash plugin" in docs/GUIDE.md).</li>
   <li><b>Tag editing</b>: off by default. When on, Marker Clusters may change marker tags in Stash: Add tag and tap-to-remove in marker details, <span class="b">Tag all</span>, and saving in Missing tags. Tag edits made one marker at a time (Add tag and tap-to-remove in marker details, Copy tags in battles) show at once. Marker Clusters gathers a marker's edits and writes them to Stash together, in the background, a few seconds after the last one: <span class="b">Undo</span> in the toast takes that one edit out before Stash sees it. You don't have to wait: other pages can be opened right away, and an edit held when the server stops is written when it starts again. Later, Settings → Recent edits undoes them. This is the only feature that changes Stash data. <b>Recent edits</b> lists the last 30 edits with <span class="b">Undo</span>.</li>
   <li><b>Search preparation</b>: links to Sprite search prep and Semantic search prep. Optional and slow; run them by hand.</li>
   </ul></li>
@@ -456,6 +456,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Average / Any</b>: as in Custom: close to the examples as a whole, or to any one of them.</li>
 <li><b>Flip-invariant</b>: treats flipped and rotated frames as the same.</li>
 <li><b>Hide videos already in the cluster</b>: leaves out the examples' own videos, to find videos you haven't marked.</li>
+<li><b>Look box</b>: words matched against the pictures themselves (e.g. "a person wearing lingerie", "neon colored clothes"), with no tags or titles involved. Works alone or with examples (the two scores are added). Add <code>-words</code> to push something away: <code>lingerie -naked person</code>. Whole phrases work better than single words. The first Look search loads the text half of the image model (a few seconds).</li>
 <li><b>Text box</b>: narrows by the meaning of titles and descriptions (e.g. "seaside summer"). The image score is multiplied by the text score, so videos that don't fit the text move down.</li>
 <li><b>Text strength</b>: Light / Normal / Strong, in increasing influence of the text.</li>
 <li><b>Filter / All performers</b>: narrow the results by text or performer group.</li>

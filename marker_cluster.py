@@ -37,6 +37,7 @@ PERF_BG_EVERY = 3600 # background refresh of the Performers Groups caches: each 
 PERF_BG_GAP = 600  # ... with this much time between the steps
 PERF_BG_IDLE = 300  # ... and only when the Performers page wasn't used for this long
 DEV_JS = HERE / "devtools.js"      # optional, not shipped: developer readouts (e.g. Groups timing)
+DEV_REVIEW = HERE / "devreview.py"  # optional, not shipped: review of image-only Auto groups (/review)
 VERSION = (HERE / "VERSION.txt").read_text(encoding="utf-8").strip() if (HERE / "VERSION.txt").exists() else "dev"
 
 DEFAULT_PARAMS = {
@@ -1218,6 +1219,33 @@ class App:
             self._sprite_key = key
             log(f"Loaded sprite index ({len(self._sprite.scene_ids)} scenes, {len(self._sprite.V)} frames, {time.time() - t:.1f}s)")
         return self._sprite
+
+    def clip_text(self, texts):
+        """CLIP text vectors (unit) for 'Look' searches, from the same model as the image vectors.
+        The text tower is loaded on first use and kept; the image tower is dropped to save memory."""
+        lock = self.__dict__.setdefault("_clip_text_lock", threading.Lock())
+        with lock:
+            key = (self.cache.model, self.cache.pretrained)
+            if self.__dict__.get("_clip_text_key") != key:
+                import torch, open_clip
+                t = time.time()
+                model, _, _ = open_clip.create_model_and_transforms(self.cache.model, pretrained=self.cache.pretrained, device="cpu")
+                model.visual = torch.nn.Identity()   # only encode_text is used
+                model.eval()
+                self._clip_text = (torch, model, open_clip.get_tokenizer(self.cache.model))
+                self._clip_text_key, self._clip_text_vecs = key, {}
+                log(f"[CLIP] text tower {key[0]} / {key[1]} loaded for Look search ({time.time() - t:.1f}s)")
+            torch, model, tok = self._clip_text
+            missing = [x for x in dict.fromkeys(texts) if x not in self._clip_text_vecs]
+            if missing:
+                with torch.no_grad():
+                    v = model.encode_text(tok(missing)).float()
+                    v = (v / v.norm(dim=-1, keepdim=True)).numpy().astype(np.float32)
+                for x, row in zip(missing, v):
+                    self._clip_text_vecs[x] = row
+                while len(self._clip_text_vecs) > 256:
+                    self._clip_text_vecs.pop(next(iter(self._clip_text_vecs)))
+            return np.stack([self._clip_text_vecs[x] for x in texts])
 
     def member_vectors(self, ids, flip):
         """List of marker IDs -> (vectors, flip vectors or None). Markers without vectors are skipped"""
@@ -3039,6 +3067,9 @@ def make_handler(app: App):
                                        "fetched": data.get("fetched"), "status": st, "frames": frames, "speed": speed,
                                        "model": app.cache.model, "pretrained": app.cache.pretrained,
                                        "job": app.sprite_job.status(), "stash_url": public, "stream_key": app.args.api_key or ""})
+            if (path in ("/review", "/review.html") or path.startswith("/api/review/")) and DEV_REVIEW.exists():
+                import devreview   # developer copy only
+                return devreview.get(self, app, path)
             if path in ("/likes", "/likes.html"):   # the old name of Feedback
                 path = "/feedback"
             for pg_ in ("feedback", "scenehunt"):   # Feedback (👍 / 👎 / comments), Scene Gem hunt
@@ -3208,6 +3239,9 @@ def make_handler(app: App):
                 return self.json(400, {"error": "bad json"})
             if path == "/api/login" or path.startswith("/api/auth/"):
                 return self.auth_post(path, data)
+            if path.startswith("/api/review/") and DEV_REVIEW.exists():
+                import devreview   # developer copy only
+                return devreview.post(self, app, path, data)
             if path == "/api/hook":   # from the Marker Clusters plugin in Stash
                 app.auto.hook(data)
                 return self.json(200, {"ok": True})
@@ -3382,6 +3416,23 @@ def make_handler(app: App):
                     idx = app.sprite_idx()
                     if not len(idx.V):
                         return self.json(400, {"error": "No sprite vectors for this image model yet. Vectorize some scenes on the Sprites page."})
+                    # Look: words matched against the pictures (CLIP text tower). "a -b -c": b and c are pushed away.
+                    look = " ".join(str(data.get("look") or "").split())[:300]
+                    LV = None
+                    if look:
+                        parts = [x.strip() for x in (" " + look).split(" -")]
+                        lp, ln = parts[0], [x for x in parts[1:] if x]
+                        if not lp:
+                            return self.json(400, {"error": "Look: write what to look for first, then -words to avoid."})
+                        if lp:
+                            try:
+                                T = app.clip_text([lp] + ln)
+                            except Exception as e:
+                                return self.json(400, {"error": f"Could not load the CLIP text model for Look: {e}"})
+                            if T.shape[1] != idx.V.shape[1]:
+                                return self.json(400, {"error": "Look needs sprite vectors made with the current image model."})
+                            LV = T[0] - (0.5 * T[1:].mean(axis=0) if len(T) > 1 else 0)
+                            LV = (LV / max(float(np.linalg.norm(LV)), 1e-12)).astype(np.float32)
                     # Add temporary sprite examples without creating Stash markers or changing saved sets.
                     sprite_examples = data.get("sprite_examples") or []
                     if not isinstance(sprite_examples, list) or len(sprite_examples) > 64:
@@ -3435,7 +3486,7 @@ def make_handler(app: App):
                         qhash.update(str(None if v is None else v.shape).encode())
                         if v is not None: qhash.update(np.ascontiguousarray(v).tobytes())
                     key = (app._sprite_key, app.loaded_mtimes, file_rev(sp.root(app.cache.root) / "scenes.json"),
-                           qhash.hexdigest(), tuple(sorted(exclude)), text_q, tm, text_rev,
+                           qhash.hexdigest(), tuple(sorted(exclude)), text_q, tm, text_rev, look,
                            float(data.get("text_weight",1.0)), data.get("match","mean"), per_scene)
                     with find_cache_lock:
                         cached = find_cache.get(key)
@@ -3459,8 +3510,18 @@ def make_handler(app: App):
                             no_text = sum(1 for sid in idx.scene_ids if sid not in tscore)
 
                         alpha = float(data.get("text_weight", 1.0))
-                        if Q is not None:
-                            score = idx.score(Q, QF, N, NF, match=data.get("match", "mean"), exclude_scenes=exclude)
+                        if Q is not None or LV is not None:
+                            if Q is not None:
+                                score = idx.score(Q, QF, N, NF, match=data.get("match", "mean"), exclude_scenes=exclude)
+                            if LV is not None:
+                                ls = idx.score(LV[None, :], exclude_scenes=exclude)
+                                if Q is None:
+                                    score = ls
+                                else:   # examples and words: add the two after putting both on the same scale
+                                    ok = np.isfinite(score)
+                                    def z(x):
+                                        return (x - x[ok].mean()) / max(float(x[ok].std()), 1e-6)
+                                    score = np.where(ok, z(score) + z(ls), -np.inf).astype(np.float32)
                             img = score if tscore is not None else None
                             if tscore is not None:
                                 # image closeness × text closeness^strength (negatives become 0; scenes without text get 0)
@@ -3502,7 +3563,9 @@ def make_handler(app: App):
                         except Exception:
                             pass
                     public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
-                    return self.json(200, {"name": name, "members": int(len(Q)) if Q is not None else 0,
+                    if look and name is None: name = "Look: " + look
+                    elif look: name += " + look: " + look
+                    return self.json(200, {"name": name, "members": int(len(Q)) if Q is not None else 0, "look": bool(LV is not None),
                                            "excluded": int(len(N)) if N is not None else 0,
                                            "frames": int(len(idx.V)), "scenes": len(idx.scene_ids), "sec": sec,
                                            "segments": segs, "total": total, "offset": offset, "cached": hit, "flips": len(app.flips[0]), "stash_url": public,

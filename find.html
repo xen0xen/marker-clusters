@@ -79,6 +79,10 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
     <label class="chk"><input type="checkbox" id="hide" checked> Hide videos already in the cluster</label>
   </div>
   <div class="tools">
+    <span class="qwrap"><input id="lq" type="text" enterkeyhint="search" placeholder="Look: what is in the picture (e.g. a person wearing lingerie)" autocomplete="off" title="Matched against the pictures themselves. Add -words to avoid: lingerie -naked person"
+      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:16px"><button class="qx" id="lqx" aria-label="Clear look" title="Clear">×</button></span>
+  </div>
+  <div class="tools">
     <span class="qwrap"><input id="tq" type="text" enterkeyhint="search" placeholder="Text: describe the scene (titles &amp; details)" autocomplete="off"
       style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:16px"><button class="qx" id="tqx" aria-label="Clear filter" title="Clear">×</button></span>
   </div>
@@ -132,7 +136,7 @@ async function run(){
   try{
     const r=await fetch('/api/find',{method:'POST',signal:findAbort.signal,headers:{'Content-Type':'application/json'},
       body:JSON.stringify({source:S.useCl&&cluster?cluster:{type:'none'},match:S.match,flip:S.flip,hide_member_scenes:S.hide,k:60,offset:S.pg*60,sprite_examples:S.spriteExamples,
-        filter:$('#fq').value,text:$('#tq').value,text_weight:S.alpha,perf_set:$('#fps').value||null})});
+        filter:$('#fq').value,text:$('#tq').value,look:$('#lq').value,text_weight:S.alpha,perf_set:$('#fps').value||null})});
     const j=await r.json(); if(seq!==findSeq)return; if(!r.ok) throw new Error(j.error||r.status);
     S.data=j; render();
   }catch(e){ if(seq!==findSeq||e.name==='AbortError')return; $('#grid').innerHTML=`<div class="empty">${esc(e.message)}</div>`; $('#info').textContent=''; }
@@ -141,14 +145,15 @@ async function run(){
 function render(){
   const j=S.data;
   if(j.name) S.clName=`${j.name} · ${j.members} member${j.members>1?'s':''}${j.excluded?` · ${j.excluded} excluded`:''}`;
-  const tq=$('#tq').value.trim(), fq=$('#fq').value.trim(), on=(S.useCl&&cluster)||S.spriteExamples.length>0;
-  $('#src').textContent = on ? (tq?'Example images × text':'Example images') : tq ? 'Text only' : fq ? 'Filter only (newest first)' : 'All vectorized scenes (newest first)';
+  const tq=$('#tq').value.trim(), fq=$('#fq').value.trim(), lq=$('#lq').value.trim(), on=(S.useCl&&cluster)||S.spriteExamples.length>0;
+  const base = on ? (lq?'Example images + look':'Example images') : lq ? 'Look' : '';
+  $('#src').textContent = base ? base+(tq?' × text':'') : tq ? 'Text only' : fq ? 'Filter only (newest first)' : 'All vectorized scenes (newest first)';
   $('#clusterTools').classList.toggle('off',!cluster&&!S.spriteExamples.length);
   $('#useCl').classList.toggle('off',!cluster);
   $('#resetExamples').classList.toggle('off',!S.spriteExamples.length); $('#refineHint').classList.toggle('off',!j.segments.length); $('#resetExamples').textContent=`Remove ${S.spriteExamples.length} added examples`;
   $('#useCl').textContent = cluster ? (S.clName||'Cluster') : ''; $('#useCl').classList.toggle('on',!!on);
   ['match','flipLab'].forEach(id=>$('#'+id).classList.toggle('off',!on)); $('#hide').parentElement.classList.toggle('off',!on);
-  $('#twRow').style.display = on&&tq ? '' : 'none';
+  $('#twRow').style.display = (on||lq)&&tq ? '' : 'none';
   $('#flip').disabled=!j.flips; $('#flipLab').style.opacity=j.flips?1:.45;
   $('#info').textContent=`${j.frames.toLocaleString()} frames in ${j.scenes} vectorized scenes · ${j.sec}s${j.cached?' · cached':''}${j.total!=null?` · ${j.total.toLocaleString()} moments`:''}`+
     (j.text_model?` · text: ${j.text_model}${j.no_text?` (${j.no_text} scene${j.no_text>1?'s':''} without text left out)`:''}`:'')+'. Tap a result for performers and playback.';
@@ -213,6 +218,8 @@ $('#hide').onchange=e=>{ S.hide=e.target.checked; MEM.set('hide',S.hide); S.pg=0
 $('#pager').onclick=e=>{ const b=e.target.closest('[data-pg]'); if(!b||b.disabled) return; S.pg=+b.dataset.pg; run(); scrollTo(0,0); };
 let fqT; $('#fq').addEventListener('input',()=>{ MEM.set('fq',$('#fq').value); clearTimeout(fqT); fqT=setTimeout(()=>{ S.pg=0; run(); },300); });
 $('#fqx').onclick=()=>{ $('#fq').value=''; MEM.set('fq',''); S.pg=0; run(); };
+let lqT; $('#lq').addEventListener('input',()=>{ MEM.set('lq',$('#lq').value); clearTimeout(lqT); lqT=setTimeout(()=>{ S.pg=0; run(); },600); });
+$('#lqx').onclick=()=>{ $('#lq').value=''; MEM.set('lq',''); S.pg=0; run(); };
 let tqT; $('#tq').addEventListener('input',()=>{ MEM.set('tq',$('#tq').value); clearTimeout(tqT); tqT=setTimeout(()=>{ S.pg=0; run(); },500); });
 $('#tqx').onclick=()=>{ $('#tq').value=''; MEM.set('tq',''); S.pg=0; run(); };
 $('#useCl').onclick=()=>{ S.useCl=!S.useCl; S.pg=0; run(); };
@@ -227,6 +234,7 @@ $('#fps').onchange=e=>{ MEM.set('fps',e.target.value); e.target.style.borderColo
 $('#flip').checked=S.flip; $('#hide').checked=S.hide;
 if(mem.fq) $('#fq').value=mem.fq;
 if(mem.tq) $('#tq').value=mem.tq;
+if(mem.lq) $('#lq').value=mem.lq;
 document.querySelectorAll('#tw button').forEach(b=>b.classList.toggle('on',Number(b.dataset.a)===S.alpha));
 run();
 </script>
