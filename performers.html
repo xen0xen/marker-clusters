@@ -6,6 +6,7 @@
 <title>Performers</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/nav.js"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
@@ -97,7 +98,7 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
 </head>
 <body>
 <header id="hdr">
-  <div class="bar"><a href="/" id="back">← Back</a><h1>Performers</h1><a href="/scenes">Scenes</a><button class="btn" id="fetch">Fetch</button></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Performers</h1><button class="btn" id="fetch" title="Get the performers from Stash again"><span class="ufs">Update<span class="fs"> from Stash</span></span></button><span data-navmenu></span></div>
   <div class="stat" id="stat">Loading…</div>
   <nav>
     <button data-v="list" class="on">List</button>
@@ -263,7 +264,7 @@ const MEM_IDS=['q','sort','minr','gsize','gscenes','gsort','pSmin','pSmax'];
 async function load(){
   const j=await api('/api/perf/state');
   S.stash=j.stash_url; S.key=j.stream_key;
-  if(j.error){ $('#stat').textContent=j.error; $('#list').innerHTML='<div class="empty">Tap Fetch to load performers from Stash.</div>'; return; }
+  if(j.error){ $('#stat').textContent=j.error; $('#list').innerHTML='<div class="empty">Tap Update from Stash to load the performers.</div>'; return; }
   S.perfs=j.performers; S.byId=Object.fromEntries(S.perfs.map(p=>[p.id,p])); S.views=j.views; S.weights=j.weights;
   for(const p of S.perfs) p._n=(p.name+' '+p.dis).normalize('NFKC').toLowerCase();
   const rated=S.perfs.filter(p=>p.rating!=null).length;
@@ -558,8 +559,8 @@ document.addEventListener('click',e=>{ if(e.target.id==='wReset'){ S.weights={..
 document.addEventListener('change',e=>{ if(e.target.id==='uo'){ S.unratedOnly=e.target.checked; openPerf(S.stack[S.stack.length-1], false); } });
 let qt; $('#q').addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(renderList,150); });
 $('#sort').onchange=()=>{ S.shuffled=0; renderList(); }; $('#minr').onchange=runDiscover; $('#grun').onclick=runGroups; $('#gsort').onchange=()=>{ S.gPage=0; renderGroups(); };
-$('#fetch').onclick=async()=>{ const b=$('#fetch'); b.disabled=true; b.textContent='Fetching…';
-  try{ await api('/api/perf/build',{}); await load(); }catch(e){ alert(e.message); } b.disabled=false; b.textContent='Fetch'; };
+$('#fetch').onclick=async()=>{ const b=$('#fetch'); b.disabled=true; b.textContent='Updating…';
+  try{ await api('/api/perf/build',{}); await load(); }catch(e){ alert(e.message); } b.disabled=false; b.innerHTML='<span class="ufs">Update<span class="fs"> from Stash</span></span>'; };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
 load();
 </script>

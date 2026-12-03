@@ -55,3 +55,18 @@ body .toast[data-kind="bad"]::before{background:var(--toast-bad)}
 .wlb{flex:none;width:30px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer}
 .wlb svg{width:17px;height:17px;display:block}
 .wlb.up.on{color:var(--win)} .wlb.down.on{color:var(--bad)}
+
+/* Page menu (nav.js): one round button, the same on every page */
+.navm{position:relative;flex:none;display:inline-block}
+.navbtn{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer}
+.navbtn svg{width:18px;height:18px}
+.navbtn[aria-expanded="true"]{color:var(--acc);border-color:var(--acc)}
+.navpop{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:190px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.navpop a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:var(--ctl);text-decoration:none;font-size:15px;white-space:nowrap}
+.navpop a svg{width:19px;height:19px;flex:none}
+.navpop a:hover,.navpop a:active{background:var(--card)}
+.navpop a.cur{color:var(--sub);opacity:.6}
+/* page headers: a long title gives way to the buttons; "Update from Stash" shortens on small phones */
+.bar h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar .btn{flex:0 0 auto;white-space:nowrap}
+@media (max-width:389px){ .ufs .fs{display:none} }

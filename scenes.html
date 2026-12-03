@@ -6,6 +6,7 @@
 <title>Scenes</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/nav.js"></script>
 <script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -108,7 +109,7 @@ select.on{border-color:var(--acc);color:var(--acc)}
 </head>
 <body>
 <header>
-  <div class="bar"><a href="/" id="back">← Back</a><h1>Scenes</h1><a href="/performers">Performers</a><button class="btn" id="refresh" title="Get the scene list from Stash again">Refresh</button></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Scenes</h1><button class="btn" id="refresh" title="Get the scene list from Stash again"><span class="ufs">Update<span class="fs"> from Stash</span></span></button><span data-navmenu></span></div>
   <div class="stat" id="stat">Loading…</div>
 </header>
 <main>
@@ -187,8 +188,8 @@ async function load(){
   restore($('#set')); restore($('#ps'));
   if($('#ps').value) await loadPs();
   $('#stat').textContent=j.scenes.length?`${j.scenes.length} scenes · list from ${j.fetched||'?'}`:'No scene list yet';
-  const note=!j.scenes.length?'Press <b>Refresh</b> to get the scene list from Stash.'
-    :j.old_list?'This list was fetched by an older version. Press <b>Refresh</b> to get updated dates, codes and tags.':'';
+  const note=!j.scenes.length?'Press <b>Update from Stash</b> to get the scene list.'
+    :j.old_list?'This list was fetched by an older version. Press <b>Update from Stash</b> to get updated dates, codes and tags.':'';
   $('#note').innerHTML=note; $('#note').style.display=note?'':'none';
   const qp=new URLSearchParams(location.search).get('q');   // from the Performers page: filter by a name
   if(qp!=null){ $('#q').value=qp; MEM.set('q',qp); if(!new URLSearchParams(location.search).get('open')) history.replaceState(null,'','/scenes'); }
@@ -196,7 +197,7 @@ async function load(){
   const want=new URLSearchParams(location.search).get('open');   // from Sprite search: open this scene's details
   if(want){ history.replaceState(null,'','/scenes');
     if(j.scenes.some(x=>x.id===want)) openSheet(want);
-    else { $('#note').innerHTML=`Scene ${esc(want)} isn't in the scene list yet. Press <b>Refresh</b> to get the list again.`; $('#note').style.display=''; } }
+    else { $('#note').innerHTML=`Scene ${esc(want)} isn't in the scene list yet. Press <b>Update from Stash</b> to get the list again.`; $('#note').style.display=''; } }
 }
 async function loadPs(){
   const id=$('#ps').value; if(!id){ S.ps=null; return; }
@@ -306,7 +307,7 @@ function playHero(box){
 let toastT; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
 /* Scene Gem hunt: the list as filtered now goes along (in this browser) */
 function startHunt(){
-  try{ localStorage.setItem('mc.shunt',JSON.stringify({anchor:S.open, pool:(S.list||[]).map(x=>x.id),
+  try{ localStorage.setItem('mc.shunt',JSON.stringify({t:Date.now(), anchor:S.open, pool:(S.list||[]).map(x=>x.id),
     label:[$('#ps').selectedOptions[0]?.text, $('#set').value?$('#set').selectedOptions[0]?.text:'', $('#show').value&&$('#show').value!=='all'?$('#show').selectedOptions[0]?.text:'', $('#q').value].filter(x=>x&&!/^All /.test(x)).join(' · ')})); }catch(e){}
   location.href='/scenehunt';
 }
@@ -329,11 +330,11 @@ $('#ps').onchange=async()=>{ await loadPs(); render(); };
 
 addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
 $('#refresh').onclick=async()=>{
-  const b=$('#refresh'); b.disabled=true; b.textContent='Getting…';
+  const b=$('#refresh'); b.disabled=true; b.textContent='Updating…';
   try{ const r=await fetch('/api/sprites/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
     const j=await r.json(); if(!r.ok) throw new Error(j.error||r.status); await load(); }
   catch(err){ $('#stat').textContent='Could not get the list: '+err.message; }
-  finally{ b.disabled=false; b.textContent='Refresh'; }
+  finally{ b.disabled=false; b.innerHTML='<span class="ufs">Update<span class="fs"> from Stash</span></span>'; }
 };
 load();
 </script>

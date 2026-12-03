@@ -6,6 +6,7 @@
 <title>Sprite search</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/nav.js"></script>
 <style>
 .hit .pickMoment{position:absolute;top:0;right:0;width:40px;height:40px;border:0;background:transparent;color:white;font-size:24px;text-shadow:0 1px 3px #000;z-index:2;cursor:pointer}
 .hit.picked{outline:2px solid var(--acc);outline-offset:-2px}
@@ -66,7 +67,7 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
 </head>
 <body>
 <header>
-  <div class="bar"><a href="/" id="back">← Back</a><h1>Sprite search</h1><a href="/sprites">Sprite search prep</a></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Sprite search</h1><a href="/sprites" title="Sprite search prep">Prep</a><span data-navmenu></span></div>
   <div class="src" id="src"></div>
   <div class="src" id="refineHint" style="white-space:normal;line-height:1.35">○ on good moments, then <b>Refine search</b>: they join the examples and the search runs again (nothing is saved).</div>
 </header>

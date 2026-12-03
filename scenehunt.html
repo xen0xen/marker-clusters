@@ -6,6 +6,7 @@
 <title>Scene Gem hunt</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/nav.js"></script>
 <script src="/watch.js"></script>
 <style>
 /* the same layout as the rating battle: both cards fit the screen */
@@ -40,6 +41,10 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .snd{flex:none;width:30px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer}
 .snd svg{width:18px;height:18px}
 .snd.on{color:var(--acc)}
+.cap .l2{display:flex;align-items:center;gap:4px;min-width:0}
+.cap .l2 .s{flex:1;min-width:0}
+.cap .spr{flex:none;color:var(--ctl);display:grid;place-items:center;width:26px;height:22px;text-decoration:none}
+.cap .spr svg{width:16px;height:16px}
 .cap .go{flex:none;color:var(--ctl);text-decoration:none;font-size:15px;line-height:1;padding:4px 4px}
 .acts{flex:none;display:flex;gap:8px;align-items:center;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:1200px;width:100%;margin:0 auto}
 .btn{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
@@ -58,7 +63,7 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 <body>
 <div class="main">
 <header>
-  <div class="bar"><a href="/scenes" id="back">← Back</a><h1>Scene Gem hunt</h1></div>
+  <div class="bar"><a href="/scenes" id="back">← Back</a><h1>Scene Gem hunt</h1><span data-navmenu></span></div>
   <div class="src" id="src"></div>
 </header>
 <div class="arena" id="arena"><div class="empty">…</div></div>
@@ -91,13 +96,25 @@ async function start(){
   const fresh=pool.filter(id=>!seen[id]), old=pool.filter(id=>seen[id]).sort((a,b)=>seen[a]-seen[b]);
   for(let i=fresh.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); [fresh[i],fresh[k]]=[fresh[k],fresh[i]]; }
   S.q=[...fresh,...old];
+  S.key=String(cfg.t||cfg.anchor);
+  const kept=loadState();   // back from Sprite or the scene details: carry on where it was
+  if(kept&&kept.key===S.key){ Object.assign(S,{champ:kept.champ, ch:kept.ch, q:kept.q, qi:kept.qi, hist:kept.hist, wins:kept.wins});
+    $('#src').textContent=[cfg.label||'All scenes',`${pool.length} without markers`].join(' · ');
+    $('#acts').hidden=false; render(); return; }
   $('#src').textContent=[cfg.label||'All scenes',`${pool.length} without markers`,`${fresh.length} new`].join(' · ');
   S.champ=cfg.anchor; post('/api/scenes/hunt',{seen:[cfg.anchor]});
   $('#acts').hidden=false; next();
 }
+/* While another page is open (Sprite, scene details), nothing of this page holds videos; the hunt's state is kept in
+   this tab (sessionStorage) so ← Back there carries on, even if the browser had to reload this page */
+function saveState(){ if(!S.key) return; try{ sessionStorage.setItem('mc.shunt.state',JSON.stringify({key:S.key, champ:S.champ, ch:S.ch, q:S.q, qi:S.qi, hist:S.hist.slice(-50), wins:S.wins})); }catch(e){} }
+function loadState(){ try{ return JSON.parse(sessionStorage.getItem('mc.shunt.state')||'null'); }catch(e){ return null; } }
+function releaseVideos(){ document.querySelectorAll('#arena video').forEach(v=>{ v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); v.remove(); }); }
+addEventListener('pagehide',()=>{ saveState(); releaseVideos(); });
+addEventListener('pageshow',e=>{ if(e.persisted&&S.key&&S.champ) render(); });   // restored from the back-forward cache: videos again
 function next(){
   if(S.qi>=S.q.length){ S.ch=null; render(); return; }
-  S.ch=S.q[S.qi++]; post('/api/scenes/hunt',{seen:[S.ch]}); render();
+  S.ch=S.q[S.qi++]; post('/api/scenes/hunt',{seen:[S.ch]}); render(); saveState();
 }
 function card(id,side){
   const s=S.by[id], pf=s.performers||[], top=side==='a';
@@ -105,8 +122,9 @@ function card(id,side){
     <div class="media"><video data-pv="${id}" src="${pv(id)}" poster="${shot(id)}" muted loop autoplay playsinline preload="auto"></video>
       <span class="tagl">${top?(S.wins?`Champion · ${S.wins}`:'Starting scene'):'Challenger'}</span></div>
     <div class="cap"><div class="l1"><span class="t">${esc(s.title||s.file||'Scene '+id)}${s.dur?` <span class="tm">· ${fmt(s.dur)}</span>`:''}</span>
-      <button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button>${wlButtons('s',id)}<a class="go" href="/scenes?open=${encodeURIComponent(id)}" target="_blank" rel="noopener" title="Open the scene details (new tab; not a vote)">↗</a></div>
-      <div class="s">${esc([pf.slice(0,2).join(', ')+(pf.length>2?` +${pf.length-2}`:''),s.studio,s.code,s.date].filter(Boolean).join(' · '))}</div></div></div>`;
+      <button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button>${wlButtons('s',id)}<a class="go" href="/scenes?open=${encodeURIComponent(id)}" title="Open the scene details (← Back returns here; not a vote)">↗</a></div>
+      <div class="l2"><span class="s">${esc([pf.slice(0,2).join(', ')+(pf.length>2?` +${pf.length-2}`:''),s.studio,s.code,s.date].filter(Boolean).join(' · '))}</span>
+        <a class="spr" href="/scene?id=${encodeURIComponent(id)}" title="All sprite frames of this scene (← Back returns here; not a vote)">${ic('layout-grid')}</a></div></div></div>`;
 }
 function render(){
   document.querySelectorAll('#arena video').forEach(v=>{ v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); });
@@ -153,7 +171,7 @@ function seekBars(){
   });
 }
 addEventListener('touchend',startVideos,{passive:true});
-addEventListener('pageshow',startVideos);
+addEventListener('pageshow',e=>{ if(!e.persisted) startVideos(); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) document.querySelectorAll('#arena video').forEach(v=>v.pause()); else startVideos(); });
 function vote(topWins){
   if(!S.ch) return;
@@ -168,7 +186,7 @@ $('#arena').addEventListener('click',e=>{
   if(S.ch) vote(c.dataset.side==='a');
 });
 $('#skip').onclick=()=>{ if(!S.ch) return; S.hist.push({champ:S.champ, ch:S.ch, qi:S.qi, wins:S.wins}); next(); };
-$('#undo').onclick=()=>{ const h=S.hist.pop(); if(!h) return; Object.assign(S,{champ:h.champ, ch:h.ch, qi:h.qi, wins:h.wins}); render(); };
+$('#undo').onclick=()=>{ const h=S.hist.pop(); if(!h) return; Object.assign(S,{champ:h.champ, ch:h.ch, qi:h.qi, wins:h.wins}); render(); saveState(); };
 addEventListener('keydown',e=>{ if(e.target.closest&&e.target.closest('input,select,textarea')) return;
   if(e.key==='ArrowUp'||e.key==='ArrowLeft'||e.key==='1'){ vote(true); e.preventDefault(); }
   else if(e.key==='ArrowDown'||e.key==='ArrowRight'||e.key==='2'){ vote(false); e.preventDefault(); }

@@ -6,6 +6,7 @@
 <title>Rating battle</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/nav.js"></script>
 <script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -105,7 +106,7 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 <body>
 <div class="main">
 <header>
-  <div class="bar"><a href="/" id="back">← Back</a><h1><span id="kind">Rating battle</span> <button id="rulesBtn" aria-label="How this battle works" aria-expanded="false">?</button> <span id="gist"></span></h1><span class="muted" id="count"></span></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1><span id="kind">Rating battle</span> <button id="rulesBtn" aria-label="How this battle works" aria-expanded="false">?</button> <span id="gist"></span></h1><span class="muted" id="count"></span><span data-navmenu></span></div>
   <div class="rules" id="rules" hidden></div>
   <div class="est" id="est"></div>
 </header>

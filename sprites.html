@@ -55,10 +55,11 @@ pre.log{font-size:12px;color:var(--sub);white-space:pre-wrap;max-height:140px;ov
 .pager select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font-size:14px}
 </style>
 <script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+<script src="/nav.js"></script>
 </head>
 <body>
 <header>
-  <div class="bar"><a href="/" id="back">← Back</a><h1>Sprite search prep</h1><a href="/find">Sprite search</a><button class="btn" id="refresh" title="Get the video list from Stash again">Refresh</button></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Sprite search prep</h1><a href="/find" title="Sprite search">Search</a><button class="btn" id="refresh" title="Update from Stash: get the video list again">Update</button><span data-navmenu></span></div>
   <div class="lead">Turns every sprite frame into an image vector, so Sprite search can find similar frames anywhere in whole videos.</div>
   <div class="stat" id="stat">Loading…</div>
 </header>
@@ -140,7 +141,7 @@ async function load(){
   const done=Object.values(S.status).filter(x=>x==='done').length;
   $('#stat').textContent = S.scenes.length
     ? `${S.scenes.length} scenes · ${done} vectorized · model ${j.model} · list fetched ${j.fetched||'-'}`
-    : 'No scene list yet. Tap Refresh.';
+    : 'No scene list yet. Tap Update.';
   renderJob(j.job); if(j.job.running) poll();
   render();
 }
@@ -251,8 +252,8 @@ document.addEventListener('click',e=>{   // redo a single scene
   const r=e.target.closest('.row'); if(r && !e.target.closest('a')) r.classList.toggle('open');
 });
 $('#stop').onclick=async()=>{ if(!confirm('Stop? Finished scenes are kept.')) return; await api('/api/sprites/stop',{}); setTimeout(poll,800); };
-$('#refresh').onclick=async()=>{ const b=$('#refresh'); b.disabled=true; b.textContent='Refreshing…';
-  try{ await api('/api/sprites/refresh',{}); await load(); }catch(e){ alert(e.message); } b.disabled=false; b.textContent='Refresh'; };
+$('#refresh').onclick=async()=>{ const b=$('#refresh'); b.disabled=true; b.textContent='Updating…';
+  try{ await api('/api/sprites/refresh',{}); await load(); }catch(e){ alert(e.message); } b.disabled=false; b.textContent='Update'; };
 load();
 </script>
 <script>/* ← Back: to the screen this came from (the main page when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>

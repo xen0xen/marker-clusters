@@ -122,14 +122,14 @@ ol.steps>li{margin:8px 0}
 
 <h3>D. Mark up a whole scene</h3>
 <ol>
-<li>Open <b>Scenes</b> (the film icon at the top), filter and sort to find a scene, and tap it. From a marker's details, the <b>↗</b> next to the scene name opens the same scene details.</li>
+<li>Open <b>Scenes</b> (page menu ☰ at the top), filter and sort to find a scene, and tap it. From a marker's details, the <b>↗</b> next to the scene name opens the same scene details.</li>
 <li>Press <span class="b">▦ Sprite</span>: every sprite frame of the video in a grid, with existing markers labelled on their frames. You see the whole video at a glance, without playing it.</li>
 <li>Tap a frame for its time, then open it in <span class="b">Stash ↗</span> or <b>Stashy</b> (or another player) at that moment and add the marker there. After the next Fetch (automatic with the Stash plugin) it appears in Marker Clusters.</li>
 </ol>
 
 <h3>Other pages</h3>
 <ul>
-<li><b>Performers</b> (person icon at the top): how alike performers are (scene tags, marker tags, studios, text). Find similar performers, make groups, and use a group as a performer filter everywhere.</li>
+<li><b>Performers</b> (page menu ☰ at the top): how alike performers are (scene tags, marker tags, studios, text). Find similar performers, make groups, and use a group as a performer filter everywhere.</li>
 <li><b>Missing tags</b> (Tags tab): pick a tag and get the markers or scenes that probably should have it, with the reason; add it to the ones you choose.</li>
 <li><b>Semantic search prep</b> (Settings): lets searches match titles and descriptions by meaning.</li>
 </ul>
@@ -167,7 +167,7 @@ ol.steps>li{margin:8px 0}
 <li><b>fetch_test</b>: imports 100 markers. The first run downloads the image model (about 600 MB). The time at the end tells you roughly how long all markers will take.</li>
 <li><b>fetch</b>: imports everything. If stopped, it resumes where it left off. Later runs only process new markers and markers changed in Stash.</li>
 </ol>
-<div class="note">Once the server is running, Settings → <span class="b">Fetch from Stash</span> does the same import, and with the Stash plugin (3-4) changes come in by themselves.</div>
+<div class="note">Once the server is running, Settings → <span class="b">Update from Stash</span> does the same import, and with the Stash plugin (3-4) changes come in by themselves.</div>
 
 <h3>3-3. Start the server and open it on the phone</h3>
 <ol class="steps">
@@ -184,9 +184,9 @@ ol.steps>li{margin:8px 0}
 <h3>3-5. Optional: search preparation</h3>
 <p>Not needed for clusters, ratings or battles. Both are slow on a large library, so they run only when you start them, and can be stopped and continued later.</p>
 <ul>
-<li><b>Sprite search prep</b> (for Search sprites): Settings → Search preparation → Sprite search prep ↗, press <span class="b">Refresh</span>, set "Vectorize the top" to about <code>20</code> and press <span class="b">Start</span> to see the speed, then do the rest (overnight is a good time).</li>
+<li><b>Sprite search prep</b> (for Search sprites): Settings → Search preparation → Sprite search prep ↗, press <span class="b">Update</span>, set "Vectorize the top" to about <code>20</code> and press <span class="b">Start</span> to see the speed, then do the rest (overnight is a good time).</li>
 <li><b>Semantic search prep</b> (search by meaning): run <b>setup_text</b> once, then choose a model for your titles' language and press <span class="b">Build</span>. Without setup_text, the <b>TF-IDF</b> option (word overlap, any language) still works.</li>
-<li><b>Performers</b>: press <span class="b">Fetch</span> on the Performers page to import performers.</li>
+<li><b>Performers</b>: press <span class="b">Update from Stash</span> on the Performers page to import performers.</li>
 </ul>
 
 <h3>3-6. Updating</h3>
@@ -359,7 +359,7 @@ ol.steps>li{margin:8px 0}
   </ul></li>
 <li><b>Stash</b>
   <ul>
-  <li><span class="b">Fetch from Stash</span>: imports new and changed markers (same as the fetch script). Tag-only changes take seconds. Markers deleted in Stash are kept here.</li>
+  <li><span class="b">Update from Stash</span>: imports new and changed markers (same as the fetch script). Tag-only changes take seconds. Markers deleted in Stash are kept here.</li>
   <li><b>Automation</b>: what happens when the Stash plugin reports changes (needs the plugin; see Automation in the README).</li>
   <li><b>Tag editing</b>: off by default. When on, Marker Clusters may change marker tags in Stash: Add tag and tap-to-remove in marker details, <span class="b">Tag all</span>, and saving in Missing tags. Tag edits made one marker at a time (Add tag and tap-to-remove in marker details, Copy tags in battles) show at once. Marker Clusters gathers a marker's edits and writes them to Stash together, in the background, a few seconds after the last one: <span class="b">Undo</span> in the toast takes that one edit out before Stash sees it. You don't have to wait: other pages can be opened right away, and an edit held when the server stops is written when it starts again. Later, Settings → Recent edits undoes them. This is the only feature that changes Stash data. <b>Recent edits</b> lists the last 30 edits with <span class="b">Undo</span>.</li>
   <li><b>Search preparation</b>: links to Sprite search prep and Semantic search prep. Optional and slow; run them by hand.</li>
@@ -408,7 +408,7 @@ ol.steps>li{margin:8px 0}
 <ul>
 <li>A sprite is the thumbnail grid Stash generates for a whole video. This page turns each frame into an image vector so Sprite search can use it.</li>
 <li><b>Search</b>: opens Sprite search.</li>
-<li><span class="b">Refresh</span>: gets the video list from Stash again. Press after adding videos.</li>
+<li><span class="b">Update</span> (from Stash): gets the video list again. Press after adding videos.</li>
 <li><b>Not done / Done / No sprite / All</b>: not yet processed, processed, no sprite in Stash, everything.</li>
 <li><b>Markers / Plays / Last played</b>: filter by marker count, play count, last played date, e.g. to do the videos you watch most first.</li>
 <li><b>Search box</b>: title, studio, performer, file name.</li>
@@ -422,7 +422,7 @@ ol.steps>li{margin:8px 0}
 <h3 id="s-scenes">Scenes</h3>
 <div class="shot"><img src="/help_img/scenes.jpg" alt="Scenes" loading="lazy">
 <ul>
-<li>A grid of the scenes in Stash. Open it with the film icon at the top of the main page. <span class="b">Refresh</span> gets the list again (automatic with the Stash plugin).</li>
+<li>A grid of the scenes in Stash. Open it from the page menu (☰, at the top of every page). <span class="b">Update from Stash</span> gets the list again (automatic with the Stash plugin).</li>
 <li><b>Filter box</b>: title, studio code, studio, performer, scene tag, file name, and the tags of the scene's markers. Space = AND, <code>-word</code> = exclude.</li>
 <li><b>Performer group</b>, <b>Show</b> (with / without markers, rated, organized) and <b>Custom cluster</b> (scenes with a marker in that cluster) work like the Wall tab.</li>
 <li><b>Sort</b>: release date, updated date, date added, title, rating, marker count, best marker rating, marker losses (the sum of its markers' losses), length, plays, O count.</li>
@@ -436,7 +436,7 @@ ol.steps>li{margin:8px 0}
 <h3 id="s-likes">Liked / Disliked</h3>
 <ul>
 <li>👍 (Liked: worth coming back to) and 👎 (Disliked: not wanted, to clear out later) sit next to the sound button in marker details and the battles, under the picture in scene details, and in Scene Gem hunt. One of the two per marker or scene; tap the lit one to take it off. They are never a vote.</li>
-<li>The thumbs-up icon at the top of the main page lists them, in two tabs (Liked / Disliked), markers and scenes together or apart. ↗ opens the marker or scene details: tap the lit thumb there to take it off once checked.</li>
+<li>The page menu (☰ at the top of every page) → <b>Liked / Disliked</b> lists them, in two tabs (Liked / Disliked), markers and scenes together or apart. ↗ opens the marker or scene details: tap the lit thumb there to take it off once checked.</li>
 <li>A liked marker shows its rating once rated; a scene shows how many markers it has now. Saved on the PC in <code>cache/likes.json</code>.</li>
 </ul>
 
@@ -468,7 +468,7 @@ ol.steps>li{margin:8px 0}
 <h3 id="s-perf">Performers</h3>
 <div class="shot"><img src="/help_img/perf_list.jpg" alt="Performers list" loading="lazy">
 <ul>
-<li><span class="b">Fetch</span>: imports performers from Stash. <b>Scenes</b> opens the Scenes page.</li>
+<li><span class="b">Update from Stash</span>: imports performers from Stash; the comparisons and groups follow by themselves.</li>
 <li><b>List / Discover / Groups / Custom</b>: the list; unrated performers close to those you rated; automatic groups; groups you build.</li>
 <li><b>Compare by</b>: what "similar" means.
   <ul>
@@ -547,7 +547,7 @@ ol.steps>li{margin:8px 0}
 <li><b>The phone can't connect</b>: check that the serve script is running, Tailscale (or the same Wi-Fi) is on, and <code>http://127.0.0.1:8766</code> opens on the computer. On Windows the network profile must be Private. On a Mac, also check it isn't asleep.</li>
 <li><b>"accepts connections only from this PC, the local network and Tailscale"</b>: the request came from another address. Use Tailscale or the home network. To allow any address anyway (not recommended), add <code>--any-source</code> after <code>serve</code> in the serve script.</li>
 <li><b>Forgot the password</b>: open <code>http://127.0.0.1:8766</code> on the PC, then Settings → Access password. Deleting <code>cache/auth.json</code> and restarting also removes it (and signs out every device).</li>
-<li><b>Thumbnails show "Pending Generate"</b>: Stash hadn't generated the marker previews yet when they were fetched. Generate them in Stash (Tasks → Generate → Markers), then press Fetch from Stash: those markers are fetched again automatically. Until then they are left out of clusters and search.</li>
+<li><b>Thumbnails show "Pending Generate"</b>: Stash hadn't generated the marker previews yet when they were fetched. Generate them in Stash (Tasks → Generate → Markers), then press Update from Stash: those markers are fetched again automatically. Until then they are left out of clusters and search.</li>
 <li><b>Fetch fails to connect (WinError 10061)</b>: Stash isn't running. Start Stash and try again.</li>
 <li><b>Fewer markers than expected</b>: reload the page. The server reloads after a fetch, but an old page may still be open.</li>
 <li><b>Sprite search finds nothing</b>: check on the Sprite search prep page that some videos are vectorized.</li>

@@ -1362,7 +1362,7 @@ class App:
         import text_embed as te
         dpath = pf.perf_root(self.cache.root) / "data.json"
         if not dpath.exists():
-            raise RuntimeError("No performer data yet. Tap Fetch performers.")
+            raise RuntimeError("No performer data yet. Tap Update from Stash.")
         tmodel, tmt = None, 0
         tmodel = te.preferred_model(self.cache.root)
         if tmodel:
@@ -2698,7 +2698,7 @@ def make_handler(app: App):
 
         def send(self, code, body: bytes, ctype="application/json; charset=utf-8", cache=False):
             if ctype.startswith("text/html"):   # a new theme / icons file → browsers fetch it again
-                for name, attr in (("theme.css", b'href="/theme.css"'), ("icons.js", b'src="/icons.js"'), ("watch.js", b'src="/watch.js"')):
+                for name, attr in (("theme.css", b'href="/theme.css"'), ("icons.js", b'src="/icons.js"'), ("watch.js", b'src="/watch.js"'), ("nav.js", b'src="/nav.js"')):
                     if attr in body:
                         tf = HERE / name
                         body = body.replace(attr, attr[:-1] + b'?v=%d"' % (int(tf.stat().st_mtime) if tf.exists() else 0), 1)
@@ -2994,6 +2994,8 @@ def make_handler(app: App):
                     return f"/help_img/{mo.group(1)}?v={int(f.stat().st_mtime) if f.exists() else 0}\""
                 page = _re.sub(r'/help_img/([A-Za-z0-9_.-]+\.jpg)"', _ver, (HERE / "help.html").read_text(encoding="utf-8"))
                 return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            if path == "/nav.js" and (HERE / "nav.js").exists():   # the page menu every page shares
+                return self.send(200, (HERE / "nav.js").read_bytes(), "text/javascript; charset=utf-8")
             if path == "/watch.js" and (HERE / "watch.js").exists():   # the 👍 / 👎 (Liked / Disliked) buttons every page shares
                 return self.send(200, (HERE / "watch.js").read_bytes(), "text/javascript; charset=utf-8")
             if path == "/icons.js" and (HERE / "icons.js").exists():   # the bundled line icons

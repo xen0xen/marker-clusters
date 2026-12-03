@@ -62,7 +62,7 @@ set STASH_API_KEY=
 1. Double-click **fetch_test.bat** to import only 100 markers first. The first run downloads the image model (about 600 MB). The time shown at the end gives you an estimate for all markers.
 2. If that works, double-click **fetch.bat** to import everything.
 
-Closing the window midway keeps what was done; running again continues from there. Later runs process only new and changed markers. With the server running, Settings → **Fetch from Stash** does the same, and with the Stash plugin (section 4) it happens by itself.
+Closing the window midway keeps what was done; running again continues from there. Later runs process only new and changed markers. With the server running, Settings → **Update from Stash** does the same, and with the Stash plugin (section 4) it happens by itself.
 
 ## 3. Open it on the phone
 
@@ -105,7 +105,7 @@ Not needed for clusters, ratings or battles. Both are slow on a large library, s
 
 - **Sprite search prep**: vectorizes the sprites (thumbnail grids of whole videos) so Search sprites can find similar moments anywhere. Hours for a large library; see below.
 - **Semantic search prep**: text vectors of scene titles and details, so searches match by meaning. Run `setup_text.bat` once for the neural models; TF-IDF works without it.
-- **Performers**: press Fetch on the Performers page once to import performers.
+- **Performers**: press Update from Stash on the Performers page once to import performers.
 
 ## macOS
 
@@ -196,7 +196,7 @@ Short notes on behavior that the help page doesn't go into.
   - Each card's title line (what Settings → Viewing → Title on big views picks, then the time) ends with a speaker (sound for that card only; each new pair starts muted) and ↗ to the marker details; neither is a vote. The top card's label says its part: Placing · 3/7, Defender, Scene champ, Champion · 3; Gem hunt's bottom card is the Challenger. When the phone holds the videos back (Low Power Mode) the VS mark says Tap, and the first tap starts them instead of voting. Playback pauses in the background. Keys on a computer: ← top wins, → bottom wins, ↓ draw, S skip, Backspace undo.
 - **Tags tab**: tap a tag to ignore or use it. Spaces = AND, `-word` excludes (width and case ignored). "Ignore all shown" ignores every tag listed. `S n` is the count as a scene tag. **Missing tags ↗** is here.
 - **Settings** (five groups: Viewing, Stash, Your data, Clustering, Other):
-  - **Fetch from Stash**: the same as fetch.bat, with progress and log. New data loads automatically when it finishes (then press Re-cluster). Only markers whose preview may have changed are processed again; tag edits take seconds.
+  - **Update from Stash**: the same as fetch.bat, with progress and log. New data loads automatically when it finishes (then press Re-cluster). Only markers whose preview may have changed are processed again; tag edits take seconds.
   - **External player**: adds a button next to "Stash ↗". "One player" shows one player; "Choose each time" lets you pick. Infuse (8.4.7 or later), Stashy (`stashy://scene/<scene id>?t=<seconds>`; needs a Stashy build with deep links) and PotPlayer start at the marker time; others start at the beginning (or where the player last stopped).
   - **Tag editing (writes to Stash)**: off by default. Tag edits made one marker at a time (Add tag and tap-to-remove in marker details, Copy tags in battles) show at once and are gathered per marker on the PC (`cache/tag_pending.json`): each new edit of the marker restarts a short wait, and when it ends they are written to Stash together in the background (one read, one write). Undo in the toast takes that one edit out before Stash sees it; later, Settings → Recent edits undoes it. Other pages can be opened meanwhile, and an edit held when the server stops is written at the next start. While a fetch runs, held edits wait for it. When on: **Add tag** in marker details (type to narrow all tags in Stash by name and alias; most used first, up to 15), tap-to-remove on marker tags, **Tag all** (an Auto cluster, only the filtered markers when a filter is on, or every Custom member; up to 2000 at a time, with a confirmation showing how many change, already have it, or are skipped as deleted), and saving in Missing tags. Markers that already have the tag are not sent to Stash and not logged. Every edit is logged in `cache/tag_edits.json` (last 200); Settings → Recent edits lists the last 30 with Undo, which reverts only the markers that edit actually changed. The primary tag is never changed. Edits are refused while a fetch is running. Press Re-cluster to use new tags.
   - **Clustering** (folded): the values, **Exclude blank previews** (markers with black or "Pending Generate" previews are left out; "Pending Generate" ones are fetched again on every fetch until Stash has generated them; **Fetch blank previews again** retries the black ones after generating them in Stash, the same as `fetch.bat --redo-blank`), **Flip-invariant clustering** (with **Make flip vectors** the first time), **Image model**, **Image neighbor check** ("Run check" shows how often the 10 nearest markers by image share the primary tag, compared with 10 random markers; "other videos" leaves out the same video and is the more honest number) and the last run's timings.
@@ -246,17 +246,17 @@ Image neighbor check gets a "+ Flips" column so you can see whether flips improv
 
 Vectors are stored per model in `cache/models/<model>/`. Settings → "Image model" switches to any model you have built (press Re-cluster after switching).
 
-- To build vectors for another model, choose it under "Build vectors for another model" and press "Build". Progress shows under Fetch from Stash; you can keep using the current model meanwhile.
+- To build vectors for another model, choose it under "Build vectors for another model" and press "Build". Progress shows under Update from Stash; you can keep using the current model meanwhile.
 - fetch saves the frames taken from the webp previews in `cache/frames/` (roughly 300 MB for 4000 markers), so further models need no downloads from Stash, only computing. Markers imported before this version have no saved frames and are downloaded once more.
 - On a CPU, ViT-L-14 should take roughly 15–20× as long as ViT-B-32 (it downloads about 1.7 GB the first time). Flip vectors (+ flips) take about 4× more on top.
-- "Fetch from Stash" in the UI updates only the selected model. To add new markers to another model, press "Build" for it again (changes only).
+- "Update from Stash" in the UI updates only the selected model. To add new markers to another model, press "Build" for it again (changes only).
 - With fetch.bat: `fetch.bat --model ViT-L-14 --pretrained laion2b_s32b_b82k`
 
 ## Sprite search prep (vectorizing sprites)
 
 Prepares searching your videos for scenes like a cluster. Each frame of the sprites Stash generated (thumbnail grids covering whole videos) becomes a vector. Open it from Settings → Search preparation → Sprite search prep, or `http://PC:8766/sprites`.
 
-1. "Refresh" imports the scene list from Stash (seconds).
+1. "Update from Stash" imports the scene list from Stash (seconds).
 2. Filters (not done / done / no sprite, marker count, play count, last played, text) and sort order (added, last played, play count, marker count, O count, rating, duration) decide what goes first.
 3. "Vectorize the top N scenes" processes that many from the top of the list. The frame count and estimated time are shown before you start. Stopping keeps finished scenes.
 
@@ -294,7 +294,7 @@ Searches all vectorized sprite frames for frames like a cluster, and lists match
 
 ## Scenes
 
-A grid of whole scenes. Open it with the film icon at the top of the main page (the person icon next to it opens Performers). It uses the scene list from **Refresh** (shared with the Sprite search prep page).
+A grid of whole scenes. Open it from the page menu (☰, at the top of every page). It uses the scene list from **Update from Stash** (shared with the Sprite search prep page).
 
 - Filter by text (title, studio code, studio, performers, scene tags, file name, and the tags of the scene's markers), performer group, Show (with / without markers, rated, organized) and Custom cluster (scenes with a marker in it).
 - Sort by release date, updated date, date added, title, rating, marker count, best marker rating, marker losses, length, plays or O count.
@@ -305,12 +305,12 @@ A grid of whole scenes. Open it with the film icon at the top of the main page (
 
 ## Liked / Disliked
 
-👍 Liked (worth coming back to) and 👎 Disliked (not wanted, to clear out later) for markers and scenes: next to the sound button in marker details and the battles, under the picture in scene details, and in Scene Gem hunt. One of the two per item; tap the lit one to take it off (e.g. in the details once checked). Never a vote. The thumbs-up icon at the top of the main page lists them in two tabs; ↗ opens the details. Saved in `cache/likes.json`.
-- A list fetched by an older version has no updated date, code or tags; press Refresh once.
+👍 Liked (worth coming back to) and 👎 Disliked (not wanted, to clear out later) for markers and scenes: next to the sound button in marker details and the battles, under the picture in scene details, and in Scene Gem hunt. One of the two per item; tap the lit one to take it off (e.g. in the details once checked). Never a vote. The page menu (☰ at the top of every page) → Liked / Disliked lists them in two tabs; ↗ opens the details. Saved in `cache/likes.json`.
+- A list fetched by an older version has no updated date, code or tags; press Update from Stash once.
 
 ## Performers
 
-A separate page to sort performers, find similar ones and group them. Open it with the person icon at the top of the main page, or `http://PC:8766/performers`. First press "Fetch" (top right) to import performers and their scenes from Stash (seconds).
+A separate page to sort performers, find similar ones and group them. Open it from the page menu (☰), or `http://PC:8766/performers`. First press "Update from Stash" (top right) to import performers and their scenes from Stash (seconds).
 
 No height/weight profile data is used; performers are compared in views built from their scenes and markers.
 
@@ -379,7 +379,7 @@ Tags tab → **Missing tags ↗**: choose the tags to add first (up to 3), then 
 - Tap a thumbnail to select it; **Save** adds the tags in Stash (needs Settings → Tag editing). Each tag is one entry in the tag edit log, so it can be undone (also from the toast right after saving).
 - **Filters** (button): the Wall tab's filters (text, performer group, rated / unrated / performers edited, Custom cluster; for scenes: text, performer group, rated / unrated, Custom cluster) narrow the suggestions (the text filter looks in titles, file names, performers and tags). The tags chosen at the top stay the tags to add. Remembered per target on this device.
 - Ignored tags are never used as evidence (they are shown last and dimmed in the tag list, and can still be added).
-- Scenes need the scene list (Scenes → Refresh); a list from before 1.16.0 needs one more Refresh (for the tag ids).
+- Scenes need the scene list (Scenes → Update from Stash); a list from before 1.16.0 needs one more update (for the tag ids).
 
 ## Identify performers by face (Visage)
 
