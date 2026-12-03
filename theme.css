@@ -102,10 +102,11 @@ body .toast[data-kind="bad"]::before{background:var(--toast-bad)}
 
 /* Action row under a title (marker and scene details), YouTube-style: sound, the 👍 👎 pair, comments.
    Pills follow Mantine's default ActionIcon / Button (36 px, raised, full radius) */
-.actrow{display:flex;align-items:center;gap:8px;margin:8px 0 4px;flex-wrap:wrap}
-.actrow .pill{display:inline-flex;align-items:center;height:36px;border-radius:999px;background:var(--raised);padding:0 4px}
-.actrow .pill .wlb,.actrow .pill .spk{height:36px;width:40px;border-radius:999px;color:var(--ctl)}
-.actrow .pill .wlb svg,.actrow .pill .spk svg{width:19px;height:19px}
+.actrow{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin:4px 0 0;flex-wrap:wrap}
+.actrow + .ttl h3,.actrow + .cap1 h3{margin-top:2px}
+.actrow .pill{display:inline-flex;align-items:center;height:32px;border-radius:999px;background:var(--raised);padding:0 4px}
+.actrow .pill .wlb,.actrow .pill .spk{height:32px;width:36px;border-radius:999px;color:var(--ctl)}
+.actrow .pill .wlb svg,.actrow .pill .spk svg{width:18px;height:18px}
 .actrow .pill .wlb.up.on{color:var(--win)} .actrow .pill .wlb.down.on{color:var(--bad)}
 .actrow .pill .wlb.cm{width:auto;padding:0 12px 0 10px;gap:6px}
 .actrow .pill .wlb.cm.has{color:var(--accent)}
@@ -124,3 +125,9 @@ body header .bar > .btn{flex:none;height:36px;padding:0 14px;border-radius:8px;b
   font-size:14px;font-weight:500;line-height:1;display:inline-flex;align-items:center;white-space:nowrap}
 body header .bar > .btn:disabled{opacity:.55}
 body header .bar > select{flex:none;height:36px;border-radius:8px}
+/* Marker details: short title and the action row share one line; the row moves above when the title is long */
+.mhead{display:flex;flex-wrap:wrap-reverse;align-items:center;column-gap:8px;margin-top:4px}
+.mhead > .cap1{flex:1 1 auto;min-width:0}
+.mhead > .cap1 h3{margin:0}
+.mhead > .actrow{margin:0 0 0 auto}
+.mhead > .actrow + .cap1{margin-top:0}
