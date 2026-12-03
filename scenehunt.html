@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scene Gem hunt</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
+<script src="/watch.js"></script>
+<style>
+/* the same layout as the rating battle: both cards fit the screen */
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button{font:inherit;color:var(--ctl)}
+.main{display:flex;flex-direction:column;height:100svh}
+header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar a{color:var(--acc);text-decoration:none;font-size:14px;white-space:nowrap}
+.src{font-size:12.5px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arena{position:relative;flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 3rem minmax(0,1fr);gap:10px;padding:10px 12px;max-width:1200px;width:100%;margin:0 auto}
+.vs{display:flex;align-items:center;justify-content:center}
+.vs::before{content:"VS";display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;font:800 .8rem/1 system-ui,sans-serif;letter-spacing:.1em;
+  color:var(--acc);background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.vs.held::before{content:"Tap";color:var(--acc-ink);background:var(--acc);border-color:var(--acc);letter-spacing:.02em}
+.card{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;
+  transition:transform .12s ease;animation:in .25s cubic-bezier(.22,1,.36,1) both}
+.card:active{transform:scale(.985)}
+.card.top{border-color:color-mix(in srgb,var(--mark) 55%,var(--line))}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.media{position:relative;flex:1 1 auto;min-height:0;background:#000}
+.media img,.media video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.tagl{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px;z-index:2}
+.nopv{position:absolute;right:8px;top:8px;font-size:11px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.62);color:#fff;z-index:2}
+.cap{flex:none;padding:7px 10px 8px;min-width:0}
+.cap .l1{display:flex;align-items:center;gap:4px;min-width:0}
+.cap .t{flex:1;min-width:0;font-weight:600;color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap .tm{color:var(--meta);font-weight:600}
+.cap .s{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.snd{flex:none;width:30px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer}
+.snd svg{width:18px;height:18px}
+.snd.on{color:var(--acc)}
+.cap .go{flex:none;color:var(--ctl);text-decoration:none;font-size:15px;line-height:1;padding:4px 4px}
+.acts{flex:none;display:flex;gap:8px;align-items:center;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:1200px;width:100%;margin:0 auto}
+.btn{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn[disabled]{opacity:.45;cursor:default}
+.acts .st{flex:1;min-width:0;text-align:center;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{margin:30px 16px;text-align:center;color:var(--sub);line-height:1.6;grid-column:1/-1}
+.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;font-size:13px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:90vw}
+.toast.on{opacity:.95}
+@media (max-width:48rem) and (orientation:portrait){
+  .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0 minmax(0,1fr);gap:8px;padding:8px 10px}
+  .vs{height:0;position:relative;z-index:3}
+}
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){ .arena,.acts{max-width:1680px} }
+</style>
+</head>
+<body>
+<div class="main">
+<header>
+  <div class="bar"><a href="/scenes" id="back">← Back</a><h1>Scene Gem hunt</h1></div>
+  <div class="src" id="src"></div>
+</header>
+<div class="arena" id="arena"><div class="empty">…</div></div>
+<div class="acts" id="acts" hidden><button class="btn" id="undo">Undo</button><span class="st" id="st"></span><button class="btn" id="skip">Skip</button></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+/* Two scene previews: tap the one you like more. The winner stays, the other is let go (no ratings, nothing else
+   changes). Challengers come from the Scenes list as it was filtered when Gem hunt started, leaving out scenes that
+   have markers. Scenes not shown before come first; then the ones shown longest ago. 👍 / 👎 put a scene on
+   Liked / Disliked; sound, seek bar and ↗ are never a vote either. Scenes whose preview can't be played are left out
+   for a week. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{ s=Math.floor(s||0); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); };
+let toastT; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
+const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.ok?r.json():null).catch(()=>null);
+const S={champ:null, ch:null, q:[], qi:0, hist:[], wins:0, j:null, by:{}, sound:null, held:false};
+const pv=id=>`${S.j.stash_url}/scene/${id}/preview${S.j.stream_key?'?apikey='+encodeURIComponent(S.j.stream_key):''}`;
+const shot=id=>`/shot/${encodeURIComponent(id)}.jpg`;
+
+async function start(){
+  let cfg=null; try{ cfg=JSON.parse(localStorage.getItem('mc.shunt')||'null'); }catch(e){}
+  if(!cfg||!cfg.anchor){ $('#arena').innerHTML='<div class="empty">Start from a scene: Scenes → open a scene → <b>Gem hunt</b>.<br>The challengers come from the Scenes list as it is filtered then.</div>'; return; }
+  const [j,h]=await Promise.all([fetch('/api/scenes/state').then(r=>r.json()), fetch('/api/scenes/hunt').then(r=>r.json()).catch(()=>({seen:{},nopreview:{}}))]);
+  S.j=j; for(const s of j.scenes) S.by[s.id]=s;
+  const mk=j.markers||{}, nop=h.nopreview||{}, seen=h.seen||{};
+  if(!S.by[cfg.anchor]){ $('#arena').innerHTML='<div class="empty">That scene is no longer in the scene list.</div>'; return; }
+  const pool=(cfg.pool||[]).filter(id=>id!==cfg.anchor&&S.by[id]&&!(mk[id]||[]).length&&!nop[id]);
+  const fresh=pool.filter(id=>!seen[id]), old=pool.filter(id=>seen[id]).sort((a,b)=>seen[a]-seen[b]);
+  for(let i=fresh.length-1;i>0;i--){ const k=Math.floor(Math.random()*(i+1)); [fresh[i],fresh[k]]=[fresh[k],fresh[i]]; }
+  S.q=[...fresh,...old];
+  $('#src').textContent=[cfg.label||'All scenes',`${pool.length} without markers`,`${fresh.length} new`].join(' · ');
+  S.champ=cfg.anchor; post('/api/scenes/hunt',{seen:[cfg.anchor]});
+  $('#acts').hidden=false; next();
+}
+function next(){
+  if(S.qi>=S.q.length){ S.ch=null; render(); return; }
+  S.ch=S.q[S.qi++]; post('/api/scenes/hunt',{seen:[S.ch]}); render();
+}
+function card(id,side){
+  const s=S.by[id], pf=s.performers||[], top=side==='a';
+  return `<div class="card ${top?'top':''}" data-side="${side}" data-id="${id}">
+    <div class="media"><video data-pv="${id}" src="${pv(id)}" poster="${shot(id)}" muted loop autoplay playsinline preload="auto"></video>
+      <span class="tagl">${top?(S.wins?`Champion · ${S.wins}`:'Starting scene'):'Challenger'}</span></div>
+    <div class="cap"><div class="l1"><span class="t">${esc(s.title||s.file||'Scene '+id)}${s.dur?` <span class="tm">· ${fmt(s.dur)}</span>`:''}</span>
+      <button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button>${wlButtons('s',id)}<a class="go" href="/scenes?open=${encodeURIComponent(id)}" target="_blank" rel="noopener" title="Open the scene details (new tab; not a vote)">↗</a></div>
+      <div class="s">${esc([pf.slice(0,2).join(', ')+(pf.length>2?` +${pf.length-2}`:''),s.studio,s.code,s.date].filter(Boolean).join(' · '))}</div></div></div>`;
+}
+function render(){
+  document.querySelectorAll('#arena video').forEach(v=>{ v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); });
+  $('#arena').innerHTML=S.ch?card(S.champ,'a')+'<div class="vs"></div>'+card(S.ch,'b')
+    :card(S.champ,'a')+'<div class="vs"></div><div class="empty">No more challengers in this list.<br>Go back and change the filter to hunt elsewhere.</div>';
+  $('#st').textContent=`${S.q.length-S.qi} to go${S.wins?` · ${S.wins} win${S.wins>1?'s':''} in a row`:''}`;
+  $('#undo').disabled=!S.hist.length; $('#skip').disabled=!S.ch;
+  document.querySelectorAll('#arena video').forEach(v=>v.onerror=()=>noPreview(v));
+  startVideos(); checkPlaying(); setSound(null); seekBars();
+}
+function noPreview(v){
+  const id=v.dataset.pv; if(!id||!v.isConnected) return;
+  if(id===S.ch){ post('/api/scenes/hunt',{nopreview:id}); toast('No preview for that one: skipped'); next(); return; }
+  const md=v.parentElement; v.replaceWith(Object.assign(document.createElement('img'),{src:shot(id),alt:''}));
+  md.querySelector('.vbar')?.remove(); md.closest('.card')?.querySelector('.snd')?.style.setProperty('visibility','hidden');
+  md.insertAdjacentHTML('beforeend','<span class="nopv">No preview (generate it in Stash)</span>');
+}
+// Sound: one card at a time; turning one on mutes the other (not a vote)
+function setSound(side){
+  document.querySelectorAll('#arena .card').forEach(c=>{ const v=c.querySelector('video'), b=c.querySelector('.snd'), on=c.dataset.side===side&&!!v;
+    if(v){ v.muted=!on; if(on) v.play().catch(()=>{}); }
+    if(b){ b.innerHTML=ic(on?'volume':'volume-off'); b.classList.toggle('on',on); if(!v) b.style.visibility='hidden'; } });
+  S.sound=side;
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('.snd'); if(!b) return;
+  e.stopPropagation(); e.preventDefault(); setSound(b.classList.contains('on')?null:b.dataset.snd); },true);
+// Phones may hold autoplay back (before the first touch, Low Power Mode): then VS turns into "Tap", and that first tap
+// on a card starts both videos instead of voting
+function startVideos(){ document.querySelectorAll('#arena video').forEach(v=>{ if(v.error){ noPreview(v); return; }
+  v.muted=!(S.sound&&v.closest('.card')?.dataset.side===S.sound); v.defaultMuted=true; v.playsInline=true; v.play().catch(()=>{}); }); }
+function checkPlaying(){
+  clearTimeout(S.pt); S.pt=setTimeout(()=>{ setHeld([...document.querySelectorAll('#arena video')].some(v=>v.paused&&!v.error)); },900);
+}
+function setHeld(h){ S.held=h; document.querySelector('#arena .vs')?.classList.toggle('held',h); }
+// see-through seek bar under each video (touching it is never a vote)
+function seekBars(){
+  const f2=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+  document.querySelectorAll('#arena video').forEach(v=>{ const md=v.closest('.media'); if(!md||md.querySelector('.vbar')) return;
+    md.insertAdjacentHTML('beforeend','<div class="vbar"><span class="vt">0:00</span><input type="range" min="0" max="1000" value="0" aria-label="Seek"></div>');
+    const box=md.querySelector('.vbar'), bar=box.querySelector('input'), tl=box.querySelector('.vt'); let drag=false;
+    v.addEventListener('timeupdate',()=>{ if(!drag&&v.duration){ bar.value=Math.round(v.currentTime/v.duration*1000); tl.textContent=f2(v.currentTime); } });
+    bar.addEventListener('input',()=>{ drag=true; box.classList.add('drag'); if(v.duration){ v.currentTime=bar.value/1000*v.duration; tl.textContent=f2(v.currentTime); } });
+    bar.addEventListener('change',()=>{ drag=false; box.classList.remove('drag'); v.play().catch(()=>{}); });
+  });
+}
+addEventListener('touchend',startVideos,{passive:true});
+addEventListener('pageshow',startVideos);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) document.querySelectorAll('#arena video').forEach(v=>v.pause()); else startVideos(); });
+function vote(topWins){
+  if(!S.ch) return;
+  S.hist.push({champ:S.champ, ch:S.ch, qi:S.qi, wins:S.wins});
+  if(topWins) S.wins++; else { S.champ=S.ch; S.wins=1; }
+  next();
+}
+$('#arena').addEventListener('click',e=>{
+  if(e.target.closest('a,button,.vbar')) return;
+  const c=e.target.closest('.card'); if(!c) return;
+  if(S.held){ startVideos(); setHeld(false); checkPlaying(); return; }   // this tap starts the videos; it is not a vote
+  if(S.ch) vote(c.dataset.side==='a');
+});
+$('#skip').onclick=()=>{ if(!S.ch) return; S.hist.push({champ:S.champ, ch:S.ch, qi:S.qi, wins:S.wins}); next(); };
+$('#undo').onclick=()=>{ const h=S.hist.pop(); if(!h) return; Object.assign(S,{champ:h.champ, ch:h.ch, qi:h.qi, wins:h.wins}); render(); };
+addEventListener('keydown',e=>{ if(e.target.closest&&e.target.closest('input,select,textarea')) return;
+  if(e.key==='ArrowUp'||e.key==='ArrowLeft'||e.key==='1'){ vote(true); e.preventDefault(); }
+  else if(e.key==='ArrowDown'||e.key==='ArrowRight'||e.key==='2'){ vote(false); e.preventDefault(); }
+  else if(e.key===' '){ $('#skip').click(); e.preventDefault(); }
+  else if(e.key==='Backspace'){ $('#undo').click(); e.preventDefault(); } });
+start();
+</script>
+<script>/* ← Back: to the screen this came from (Scenes when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>
+</body>
+</html>

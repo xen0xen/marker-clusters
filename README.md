@@ -299,7 +299,13 @@ A grid of whole scenes. Open it with the film icon at the top of the main page (
 - Filter by text (title, studio code, studio, performers, scene tags, file name, and the tags of the scene's markers), performer group, Show (with / without markers, rated, organized) and Custom cluster (scenes with a marker in it).
 - Sort by release date, updated date, date added, title, rating, marker count, best marker rating, marker losses, length, plays or O count.
 - Tap a scene for details: Stash, player, sprite frames, performers and tags (tap to filter), dates, and its markers. A marker opens its details on the main page; **Wall ↗** lists only that scene's markers there.
+- In scene details, tap the picture to play the scene's preview (Stash's short video); the speaker turns its sound on; ‹ › step through the list as filtered and sorted.
+- **Gem hunt** (scene details): the scene's preview against others from the list as filtered now, leaving out scenes that have markers. The one you tap stays, the other is let go; nothing is rated. Scenes not shown before come first, then the ones shown longest ago (`cache/scene_hunt.json`); scenes whose preview can't be played are skipped for a week. Useful for looking through scenes that have no markers yet, e.g. filtered by a performer group made in Performers → Custom (Scenes 1 to 1, Select all, Save).
 - Screenshots are shrunk to 480 px and kept in `cache/shots/`.
+
+## Liked / Disliked
+
+👍 Liked (worth coming back to) and 👎 Disliked (not wanted, to clear out later) for markers and scenes: next to the sound button in marker details and the battles, under the picture in scene details, and in Scene Gem hunt. One of the two per item; tap the lit one to take it off (e.g. in the details once checked). Never a vote. The thumbs-up icon at the top of the main page lists them in two tabs; ↗ opens the details. Saved in `cache/likes.json`.
 - A list fetched by an older version has no updated date, code or tags; press Refresh once.
 
 ## Performers

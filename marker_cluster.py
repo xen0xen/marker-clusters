@@ -1641,6 +1641,69 @@ class App:
 
         threading.Thread(target=work, daemon=True, name="perf-refresh").start()
 
+    # ── Liked / Disliked: markers ("m") and scenes ("s") to come back to; ↗ opens their details.
+    #    v = "up" (👍 worth coming back to) or "down" (👎 not wanted: to clear out later) ──
+    def _watch(self):
+        if not hasattr(self, "_wl"):
+            self._wl = read_json(self.cache.root / "likes.json", {"items": []})
+            self._wl_lock = threading.Lock()
+        return self._wl
+
+    def watch_state(self):
+        wl = self._watch()
+        import sprites as sp
+        from collections import defaultdict
+        by_id = {m["id"]: m for m in self.markers}
+        stitle = {str(x["id"]): x.get("title") or os.path.basename(x.get("file") or "") or "" for x in
+                  read_json(sp.root(self.cache.root) / "scenes.json", {}).get("scenes", [])}
+        mk_of = defaultdict(int)
+        for m in self.markers:
+            if not m.get("deleted"):
+                mk_of[str(m["scene_id"])] += 1
+        out = []
+        for it in wl["items"]:
+            e = {"v": "up", **it}
+            if it["k"] == "m":
+                m = by_id.get(it["id"])
+                if m:
+                    e.update(t=m.get("title") or m.get("primary_tag") or "", sc=str(m["scene_id"]), s=m.get("seconds", 0),
+                             r=self.meta.get(it["id"], {}).get("rating"), d=bool(m.get("deleted")),
+                             st=stitle.get(str(m["scene_id"]), ""))
+                else:
+                    e["gone"] = True
+            else:
+                e.update(t=stitle.get(it["id"], ""), mk=mk_of.get(it["id"], 0))
+            out.append(e)
+        return {"items": out, "tv": self.thumb_ver()}
+
+    def watch_set(self, k, iid, v):
+        if k not in ("m", "s") or not iid or v not in ("up", "down", None):
+            raise ValueError("bad item")
+        wl = self._watch()
+        with self._wl_lock:
+            wl["items"] = [x for x in wl["items"] if not (x["k"] == k and x["id"] == iid)]
+            if v:
+                wl["items"].insert(0, {"k": k, "id": iid, "v": v, "added": time.strftime("%Y-%m-%d %H:%M")})
+            write_json(self.cache.root / "likes.json", wl)
+        return {"ok": True, "v": v, "n": len(wl["items"])}
+
+    # ── Scene Gem hunt: when each scene was last shown (unseen ones are drawn first), scenes without a preview ──
+    def shunt(self, seen=None, nopreview=None):
+        p = self.cache.root / "scene_hunt.json"
+        lock = self.__dict__.setdefault("_sh_lock", threading.Lock())
+        with lock:
+            d = read_json(p, {"seen": {}, "nopreview": {}})
+            now = int(time.time())
+            if seen or nopreview:
+                for x in seen or []:
+                    d["seen"][x] = now
+                if nopreview:
+                    d["nopreview"][str(nopreview)] = now
+                write_json(p, d)
+            # a missing preview is checked again after a week (it may have been generated since)
+            d["nopreview"] = {k: v for k, v in d["nopreview"].items() if now - v < 7 * 86400}
+            return d
+
     def tagq(self):
         if not hasattr(self, "_tq"):
             p = self.cache.root / "tag_pending.json"
@@ -2635,7 +2698,7 @@ def make_handler(app: App):
 
         def send(self, code, body: bytes, ctype="application/json; charset=utf-8", cache=False):
             if ctype.startswith("text/html"):   # a new theme / icons file → browsers fetch it again
-                for name, attr in (("theme.css", b'href="/theme.css"'), ("icons.js", b'src="/icons.js"')):
+                for name, attr in (("theme.css", b'href="/theme.css"'), ("icons.js", b'src="/icons.js"'), ("watch.js", b'src="/watch.js"')):
                     if attr in body:
                         tf = HERE / name
                         body = body.replace(attr, attr[:-1] + b'?v=%d"' % (int(tf.stat().st_mtime) if tf.exists() else 0), 1)
@@ -2919,8 +2982,9 @@ def make_handler(app: App):
                                        "fetched": data.get("fetched"), "status": st, "frames": frames, "speed": speed,
                                        "model": app.cache.model, "pretrained": app.cache.pretrained,
                                        "job": app.sprite_job.status(), "stash_url": public, "stream_key": app.args.api_key or ""})
-            if path in ("/combos", "/combos.html") and (HERE / "combos.html").exists():
-                return self.send(200, (HERE / "combos.html").read_bytes(), "text/html; charset=utf-8")
+            for pg_ in ("likes", "scenehunt"):   # Liked / Disliked, Scene Gem hunt
+                if path in ("/" + pg_, f"/{pg_}.html") and (HERE / f"{pg_}.html").exists():
+                    return self.send(200, (HERE / f"{pg_}.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/find", "/find.html") and (HERE / "find.html").exists():
                 return self.send(200, (HERE / "find.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/help", "/help.html") and (HERE / "help.html").exists():
@@ -2930,6 +2994,8 @@ def make_handler(app: App):
                     return f"/help_img/{mo.group(1)}?v={int(f.stat().st_mtime) if f.exists() else 0}\""
                 page = _re.sub(r'/help_img/([A-Za-z0-9_.-]+\.jpg)"', _ver, (HERE / "help.html").read_text(encoding="utf-8"))
                 return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            if path == "/watch.js" and (HERE / "watch.js").exists():   # the 👍 / 👎 (Liked / Disliked) buttons every page shares
+                return self.send(200, (HERE / "watch.js").read_bytes(), "text/javascript; charset=utf-8")
             if path == "/icons.js" and (HERE / "icons.js").exists():   # the bundled line icons
                 return self.send(200, (HERE / "icons.js").read_bytes(), "text/javascript; charset=utf-8")
             if path == "/theme.css" and (HERE / "theme.css").exists():   # the colors every page shares
@@ -3000,6 +3066,10 @@ def make_handler(app: App):
                 return self.send(200, (HERE / "scenes.html").read_bytes(), "text/html; charset=utf-8")
             if path == "/api/scenes/state":
                 return self.json(200, app.scenes_state())
+            if path == "/api/watch":   # Liked / Disliked: markers and scenes to come back to
+                return self.json(200, app.watch_state())
+            if path == "/api/scenes/hunt":   # Scene Gem hunt: when each scene was last shown, and scenes with no preview
+                return self.json(200, app.shunt())
             if path.startswith("/shot/"):   # scene screenshot, small
                 sid = os.path.basename(path).rsplit(".", 1)[0]
                 data = app.scene_shot(sid)
@@ -3628,34 +3698,6 @@ def make_handler(app: App):
                     st["sets"].append(cur)
                 write_json(app.sets_path, st)
                 return self.json(200, {"set": cur, "sets": st["sets"]})
-            if path == "/api/combos":   # Tag combos (test): tag pairs / triples liked more together (combos.py)
-                import combos as cb
-                app.reload_if_changed()
-                hid, ign = app.hidden(), {str(x) for x in app.ignored}
-                live = [m for m in app.markers if not m.get("deleted") and m["id"] not in hid]
-                ratings = {m["id"]: app.meta[m["id"]]["rating"] for m in live
-                           if app.meta.get(m["id"], {}).get("rating") is not None}
-                names = {}
-                for m in live:
-                    for x in (m.get("tags") or []) + (m.get("scene_tags") or []):
-                        names[str(x["id"])] = x["name"]
-                mtags_of = lambda m: set(app.tags_now(m)) - ign
-                stags_of = lambda m: {str(x["id"]) for x in m.get("scene_tags") or []} - ign
-                pnames = {p["id"]: p["name"] for p in app.all_performers()}
-                perfs_of = lambda m: [str(x.get("id")) for x in app.eff_perfs(m)]
-                try:
-                    t = time.time()
-                    res = cb.analyse(live, ratings, mtags_of, stags_of, perfs_of, names,
-                                     a=int(data.get("a", 2)), b=int(data.get("b", 0)),
-                                     min_n=max(2, int(data.get("min_n", 5))), min_perf=max(1, int(data.get("min_perf", 3))),
-                                     sort=data.get("sort") if data.get("sort") in ("lift", "mean", "n") else "lift")
-                    res["sec"] = round(time.time() - t, 2)
-                except Exception as e:
-                    return self.json(400, {"error": str(e)})
-                for x in res["combos"]:
-                    x["top_perf"] = [[pnames.get(p, p), k] for p, k in x["top_perf"]]
-                res["tv"] = app.thumb_ver()
-                return self.json(200, res)
             if path == "/api/recommend":   # Custom → Recommended: unrated markers predicted from the rated ones (recommend.py)
                 import recommend as rec
                 app.reload_if_changed()
@@ -3689,6 +3731,10 @@ def make_handler(app: App):
                     return self.json(500, {"error": f"Recommendation failed: {e}"})
                 k = int(data.get("k", 60))
                 return self.json(200, {"results": res[:k], "total": len(res), "check": check})
+            if path == "/api/watch":   # {k: "m" | "s", id, v: "up" | "down" | null (off)}
+                return self.json(200, app.watch_set(str(data.get("k")), str(data.get("id")), data.get("v")))
+            if path == "/api/scenes/hunt":   # {seen: [scene ids]} / {nopreview: scene id}
+                return self.json(200, app.shunt(seen=[str(x) for x in data.get("seen") or []], nopreview=data.get("nopreview")))
             if path == "/api/hidden":   # the special Custom cluster "Hidden": {ids, hide: true/false}
                 cur = [str(x) for x in app.sets.get("hidden", [])]
                 ids = [str(x) for x in (data.get("ids") or [])]

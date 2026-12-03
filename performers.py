@@ -33,7 +33,7 @@ VIEWS = ("tags", "mtags", "studios", "look", "text")   # tags = scene tags, mtag
 # True brings it back (the page shows it again when it has data).
 LOOK_ON = False
 GROUP_COVERAGE = 0.3   # Groups only: how much pairs with few shared views are discounted (0 = not at all)
-GROUPS_FORMAT = 1      # saved Groups results of another format are not used
+GROUPS_FORMAT = 2      # saved Groups results of another format are not used
 GROUPS_KEEP = 8        # saved maps / results kept in cache/performers/groups
 # look_sprites: share of Look given to sprites (the rest goes to markers)
 DEFAULT_WEIGHTS = {"tags": 1.0, "mtags": 1.0, "studios": 0.5, "look": 1.0, "text": 0.5, "look_sprites": 0.5}
@@ -446,8 +446,10 @@ class PerfIndex:
                 avg = S[mem].mean(axis=0)
                 avg[mem] = -np.inf
                 near = [int(x) for x in np.argsort(-avg)[:5] if np.isfinite(avg[x]) and avg[x] > 0]
+                sub = S[np.ix_(mem, mem)]   # tightness: mean closeness between members (higher = more alike)
+                tight = float((sub.sum() - np.trace(sub)) / max(1, len(mem) * (len(mem) - 1)))
                 out.append({"members": [self.ids[rows[r]] for r in sorted(mem, key=lambda r: -self.scene_count[rows[r]])],
-                            "near": [self.ids[rows[r]] for r in near]})
+                            "near": [self.ids[rows[r]] for r in near], "tight": round(tight, 3)})
             out.sort(key=lambda g: -len(g["members"]))
             T["near"] = round(time.time() - t, 2)
             res = {"groups": out, "unclustered": int((lab == -1).sum()), "N": len(rows)}

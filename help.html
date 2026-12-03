@@ -52,7 +52,7 @@ ol.steps>li{margin:8px 0}
 <li><a href="#flow">How it works</a></li>
 <li><a href="#install">Install and first run</a></li>
 <li><a href="#screens">Screens, item by item</a>
-  <span class="mut">— <a href="#s-auto">Auto</a> / <a href="#s-sheet">Marker details</a> / <a href="#s-local">Rating and performers</a> / <a href="#s-battle">Rating battle</a> / <a href="#s-list">Wall</a> / <a href="#s-custom">Custom</a> / <a href="#s-tags">Tags</a> / <a href="#s-settings">Settings</a> / <a href="#s-auto-up">Automation</a> / <a href="#s-pairing">Missing tags</a> / <a href="#s-sprites">Sprite search prep</a> / <a href="#s-scenes">Scenes</a> / <a href="#s-scene">Sprite</a> / <a href="#s-find">Sprite search</a> / <a href="#s-perf">Performers</a> / <a href="#s-text">Semantic search prep</a></span></li>
+  <span class="mut">— <a href="#s-auto">Auto</a> / <a href="#s-sheet">Marker details</a> / <a href="#s-local">Rating and performers</a> / <a href="#s-battle">Rating battle</a> / <a href="#s-list">Wall</a> / <a href="#s-custom">Custom</a> / <a href="#s-tags">Tags</a> / <a href="#s-settings">Settings</a> / <a href="#s-auto-up">Automation</a> / <a href="#s-pairing">Missing tags</a> / <a href="#s-sprites">Sprite search prep</a> / <a href="#s-scenes">Scenes</a> / <a href="#s-likes">Liked / Disliked</a> / <a href="#s-scene">Sprite</a> / <a href="#s-find">Sprite search</a> / <a href="#s-perf">Performers</a> / <a href="#s-text">Semantic search prep</a></span></li>
 <li><a href="#terms">Terms</a></li>
 <li><a href="#trouble">Troubleshooting</a></li>
 </ol></div>
@@ -428,8 +428,17 @@ ol.steps>li{margin:8px 0}
 <li><b>Sort</b>: release date, updated date, date added, title, rating, marker count, best marker rating, marker losses (the sum of its markers' losses), length, plays, O count.</li>
 <li>Tiles show the marker count (◆), the Stash rating (★) and the length.</li>
 <li><b>Tap a scene</b> for its details: Stash ↗, your player, ▦ Sprite, performers and tags (tap to filter), dates, and the scene's markers. Tap a marker for its details, or <b>Wall ↗</b> to list only this scene's markers there (the chip <b>Scene: … ×</b> goes back to all).</li>
+<li>In the details, <b>tap the picture</b> to play the scene's preview (Stash's short video; tap again to pause); the speaker next to 👍 👎 turns its sound on. <b>‹ ›</b> on the picture step through the list as filtered and sorted. Scenes whose preview hasn't been generated in Stash keep the picture.</li>
+<li><span class="b">Gem hunt</span> (in the details): the scene's preview against others from the list <i>as filtered now</i>, leaving out scenes that have markers. Tap the one you like more: it stays, the other is let go. Nothing is rated or changed; it is a quick way to look through scenes that have no markers yet. Scenes not shown before come first, then the ones shown longest ago. <span class="b">Skip</span> draws another, <span class="b">Undo</span> steps back. Scenes whose preview can't be played are skipped (and left out for a week). Example: in Performers → Custom, filter Scenes 1 to 1, Select all and Save; filter the Scenes page by that group and start Gem hunt there.</li>
 <li>Filters and sort are remembered on this device.</li>
 </ul></div>
+
+<h3 id="s-likes">Liked / Disliked</h3>
+<ul>
+<li>👍 (Liked: worth coming back to) and 👎 (Disliked: not wanted, to clear out later) sit next to the sound button in marker details and the battles, under the picture in scene details, and in Scene Gem hunt. One of the two per marker or scene; tap the lit one to take it off. They are never a vote.</li>
+<li>The thumbs-up icon at the top of the main page lists them, in two tabs (Liked / Disliked), markers and scenes together or apart. ↗ opens the marker or scene details: tap the lit thumb there to take it off once checked.</li>
+<li>A liked marker shows its rating once rated; a scene shows how many markers it has now. Saved on the PC in <code>cache/likes.json</code>.</li>
+</ul>
 
 <h3 id="s-scene">Sprite</h3>
 <div class="shot"><img src="/help_img/scene.jpg" alt="Sprite" loading="lazy">

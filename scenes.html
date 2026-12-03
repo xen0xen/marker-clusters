@@ -6,6 +6,7 @@
 <title>Scenes</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
@@ -64,6 +65,19 @@ select.on{border-color:var(--acc);color:var(--acc)}
 .plist a{background:var(--chip);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;text-decoration:none}
 .sheet .hero{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block;background:var(--chip)}
 .sheet h3{margin:10px 0 2px;font-size:16px;line-height:1.35}
+.ttl{display:flex;align-items:flex-start;gap:6px}.ttl h3{flex:1;min-width:0}
+.wls{display:flex;gap:2px;margin-top:6px}
+.herowrap{position:relative}
+.pvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:52px;border:0;border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2;padding:0}
+.pvnav.l{left:6px}.pvnav.r{right:6px}.pvnav:disabled{opacity:.2;cursor:default}
+.pvpos{position:absolute;top:8px;left:8px;font-size:11px;color:#fff;background:rgba(0,0,0,.35);padding:2px 7px;border-radius:9px;z-index:2;pointer-events:none}
+.spk{flex:none;width:30px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer}
+.spk svg{width:18px;height:18px}.spk.on{color:var(--acc)}
+.herobox{position:relative;cursor:pointer}.herobox .play{position:absolute;left:10px;bottom:10px;width:34px;height:34px;border-radius:50%;
+  background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;pointer-events:none}.herobox .play svg{width:16px;height:16px}
+.herobox video{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block;background:#000}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:9px 14px;font-size:13px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:90vw}
+.toast.on{opacity:.95}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .chip{border:0;background:var(--chip);border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer}
 .chips.tg .chip{background:transparent;outline:1px solid var(--line);color:var(--sub)}
@@ -128,6 +142,7 @@ select.on{border-color:var(--acc);color:var(--acc)}
   <div class="grid" id="grid"></div>
   <div class="pager" id="pager"></div>
 </main>
+<div class="toast" id="toast"></div>
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"></div>
 <script>
@@ -242,6 +257,7 @@ function render(keep){
 /* ── Details ── */
 function openSheet(id){
   const j=S.j, s=j.scenes.find(x=>x.id===id); if(!s) return;
+  document.querySelectorAll('#sheet video').forEach(v=>{ v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); });   // the previous scene's preview
   S.open=id;
   const stream=`${j.stash_url}/scene/${id}/stream${j.stream_key?'?apikey='+encodeURIComponent(j.stream_key):''}`;
   const pl=j.player||{}, one=pl.mode==='one'&&PLAYERS[pl.id];
@@ -252,11 +268,11 @@ function openSheet(id){
     ['Length',s.dur?fmt(s.dur):''],['Rating',s.rating!=null?'★'+s.rating:''],
     ['Plays',j.has_play&&s.plays!=null?String(s.plays):''],['Last played',(s.last||'').replace('T',' ').slice(0,16)],
     ['O count',s.o?String(s.o):''],['Organized',s.organized?'Yes':''],['File',s.file]].filter(x=>x[1]);
-  $('#sheet').innerHTML=`<div class="sheettop">${playBtn}<a class="ibtn" href="/scene?id=${encodeURIComponent(id)}" title="All sprite frames of this scene">${ib('layout-grid','Sprite')}</a><a class="ibtn" href="${j.stash_url}/scenes/${id}" target="_blank" rel="noopener" title="Open in Stash">${ib('external-link','Stash')}</a>
+  $('#sheet').innerHTML=`<div class="sheettop">${playBtn}<a class="ibtn" href="/scene?id=${encodeURIComponent(id)}" title="All sprite frames of this scene">${ib('layout-grid','Sprite')}</a><button class="ibtn" id="huntGo" title="Scene Gem hunt: this scene's preview against others from the list as filtered now (scenes without markers)">${ib('diamond','Gem hunt')}</button><a class="ibtn" href="${j.stash_url}/scenes/${id}" target="_blank" rel="noopener" title="Open in Stash">${ib('external-link','Stash')}</a>
       <span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">×</button></div>
     <div class="plist" id="plist" style="display:none">${Object.values(PLAYERS).map(p=>`<a href="${esc(p.url(stream,id))}">${p.name}</a>`).join('')}</div>
-    <img class="hero" src="${shot(s)}" alt="">
-    <h3>${esc(s.title||s.file||'Scene '+id)}</h3>
+    <div class="herowrap"><div class="herobox" id="hero" data-s="${id}" title="Tap to play the preview"><img class="hero" src="${shot(s)}" alt=""><span class="play">${ic('player-play')}</span></div>${stepNav(id)}</div>
+    <div class="ttl"><h3>${esc(s.title||s.file||'Scene '+id)}</h3><span class="wls"><button class="spk" id="spk" aria-label="Sound" title="Sound of the preview on / off">${ic('volume-off')}</button>${wlButtons('s',id)}</span></div>
     <div class="muted">${esc([s.code,s.studio,s.date].filter(Boolean).join(' · '))}</div>
     ${(s.performers||[]).length?`<div class="chips"><span class="lab">Performers</span>${s.performers.map(n=>`<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
     ${(s.tags||[]).length?`<div class="chips tg"><span class="lab">Tags</span>${s.tags.map(n=>`<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
@@ -267,9 +283,40 @@ function openSheet(id){
   $('#sheet').scrollTop=0;
   $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on');
 }
-function closeSheet(){ $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); S.open=null; }
+/* Cover → the scene's preview (Stash's short video); back to the cover if there is none */
+function previewUrl(id){ const j=S.j; return `${j.stash_url}/scene/${id}/preview${j.stream_key?'?apikey='+encodeURIComponent(j.stream_key):''}`; }
+/* ‹ › over the picture: the scenes of the list as filtered and sorted now */
+function stepNav(id){
+  const L=(S.list||[]).map(x=>x.id), i=L.indexOf(id), n=L.length; if(n<2||i<0) return '';
+  return `<button class="pvnav l" data-step="-1" aria-label="Previous scene" ${i<=0?'disabled':''}>‹</button><button class="pvnav r" data-step="1" aria-label="Next scene" ${i>=n-1?'disabled':''}>›</button><span class="pvpos">${i+1} / ${n}</span>`;
+}
+function setSpk(on){ const b=$('#spk'); if(!b) return; b.innerHTML=ic(on?'volume':'volume-off'); b.classList.toggle('on',on); }
+function soundHero(){   // speaker: starts the preview if needed, then sound on / off
+  const box=$('#hero'); if(!box) return; let v=box.querySelector('video');
+  if(!v){ playHero(box); v=box.querySelector('video'); if(!v) return; v.muted=false; setSpk(true); return; }
+  v.muted=!v.muted; if(!v.muted) v.play().catch(()=>{}); setSpk(!v.muted);
+}
+function playHero(box){
+  if(box.querySelector('video')){ const v=box.querySelector('video'); v.paused?v.play().catch(()=>{}):v.pause(); return; }
+  const img=box.querySelector('img'), v=document.createElement('video');
+  Object.assign(v,{src:previewUrl(box.dataset.s),autoplay:true,loop:true,muted:true,playsInline:true}); v.setAttribute('playsinline','');
+  v.onerror=()=>{ v.remove(); setSpk(false); img.style.display=''; box.querySelector('.play').style.display=''; toast('No preview for this scene (generate it in Stash)'); };
+  img.style.display='none'; box.querySelector('.play').style.display='none'; box.prepend(v); v.play().catch(()=>{});
+}
+let toastT; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
+/* Scene Gem hunt: the list as filtered now goes along (in this browser) */
+function startHunt(){
+  try{ localStorage.setItem('mc.shunt',JSON.stringify({anchor:S.open, pool:(S.list||[]).map(x=>x.id),
+    label:[$('#ps').selectedOptions[0]?.text, $('#set').value?$('#set').selectedOptions[0]?.text:'', $('#show').value&&$('#show').value!=='all'?$('#show').selectedOptions[0]?.text:'', $('#q').value].filter(x=>x&&!/^All /.test(x)).join(' · ')})); }catch(e){}
+  location.href='/scenehunt';
+}
+function closeSheet(){ document.querySelectorAll('#sheet video').forEach(v=>{ v.pause(); v.removeAttribute('src'); v.load(); }); $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); S.open=null; }
 
 document.addEventListener('click',e=>{
+  const hb=e.target.closest('#hero'); if(hb){ playHero(hb); return; }
+  if(e.target.closest('#spk')){ soundHero(); return; }
+  const st=e.target.closest('[data-step]'); if(st&&!st.disabled){ const L=(S.list||[]).map(x=>x.id), id=L[L.indexOf(S.open)+Number(st.dataset.step)]; if(id) openSheet(id); return; }
+  if(e.target.closest('#huntGo')){ startHunt(); return; }
   if(e.target.closest('#playChoose')){ const p=$('#plist'); p.style.display=p.style.display==='none'?'':'none'; return; }
   if(e.target.closest('#closeSheet')||e.target.id==='sheetBg'){ closeSheet(); return; }
   const c=e.target.closest('[data-q]'); if(c){ $('#q').value=c.dataset.q; MEM.set('q',c.dataset.q); closeSheet(); render(); scrollTo(0,0); return; }

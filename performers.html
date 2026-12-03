@@ -40,6 +40,10 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
 .pc .x{font-size:11px;color:var(--acc);padding:0 7px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
 .grp{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:12px}
 .grp h3{font-size:14px;margin:0 0 8px}
+.grp .pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:10px 0 2px}
+#groups>.pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:6px 0 12px}
+.gmore{display:flex;gap:8px;justify-content:center;margin-top:8px}
+.grp .more{display:block;margin:8px auto 0}
 .near{margin-top:8px;font-size:12px;color:var(--sub)}
 .near button{border:0;background:var(--chip);border-radius:999px;padding:3px 9px;font-size:12px;margin:2px 4px 0 0}
 .empty{text-align:center;color:var(--sub);padding:30px 0}
@@ -158,8 +162,9 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
       <span class="muted">Min scenes</span>
       <select id="gscenes"><option>1</option><option selected>2</option><option>3</option><option>5</option></select>
       <button class="btn pri" id="grun">Group</button>
+      <span class="muted">Sort</span>
+      <select id="gsort"><option value="size">Largest</option><option value="tight">Tightest</option><option value="rating">Best rated</option></select>
     </div>
-    <div class="muted" style="margin-bottom:4px"><a href="/combos" style="color:var(--acc);text-decoration:none">Tag combos (test) →</a> tag pairs and triples you rate higher together</div>
     <div class="muted" id="ginfo" style="margin-bottom:8px">Each “Compare by” gives a different grouping, so the same performer can belong to several groups.</div>
     <div id="groups"></div>
   </section>
@@ -183,8 +188,19 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
       <div class="seg" id="pMatch"><button data-m="mean" class="on">Average</button><button data-m="max">Any</button></div>
       <label class="chk"><input type="checkbox" id="pUnr"> Unrated only</label>
     </div>
-    <p class="muted" style="margin:-4px 0 8px">Suggestions · tap ○ to add</p>
+    <div class="tools">
+      <span class="muted">Scenes</span>
+      <select id="pSmin" aria-label="Scenes at least"><option value="0">any</option><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option><option>20</option></select>
+      <span class="muted">to</span>
+      <select id="pSmax" aria-label="Scenes at most"><option value="0">any</option><option>1</option><option>2</option><option>3</option><option>5</option><option>10</option><option>20</option><option>50</option></select>
+      <span style="flex:1"></span>
+      <button class="btn" id="pAll">Select all</button>
+      <button class="btn" id="pClear">Clear members</button>
+    </div>
+    <p class="muted" id="pLab" style="margin:-4px 0 8px">Suggestions · tap ○ to add</p>
+    <div class="pager" id="pPagerTop"></div>
     <div class="grid" id="pSug"></div>
+    <div class="pager" id="pPager"></div>
     <button class="upd" id="pUpd"></button>
   </section>
 </main>
@@ -195,7 +211,7 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
 const $=s=>document.querySelector(s);
 let ALL_VIEWS=['tags','mtags','studios','look','text'];   // Look is left out while the server has it off
 const VIEW_NAMES={mix:'Mix',tags:'Scene tags',mtags:'Marker tags',studios:'Studios',look:'Look',text:'Text'};
-const ABBR={tags:'Tg',studios:'St',look:'Lk',text:'Tx'};
+const ABBR={tags:'Tg',mtags:'Mt',studios:'St',look:'Lk',text:'Tx'};
 const S={perfs:[],byId:{},views:[],weights:{},by:'mix',filt:'all',shown:0,rows:[],stash:'',key:'',stack:[],unratedOnly:false,
   sets:[],cg:{members:[],excluded:[],seen:[],setId:null},cMatch:'mean',cRes:[],picked:new Set()};
 function toast(m){ const msg=m, t=$('#toast'); t.textContent=m; t.dataset.kind=/(could ?n.t|couldn|failed|refused|error|not saved|restart)/i.test(msg)?'bad':'done'; t.classList.add('on'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('on'),1800); }
@@ -238,7 +254,7 @@ function refreshCurrent(){
 /* Remember filters, sort, "Compare by" and the open tab on this device (restored after a reload) */
 const MEM={k:'mc.performers', all(){ try{ return JSON.parse(localStorage.getItem(this.k)||'{}'); }catch(e){ return {}; } },
   set(n,v){ try{ const o=this.all(); o[n]=v; localStorage.setItem(this.k,JSON.stringify(o)); }catch(e){} }};
-const MEM_IDS=['q','sort','minr','gsize','gscenes'];
+const MEM_IDS=['q','sort','minr','gsize','gscenes','gsort','pSmin','pSmax'];
 { const mem=MEM.all();
   for(const id of MEM_IDS) if(mem[id]!=null&&$('#'+id)){ const el=$('#'+id); if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===mem[id])) el.value=mem[id]; }
   if(mem.by) S.by=mem.by;
@@ -337,19 +353,56 @@ async function runDiscover(){
   }catch(e){ if(isOld('disc',n)) return; g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
   g.classList.remove('busy');
 }
+/* Groups: 10 groups a page; each shows 9 members, "+9 more", or all of them in pages of 36 (like Auto) */
+const G_PAGE=10, G_FIRST=9, G_IN=36;
+function groupRating(g){ const r=g.members.map(id=>S.byId[id]?.rating).filter(x=>x!=null); return r.length?r.reduce((a,b)=>a+b,0)/r.length:-1; }
+function renderGroups(){
+  const box=$('#groups'), all=(S.lastGroups||[]).map((g,i)=>({g,i})), srt=$('#gsort').value;
+  if(srt==='tight') all.sort((a,b)=>(b.g.tight??0)-(a.g.tight??0));
+  else if(srt==='rating') all.sort((a,b)=>groupRating(b.g)-groupRating(a.g));
+  const pages=Math.max(1,Math.ceil(all.length/G_PAGE)); S.gPage=Math.min(S.gPage||0,pages-1);
+  const pager=pages>1?`<div class="pager"><button class="btn" data-gpg="${S.gPage-1}" ${S.gPage?'':'disabled'}>‹ Prev</button>
+    <select data-gpgsel="1">${Array.from({length:pages},(_,k)=>`<option value="${k}" ${k===S.gPage?'selected':''}>${k+1}</option>`).join('')}</select><span class="muted">of ${pages}</span>
+    <button class="btn" data-gpg="${S.gPage+1}" ${S.gPage<pages-1?'':'disabled'}>Next ›</button></div>`:'';
+  const items=all.slice(S.gPage*G_PAGE,(S.gPage+1)*G_PAGE).map(({g,i},k)=>{
+    const st=S.gShow[i]||{n:G_FIRST}, N=g.members.length;
+    let list, ctl='';
+    if(st.all){ const ip=Math.max(1,Math.ceil(N/G_IN)), p=Math.min(st.p||0,ip-1); list=g.members.slice(p*G_IN,(p+1)*G_IN);
+      ctl=(ip>1?`<div class="pager"><button class="btn" data-gin="${i}:${p-1}" ${p?'':'disabled'}>‹ Prev</button><span class="muted">${p+1} / ${ip}</span><button class="btn" data-gin="${i}:${p+1}" ${p<ip-1?'':'disabled'}>Next ›</button></div>`:'')
+        +`<button class="btn more" data-gless="${i}">Show less</button>`; }
+    else { list=g.members.slice(0,st.n);
+      ctl=N>st.n?`<div class="gmore"><button class="btn" data-gadd="${i}">+${Math.min(G_FIRST,N-st.n)} more</button><button class="btn" data-gall="${i}">Show all (${N})</button></div>`:''; }
+    const r=groupRating(g);
+    return `<div class="grp" id="grp-${i}"><h3 style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1">Group ${S.gPage*G_PAGE+k+1} · ${N}
+        <span class="muted" style="font-weight:400">· tight ${g.tight!=null?g.tight.toFixed(2):'–'}${r>=0?` · ${stars(r)} avg`:''}</span></span>
+      <button class="btn" data-usegrp="${i}" title="Save these performers as a filter for Markers and Sprite search">Use as filter</button>
+      <button class="btn" data-editgrp="${i}" title="Open as a custom group to edit">Edit</button></h3>
+      <div class="grid">${list.map(id=>card(S.byId[id])).join('')}</div>${ctl}
+      ${g.near.length?`<div class="near">Also close: ${g.near.map(id=>`<button data-p="${id}">${esc(S.byId[id]?.name||id)}</button>`).join('')}</div>`:''}</div>`;
+  }).join('');
+  box.innerHTML=all.length?pager+items+pager:'<div class="empty">No groups. Try a smaller Min size.</div>';
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-gpg],[data-gadd],[data-gall],[data-gless],[data-gin]'); if(!t||t.disabled) return;
+  if(t.dataset.gpg!=null){ S.gPage=+t.dataset.gpg; renderGroups(); $('#groups').scrollIntoView({block:'start'}); return; }
+  const i=+(t.dataset.gadd??t.dataset.gall??t.dataset.gless??t.dataset.gin.split(':')[0]);
+  const st=S.gShow[i]||{n:G_FIRST};
+  if(t.dataset.gadd!=null) S.gShow[i]={n:st.n+G_FIRST};
+  else if(t.dataset.gall!=null) S.gShow[i]={all:true,p:0};
+  else if(t.dataset.gless!=null) S.gShow[i]={n:G_FIRST};
+  else S.gShow[i]={all:true,p:+t.dataset.gin.split(':')[1]};
+  renderGroups();
+  if(t.dataset.gless!=null||t.dataset.gin!=null){ const el=document.getElementById('grp-'+i); if(el&&el.getBoundingClientRect().top<0) el.scrollIntoView({block:'start'}); }
+});
+document.addEventListener('change',e=>{ if(e.target.dataset&&e.target.dataset.gpgsel){ S.gPage=+e.target.value; renderGroups(); $('#groups').scrollIntoView({block:'start'}); } });
 async function runGroups(){
   const box=$('#groups'); box.classList.add('busy'); $('#ginfo').textContent='Grouping…';
   const n=nextSeq('grp');
   try{ const j=await api('/api/perf/groups',{weights:weights(),min_size:Number($('#gsize').value),min_scenes:Number($('#gscenes').value)});
     if(isOld('grp',n)) return;
     $('#ginfo').textContent=`${VIEW_NAMES[S.by]} · ${j.groups.length} groups from ${j.N} performers · ${j.unclustered} ungrouped · ${j.sec}s. Other “Compare by” choices give other groupings.`;
-    S.lastGroups=j.groups;
-    box.innerHTML=j.groups.map((g,i)=>`<div class="grp"><h3 style="display:flex;align-items:center;gap:8px"><span style="flex:1">Group ${i+1} · ${g.members.length}</span>
-      <button class="btn" data-usegrp="${i}" title="Save these performers as a filter for Markers and Sprite search">Use as filter</button>
-      <button class="btn" data-editgrp="${i}" title="Open as a custom group to edit">Edit</button></h3>
-      <div class="grid">${g.members.slice(0,24).map(id=>card(S.byId[id])).join('')}</div>
-      ${g.members.length>24?`<div class="muted" style="margin-top:6px">+${g.members.length-24} more</div>`:''}
-      ${g.near.length?`<div class="near">Also close: ${g.near.map(id=>`<button data-p="${id}">${esc(S.byId[id]?.name||id)}</button>`).join('')}</div>`:''}</div>`).join('') || '<div class="empty">No groups. Try a smaller Min size.</div>';
+    S.lastGroups=j.groups; S.gPage=0; S.gShow={};
+    renderGroups();
   }catch(e){ if(isOld('grp',n)) return; box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; $('#ginfo').textContent=''; }
   box.classList.remove('busy');
 }
@@ -369,30 +422,70 @@ function renderCustomHead(){
   $('#pExc').innerHTML=S.cg.excluded.length?`<span class="lab">Excluded ${S.cg.excluded.length}</span>`+avatars(S.cg.excluded,true):'';   // only old ones, to take them out
 }
 function renderPicked(){ const n=S.picked.size, b=$('#pUpd'); b.classList.toggle('on',n>0); b.textContent=`${n} selected · Update suggestions`; }
-function markSeen(){ const inG=new Set([...S.cg.members,...S.cg.excluded]), seen=new Set(S.cg.seen);
+function markSeen(){ if(S.cAll) return; const inG=new Set([...S.cg.members,...S.cg.excluded]), seen=new Set(S.cg.seen);
   for(const r of S.cRes) if(!inG.has(r.id)) seen.add(r.id); for(const id of inG) seen.delete(id); S.cg.seen=[...seen]; }
 let cSaveT;
 function autosave(){ const c=curSet(); if(!c) return; clearTimeout(cSaveT);
   cSaveT=setTimeout(async()=>{ const j=await api('/api/perf/sets/save',{id:c.id,name:c.name,members:S.cg.members,excluded:S.cg.excluded,seen:S.cg.seen,source:c.source||'custom'});
     S.sets=j.sets; renderCustomHead(); },400); }
+/* No members: every performer (paged), to pick the first ones. With members: suggestions. Both filtered by
+   scenes in the library and Unrated only; Select all adds everything listed (all pages) */
+const C_PAGE=60;
+function cFilter(ps){
+  const lo=+$('#pSmin').value, hi=+$('#pSmax').value, unr=$('#pUnr').checked;
+  return ps.filter(p=>p && (!lo||p.lib_scenes>=lo) && (!hi||p.lib_scenes<=hi) && (!unr||p.rating==null));
+}
+function renderCustomPage(){
+  const g=$('#pSug'), rows=S.cRes||[], pages=Math.max(1,Math.ceil(rows.length/C_PAGE)); S.cPg=Math.min(S.cPg||0,pages-1);
+  const M=new Set(S.cg.members);
+  g.innerHTML=rows.slice(S.cPg*C_PAGE,(S.cPg+1)*C_PAGE).map(r=>{ const p=S.byId[r.id]; if(!p) return '';
+    return card(p, r.score!=null?r.score.toFixed(2):'').replace('<button class="pc"', `<button class="pc ${M.has(r.id)?'sel':''}"`)
+      .replace('</button>', `<em class="ck" data-pick="${r.id}" role="button" tabindex="0" aria-label="Add to members"><b></b></em></button>`); }).join('')
+    || `<div class="empty">${S.cAll?'No performers match':'No suggestions'}</div>`;
+  const go=p=>{ S.cPg=p; renderCustomPage(); };
+  pager($('#pPager'),S.cPg,pages,go); pager($('#pPagerTop'),S.cPg,pages,go);
+  $('#pAll').textContent=`Select all (${rows.filter(r=>!M.has(r.id)).length})`;
+  $('#pAll').disabled=!rows.some(r=>!M.has(r.id));
+  $('#pClear').disabled=!S.cg.members.length;
+}
 async function runCustom(){
-  renderCustomHead(); S.picked.clear(); renderPicked(); autosave();
-  const g=$('#pSug'); if(!S.cg.members.length){ g.innerHTML=''; S.cRes=[]; return; }
-  g.classList.add('busy');
-  const n=nextSeq('cus');
-  try{ const j=await api('/api/perf/suggest',{members:S.cg.members,excluded:S.cg.excluded,weights:weights(),match:S.cMatch,k:60,unrated_only:$('#pUnr').checked});
+  renderCustomHead(); S.picked.clear(); renderPicked(); autosave(); S.cPg=0;
+  const g=$('#pSug');
+  if(!S.cg.members.length){   // nothing open: everyone, most scenes first
+    S.cAll=true;
+    S.cRes=cFilter(S.perfs.filter(p=>p.lib_scenes>0||p.scenes>0)).sort((a,b)=>(b.lib_scenes-a.lib_scenes)||a.name.localeCompare(b.name,'ja')).map(p=>({id:p.id}));
+    $('#pLab').textContent=`All performers · ${S.cRes.length} · tap ○ to start a group`;
+    renderCustomPage(); return;
+  }
+  S.cAll=false; g.classList.add('busy');
+  const n=nextSeq('cus'), filt=+$('#pSmin').value||+$('#pSmax').value;
+  try{ const j=await api('/api/perf/suggest',{members:S.cg.members,excluded:S.cg.excluded,weights:weights(),match:S.cMatch,k:filt?600:180,unrated_only:$('#pUnr').checked});
     if(isOld('cus',n)) return;
-    S.cRes=j.results;
-    g.innerHTML=j.results.map(r=>{ const p=S.byId[r.id]; if(!p) return '';
-      return card(p, r.score.toFixed(2)).replace('<button class="pc"', '<button class="pc"').replace('</button>', `<em class="ck" data-pick="${r.id}" role="button" tabindex="0" aria-label="Add to members"><b></b></em></button>`); }).join('') || '<div class="empty">No suggestions</div>';
+    S.cRes=j.results.filter(r=>cFilter([S.byId[r.id]]).length);
+    $('#pLab').textContent=`Suggestions · ${S.cRes.length} · tap ○ to add`;
+    renderCustomPage();
   }catch(e){ if(isOld('cus',n)) return; g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
   g.classList.remove('busy');
+}
+function selectAll(){
+  const M=S.cg.members, add=(S.cRes||[]).map(r=>r.id).filter(id=>!M.includes(id));
+  if(!add.length) return;
+  if(add.length>100 && !confirm(`Add ${add.length} performers to the members?`)) return;
+  for(const id of add){ M.push(id); S.picked.add(id); }
+  S.cg.excluded=S.cg.excluded.filter(x=>!add.includes(x));
+  renderCustomHead(); renderPicked(); autosave(); renderCustomPage();
+}
+function clearMembers(){
+  const n=S.cg.members.length; if(!n) return;
+  if(!confirm(`Clear all ${n} members${curSet()?' of this saved group':''}?`)) return;
+  S.cg.members=[]; S.picked.clear(); runCustom();
 }
 function togglePick(id){
   const M=S.cg.members, i=M.indexOf(id);
   if(i>=0){ M.splice(i,1); S.picked.delete(id); } else { M.push(id); S.cg.excluded=S.cg.excluded.filter(x=>x!==id); S.picked.add(id); }
   document.querySelectorAll(`#pSug [data-p="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',i<0));
   renderCustomHead(); renderPicked(); autosave();
+  const M2=new Set(S.cg.members); $('#pAll').textContent=`Select all (${(S.cRes||[]).filter(r=>!M2.has(r.id)).length})`; $('#pClear').disabled=!S.cg.members.length;
 }
 function cgAction(act,id){
   if(act==='new' && !S.cg.setId && S.cg.members.length>1 && !confirm(`Discard the unsaved custom group (${S.cg.members.length} members)?`)) return;
@@ -419,7 +512,7 @@ function showTab(v){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='discover' && !$('#disc').children.length) runDiscover();
-  if(v==='custom') renderCustomHead();
+  if(v==='custom'){ if(!S.cg.members.length) runCustom(); else renderCustomHead(); }   // nothing open: list everyone
   window.scrollTo(0,0);
 }
 function curView(){ return document.querySelector('nav button.on').dataset.v; }
@@ -451,7 +544,8 @@ $('#pSave').onclick=saveCustom;
 $('#pName').addEventListener('change',()=>{ if(curSet()) saveCustom(); });
 $('#pDel').onclick=async()=>{ const c=curSet(); if(!c || !confirm(`Delete #${c.id} ${c.name}? It will no longer be available as a filter.`)) return;
   S.sets=(await api('/api/perf/sets/delete',{id:c.id})).sets; S.cg.setId=null; renderCustomHead(); toast('Deleted'); };
-$('#pUnr').onchange=runCustom;
+$('#pUnr').onchange=runCustom; $('#pSmin').onchange=runCustom; $('#pSmax').onchange=runCustom;
+$('#pAll').onclick=selectAll; $('#pClear').onclick=clearMembers;
 $('#pUpd').onclick=()=>{ markSeen(); runCustom(); window.scrollTo(0,0); };
 $('#wBtn').onclick=()=>{ const c=$('#wcard'); c.style.display=c.style.display==='none'?'':'none'; };
 /* Weight sliders: the number follows while dragging; work starts once, when the finger is lifted */
@@ -463,7 +557,7 @@ for(const ev of ['input','change']) document.addEventListener(ev,e=>{ const go=e
 document.addEventListener('click',e=>{ if(e.target.id==='wReset'){ S.weights={...S.defaults}; renderWeights(); saveWeights(); } });
 document.addEventListener('change',e=>{ if(e.target.id==='uo'){ S.unratedOnly=e.target.checked; openPerf(S.stack[S.stack.length-1], false); } });
 let qt; $('#q').addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(renderList,150); });
-$('#sort').onchange=()=>{ S.shuffled=0; renderList(); }; $('#minr').onchange=runDiscover; $('#grun').onclick=runGroups;
+$('#sort').onchange=()=>{ S.shuffled=0; renderList(); }; $('#minr').onchange=runDiscover; $('#grun').onclick=runGroups; $('#gsort').onchange=()=>{ S.gPage=0; renderGroups(); };
 $('#fetch').onclick=async()=>{ const b=$('#fetch'); b.disabled=true; b.textContent='Fetching…';
   try{ await api('/api/perf/build',{}); await load(); }catch(e){ alert(e.message); } b.disabled=false; b.textContent='Fetch'; };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });

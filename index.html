@@ -6,6 +6,7 @@
 <title>Marker Clusters</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);
@@ -20,6 +21,10 @@ header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 9
 .help{display:inline-block;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);color:var(--sub);
   font-size:12px;line-height:18px;text-align:center;text-decoration:none;vertical-align:2px;margin-left:4px;font-weight:500}
 .stat{font-size:12px;color:var(--sub);margin:2px 0 8px}
+/* second header line: the counts, then Scenes / Performers / Liked */
+.bar2{display:flex;align-items:center;gap:8px;margin:4px 0 6px}
+.bar2 .stat{flex:1;min-width:0;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar2 .mod{margin-left:0;width:34px;height:34px}
 .mod{flex:0 0 auto;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--sub);margin-left:-4px}
 .mod svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .mod:active{background:var(--chip)}
@@ -315,11 +320,13 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 <header id="hdr">
   <div class="bar">
     <h1>Marker Clusters <a class="help" href="/help" target="_blank" rel="noopener" aria-label="Help">?</a></h1>
-    <a class="mod" href="/scenes" aria-label="Scenes" title="Scenes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/></svg></a>
-    <a class="mod" href="/performers" aria-label="Performers" title="Performers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-3.9 3.8-6 7.5-6s6.7 2.1 7.5 6"/></svg></a>
     <button class="run" id="run">Re-cluster<i class="dot"></i></button>
   </div>
-  <div class="stat" id="stat">Loading…</div>
+  <div class="bar2"><div class="stat" id="stat">Loading…</div>
+    <a class="mod" href="/scenes" aria-label="Scenes" title="Scenes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/></svg></a>
+    <a class="mod" href="/performers" aria-label="Performers" title="Performers"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-3.9 3.8-6 7.5-6s6.7 2.1 7.5 6"/></svg></a>
+    <a class="mod" href="/likes" aria-label="Liked / Disliked" title="Liked / Disliked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/></svg></a>
+  </div>
   <nav>
     <button data-v="clusters" class="on">Auto</button>
     <button data-v="explore">Custom</button>
@@ -338,6 +345,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     </div>
     <div class="muted" style="margin:-4px 0 10px">Space = AND, <code>-word</code> = exclude</div>
     <div id="clusters"></div>
+    <div class="stat" id="statMore" style="margin:14px 0 0;text-align:center"></div>
   </section>
 
   <section class="view" id="v-explore">
@@ -749,9 +757,14 @@ function renderAll(){ renderStat(); renderClusters(); renderTags(); renderSettin
 
 function renderStat(){
   const st=S.result?.stats;
+  // the header keeps the counts; the details go under the Auto list
   $('#stat').textContent = st
-    ? `${st.markers} markers → ${st.clusters} clusters · ${st.noise} unclustered${st.excluded_blank?` · ${st.excluded_blank} blank excluded`:''}${st.excluded_hidden?` · ${st.excluded_hidden} hidden excluded`:''}${st.flip?' · flip-invariant':''} | ${st.vocab} feature tags | ${st.at}`
+    ? `${st.markers} markers → ${st.clusters} clusters`
     : `${Object.keys(S.markers).length} markers (not clustered yet)`;
+  $('#statMore').textContent = st
+    ? [`${st.noise} unclustered`, st.excluded_blank?`${st.excluded_blank} blank excluded`:'', st.excluded_hidden?`${st.excluded_hidden} hidden excluded`:'',
+       st.flip?'flip-invariant':'', `${st.vocab} feature tags`, `clustered ${st.at}`].filter(Boolean).join(' · ')
+    : '';
 }
 
 function renderPerfSets(){   // performer sets (groups saved in Performers)
@@ -1173,7 +1186,7 @@ function openSheet(id){
   const url = (m.sc && !m.d) ? `${S.stash}/scenes/${m.sc}?t=${Math.floor(m.s)}` : '';
   $('#sheet').innerHTML=`<div class="sheettop mtop">${url?`${playBtn(m,id)}<a class="ibtn" href="/scenes?open=${encodeURIComponent(m.sc)}" title="This marker's scene: details and markers">${ib('scenes','Scene')}</a><a class="ibtn" href="/scene?id=${encodeURIComponent(m.sc)}&m=${encodeURIComponent(id)}" title="All sprite frames of this scene">${ib('layout-grid','Sprite')}</a>${S.hidden.has(id)?'':`<button class="ibtn" id="battleChoose" title="Rating battle: choose how to start">${ib('swords','Battle')}</button>`}<a class="ibtn" href="${url}" target="_blank" rel="noopener" title="Open in Stash">${ib('external-link','Stash')}</a>`:(m.d?`<span class="muted">Deleted in Stash${typeof m.d==='string'?' · '+escapeHtml(m.d.slice(0,10)):''}</span>`:'')}<span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">×</button></div><div class="plist" id="plist" style="display:none">${url?PLAYERS.map(p=>`<a href="${escapeHtml(playerLink(p,m,id))}" data-pl="${p.id}">${p.name}</a>`).join(''):''}</div>${S.hidden.has(id)||m.d?'':(()=>{ const n=sceneMates(id).length;
     return `<div class="plist" id="blist" style="display:none"><a href="/battle?m=${encodeURIComponent(id)}" title="7 battles to place this marker, then winner stays on">Rating battle</a>${n?`<a href="/battle?m=${encodeURIComponent(id)}&mode=scene" title="Winner stays on against the other ${n} marker${n>1?'s':''} of this scene (rated or not); the winner goes on to the 10 battles">Scene battle · ${n+1}</a>`:''}<a href="/battle?m=${encodeURIComponent(id)}&mode=challenge" title="Gem hunt: up to 10 unrated markers try to beat this one">Gem hunt</a></div>`; })()}<div class="pvbox" id="pvbox"><img id="sheetImg" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">${m.d?'':dlButton(id)}${stepNav(id)}</div>
-    ${(()=>{ const [main,rest]=bigCap(m); return `<div class="cap1"><h3>${escapeHtml(main)} <span class="tm">· ${fmtTime(m.s)}</span></h3>${S.previewKind==='video'&&!m.d?`<button class="spk" id="spk" aria-label="Sound" title="Sound on / off">${ic('volume-off')}</button>`:''}</div>
+    ${(()=>{ const [main,rest]=bigCap(m); return `<div class="cap1"><h3>${escapeHtml(main)} <span class="tm">· ${fmtTime(m.s)}</span></h3>${S.previewKind==='video'&&!m.d?`<button class="spk" id="spk" aria-label="Sound" title="Sound on / off">${ic('volume-off')}</button>`:''}${wlButtons('m',id)}</div>
     <div class="cap2" style="margin-bottom:${(m.pf||[]).length?4:10}px">${escapeHtml(rest.join(' · '))}${m.sc&&!m.d?` <a class="sclink" href="/scenes?open=${encodeURIComponent(m.sc)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab)" aria-label="Scene details">↗</a>`:''}</div>`; })()}
     ${(m.pf||[]).length?`<div class="chips pfs">${m.pf.map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`:''}
     ${localBox(id)}

@@ -6,6 +6,7 @@
 <title>Rating battle</title>
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
+<script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -225,7 +226,7 @@ function card(m,side,label){
   const [main,rest]=capLines(m);
   return `<div class="card" data-side="${side}">
     <div class="media">${media(m)}${label?`<span class="tagl">${label}</span>`:''}</div>
-    <div class="cap"><div class="l1"><span class="t">${esc(main)} <span class="tm">· ${fmt(m.s)}</span></span><button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button><a class="go" href="/?m=${encodeURIComponent(m.id)}" target="_blank" rel="noopener" title="Open the marker details (new tab; not a vote)">↗</a></div>
+    <div class="cap"><div class="l1"><span class="t">${esc(main)} <span class="tm">· ${fmt(m.s)}</span></span><button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button>${wlButtons('m',m.id)}<a class="go" href="/?m=${encodeURIComponent(m.id)}" target="_blank" rel="noopener" title="Open the marker details (new tab; not a vote)">↗</a></div>
       <div class="s">${esc(rest.join(' · '))}</div></div></div>`;
 }
 // Sound: one card at a time; turning one on mutes the other. Taps on it never count as a vote.
