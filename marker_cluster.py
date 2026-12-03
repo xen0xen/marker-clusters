@@ -33,6 +33,10 @@ import requests
 
 HERE = Path(__file__).resolve().parent
 PRIVACY_JS = HERE / "privacy.js"   # optional, not shipped: blur pictures and names for screenshots
+PERF_BG_EVERY = 3600 # background refresh of the Performers Groups caches: each step about once an hour
+PERF_BG_GAP = 600  # ... with this much time between the steps
+PERF_BG_IDLE = 300  # ... and only when the Performers page wasn't used for this long
+DEV_JS = HERE / "devtools.js"      # optional, not shipped: developer readouts (e.g. Groups timing)
 VERSION = (HERE / "VERSION.txt").read_text(encoding="utf-8").strip() if (HERE / "VERSION.txt").exists() else "dev"
 
 DEFAULT_PARAMS = {
@@ -1363,9 +1367,16 @@ class App:
         tmodel = te.preferred_model(self.cache.root)
         if tmodel:
             tmt = (te.text_root(self.cache.root) / tmodel / "vectors.npz").stat().st_mtime
-        sidx = self.sprite_idx()
-        key = (dpath.stat().st_mtime, self.cache.key, len(self.emb_ids), self.loaded_mtimes, tmodel, tmt, self._sprite_key,
+        sidx = self.sprite_idx() if pf.LOOK_ON else None   # Look is off: the multi-GB sprite vectors aren't needed here
+        key = (dpath.stat().st_mtime, self.cache.key, len(self.emb_ids), self.loaded_mtimes, tmodel, tmt,
+               self._sprite_key if pf.LOOK_ON else None,
                hash(frozenset(self.ignored)), self.meta_ver, hash(self.hidden()))
+        self._perf_sec = 0
+        lock = self.__dict__.setdefault("_perf_lock", threading.RLock())
+        with lock:   # a page and the background refresh may ask at the same time: build once
+            return self._perf_build(pf, te, dpath, tmodel, sidx, key)
+
+    def _perf_build(self, pf, te, dpath, tmodel, sidx, key):
         if getattr(self, "_perf_key", None) != key:
             t = time.time()
             tidx = self.text_idx(tmodel) if tmodel else None
@@ -1373,7 +1384,9 @@ class App:
             self._perf = pf.PerfIndex(read_json(dpath, {}), self.markers, self.emb_ids, self.emb_vecs, tidx, sidx,
                                       frozenset(self.ignored), marker_perfs=over, hidden=self.hidden())
             self._perf.text_model, self._perf.built = tmodel, read_json(dpath, {}).get("built", "")
+            self._perf.gdir = pf.perf_root(self.cache.root) / "groups"   # saved Groups results
             self._perf_key = key
+            self._perf_sec = self._perf_last_build = round(time.time() - t, 2)
             log(f"Built performer index ({len(self._perf.ids)} performers, views {self._perf.available()}, {time.time() - t:.1f}s)")
         return self._perf
 
@@ -1574,6 +1587,60 @@ class App:
     # shows the edits at once (tags_now applies the waiting ones). Waiting batches are kept in
     # cache/tag_pending.json, so a restart in between still writes them.
     TAG_HOLD = 6   # s after the marker's last edit (the page's Undo toast is a little shorter, so Undo is in time)
+    def perf_refresh(self):
+        """Background refresh of the Performers caches made for Groups (performer index, then the Groups result
+        for the settings used last), about once an hour, so the page opens on a ready result.
+        The two steps are spaced (PERF_BG_GAP) so they don't run together. A step waits while the Performers page
+        was used recently or a fetch, sprite build or preview job is running. Nothing old is ever served:
+        the index is rebuilt only when its sources changed, and saved results carry the data's fingerprint."""
+        if getattr(self, "_perf_bg", None):
+            return
+        self._perf_bg = True
+
+        def quiet():
+            mc = getattr(self, "mcprev", None)
+            busy_prev = bool(mc and (mc.current or mc.queue))
+            return (time.time() - getattr(self, "_perf_used", 0) > PERF_BG_IDLE and not self.fetch.running()
+                    and not self.sprite_job.running() and not busy_prev)
+
+        def work():
+            import performers as pf
+            nxt = {"index": time.time() + PERF_BG_GAP, "groups": time.time() + 2 * PERF_BG_GAP}
+            while True:
+                time.sleep(min(60, PERF_BG_GAP))
+                try:
+                    root = pf.perf_root(self.cache.root)
+                    if not (root / "data.json").exists():
+                        continue
+                    now = time.time()
+                    if now >= nxt["index"] and quiet():
+                        old = getattr(self, "_perf_key", None)
+                        self.perf_idx()
+                        if self._perf_key != old:
+                            log(f"Background: performer index rebuilt ({self._perf_sec}s)")
+                        nxt["index"] = now + PERF_BG_EVERY
+                        nxt["groups"] = max(nxt["groups"], now + PERF_BG_GAP)   # spaced from the index step
+                        continue
+                    last = read_json(root / "groups" / "last.json", None)
+                    if last and now >= nxt["groups"] and quiet():
+                        old = getattr(self, "_perf_key", None)
+                        idx = self.perf_idx()
+                        if self._perf_key != old:   # the index had to be rebuilt first: Groups waits one gap
+                            log(f"Background: performer index rebuilt ({self._perf_sec}s)")
+                            nxt["groups"] = now + PERF_BG_GAP
+                            continue
+                        w = {**pf.DEFAULT_WEIGHTS, **(last.get("weights") or {})}
+                        r = idx.groups(w, int(last.get("min_size", 5)), int(last.get("min_scenes", 2)), remember=False)
+                        if not r["timing"].get("reused"):
+                            log(f"Background: Groups computed ({r['timing'].get('total')}s)")
+                        nxt["groups"] = now + PERF_BG_EVERY
+                        nxt["index"] = max(nxt["index"], now + PERF_BG_GAP)
+                except Exception as e:
+                    log(f"Background performer refresh: {e}")
+                    nxt = {k: time.time() + PERF_BG_EVERY for k in nxt}
+
+        threading.Thread(target=work, daemon=True, name="perf-refresh").start()
+
     def tagq(self):
         if not hasattr(self, "_tq"):
             p = self.cache.root / "tag_pending.json"
@@ -2572,9 +2639,10 @@ def make_handler(app: App):
                     if attr in body:
                         tf = HERE / name
                         body = body.replace(attr, attr[:-1] + b'?v=%d"' % (int(tf.stat().st_mtime) if tf.exists() else 0), 1)
-            if ctype.startswith("text/html") and PRIVACY_JS.exists():   # developer copy only: blur for screenshots
-                tag = b'<script src="/privacy.js"></script>'
-                body = body.replace(b"</body>", tag + b"</body>", 1) if b"</body>" in body else body + tag
+            for dev_f in (PRIVACY_JS, DEV_JS):   # developer copy only: blur for screenshots, developer readouts
+                if ctype.startswith("text/html") and dev_f.exists():
+                    tag = b'<script src="/%s"></script>' % dev_f.name.encode()
+                    body = body.replace(b"</body>", tag + b"</body>", 1) if b"</body>" in body else body + tag
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
@@ -2824,6 +2892,7 @@ def make_handler(app: App):
                 ms = app.perf_set_members(sid) if sid else None
                 return self.json(200, {"members": sorted(ms) if ms else []})
             if path == "/api/perf/state":
+                app._perf_used = time.time()
                 public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
                 base = {"stash_url": public, "stream_key": app.args.api_key or "", "image_model": app.cache.model}
                 try:
@@ -2865,6 +2934,8 @@ def make_handler(app: App):
                 return self.send(200, (HERE / "theme.css").read_bytes(), "text/css; charset=utf-8")
             if path == "/privacy.js" and PRIVACY_JS.exists():
                 return self.send(200, PRIVACY_JS.read_bytes(), "text/javascript; charset=utf-8")
+            if path == "/devtools.js" and DEV_JS.exists():
+                return self.send(200, DEV_JS.read_bytes(), "text/javascript; charset=utf-8")
             if path.startswith("/help_img/"):
                 f = HERE / "help_img" / os.path.basename(path)
                 if f.suffix == ".jpg" and f.exists():
@@ -3331,6 +3402,7 @@ def make_handler(app: App):
                 return self.json(404, {"error": "not found"})
             if path.startswith("/api/perf/"):
                 import performers as pf
+                t0_req = app._perf_used = time.time()
                 try:
                     if path == "/api/perf/build":
                         a = argparse.Namespace(stash_url=app.args.stash_url, api_key=app.args.api_key,
@@ -3349,7 +3421,8 @@ def make_handler(app: App):
                     idx = app.perf_idx()
                     w = {**pf.DEFAULT_WEIGHTS, **(app.perf_weights or {}), **(data.get("weights") or {})}
                     if path == "/api/perf/similar":
-                        return self.json(200, {"results": idx.similar(str(data.get("id")), w, int(data.get("k", 40)))})
+                        return self.json(200, {"results": idx.similar(str(data.get("id")), w, int(data.get("k", 40)),
+                                                                      unrated_only=bool(data.get("unrated_only")))})
                     if path == "/api/perf/suggest":
                         return self.json(200, {"results": idx.suggest(
                             [str(x) for x in data.get("members", [])], [str(x) for x in data.get("excluded", [])], w,
@@ -3361,6 +3434,10 @@ def make_handler(app: App):
                         t = time.time()
                         res = idx.groups(w, int(data.get("min_size", 5)), int(data.get("min_scenes", 2)))
                         res["sec"] = round(time.time() - t, 1)
+                        tm = res.pop("timing", {})
+                        if DEV_JS.exists():   # developer copy only: where the time went (index = rebuilt for this request)
+                            res["timing"] = {"index": getattr(app, "_perf_sec", 0), "last_index_build": getattr(app, "_perf_last_build", None), **tm,
+                                             "request": round(time.time() - t0_req, 2)}
                         return self.json(200, res)
                 except Exception as e:
                     return self.json(500, {"error": str(e)})
@@ -3717,6 +3794,7 @@ def cmd_serve(args):
     from mcprev import MCPreviews
     app.mcprev = MCPreviews(app)
     app.tagq()   # tag edits held when the server stopped are written now
+    app.perf_refresh()
     app.dud_sync([k for k in app.losses()["n"] if app.is_dud(k)])   # duds' videos (if any are left) go
     try:
         import backup as bk

@@ -223,9 +223,11 @@ function renderWeights(){
       <button class="btn" id="wReset">Reset</button></div>`;
 }
 let wt;
+/* Each run gets a number: an answer that comes back after a newer run started is dropped */
+const SEQ={}; const nextSeq=k=>(SEQ[k]=(SEQ[k]||0)+1); const isOld=(k,n)=>SEQ[k]!==n;
 function saveWeights(){ clearTimeout(wt); wt=setTimeout(()=>{
   fetch('/api/perf/weights',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({weights:S.weights})});
-  if(S.by==='mix' || S.by==='look') refreshCurrent(); },400); }
+  if(S.by==='mix' || S.by==='look') refreshCurrent(); },150); }
 function refreshCurrent(){
   if($('#sheet').classList.contains('on') && S.stack.length) openPerf(S.stack[S.stack.length-1], false);
   if(curView()==='discover') runDiscover();
@@ -316,9 +318,10 @@ async function openPerf(id, push=true){
     <div class="grid" id="simg"><div class="empty">…</div></div>`;
   sh.classList.add('on'); $('#sbg').classList.add('on'); sh.scrollTop=0;
   try{
-    const j=await api('/api/perf/similar',{id,weights:weights(),k:80});
-    let res=j.results; if(S.unratedOnly) res=res.filter(r=>S.byId[r.id]&&S.byId[r.id].rating==null);
-    $('#simg').innerHTML=res.slice(0,40).map(r=>card(S.byId[r.id], r.score.toFixed(2),
+    const n=nextSeq('sim');
+    const j=await api('/api/perf/similar',{id,weights:weights(),k:40,unrated_only:S.unratedOnly});
+    if(isOld('sim',n)) return;
+    $('#simg').innerHTML=j.results.map(r=>card(S.byId[r.id], r.score.toFixed(2),
       S.by==='mix'?Object.entries(r.views).map(([v,x])=>`${ABBR[v]} ${x.toFixed(2).replace(/^0/,'')}`).join(' '):'')).join('') || '<div class="empty">No similar performers (not enough data)</div>';
   }catch(e){ $('#simg').innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
 }
@@ -326,14 +329,18 @@ function closeSheet(){ $('#sheet').classList.remove('on'); $('#sbg').classList.r
 
 async function runDiscover(){
   const g=$('#disc'); g.classList.add('busy');
+  const n=nextSeq('disc');
   try{ const j=await api('/api/perf/discover',{weights:weights(),min_rating:Number($('#minr').value)});
+    if(isOld('disc',n)) return;
     g.innerHTML=j.results.map(r=>card(S.byId[r.id], `${r.score.toFixed(2)} · like ${esc(S.byId[r.like]?.name||'')}`)).join('') || '<div class="empty">No results</div>';
-  }catch(e){ g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+  }catch(e){ if(isOld('disc',n)) return; g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
   g.classList.remove('busy');
 }
 async function runGroups(){
   const box=$('#groups'); box.classList.add('busy'); $('#ginfo').textContent='Grouping…';
+  const n=nextSeq('grp');
   try{ const j=await api('/api/perf/groups',{weights:weights(),min_size:Number($('#gsize').value),min_scenes:Number($('#gscenes').value)});
+    if(isOld('grp',n)) return;
     $('#ginfo').textContent=`${VIEW_NAMES[S.by]} · ${j.groups.length} groups from ${j.N} performers · ${j.unclustered} ungrouped · ${j.sec}s. Other “Compare by” choices give other groupings.`;
     S.lastGroups=j.groups;
     box.innerHTML=j.groups.map((g,i)=>`<div class="grp"><h3 style="display:flex;align-items:center;gap:8px"><span style="flex:1">Group ${i+1} · ${g.members.length}</span>
@@ -342,7 +349,7 @@ async function runGroups(){
       <div class="grid">${g.members.slice(0,24).map(id=>card(S.byId[id])).join('')}</div>
       ${g.members.length>24?`<div class="muted" style="margin-top:6px">+${g.members.length-24} more</div>`:''}
       ${g.near.length?`<div class="near">Also close: ${g.near.map(id=>`<button data-p="${id}">${esc(S.byId[id]?.name||id)}</button>`).join('')}</div>`:''}</div>`).join('') || '<div class="empty">No groups. Try a smaller Min size.</div>';
-  }catch(e){ box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; $('#ginfo').textContent=''; }
+  }catch(e){ if(isOld('grp',n)) return; box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; $('#ginfo').textContent=''; }
   box.classList.remove('busy');
 }
 /* ── Custom (groups started from one performer) ── */
@@ -371,11 +378,13 @@ async function runCustom(){
   renderCustomHead(); S.picked.clear(); renderPicked(); autosave();
   const g=$('#pSug'); if(!S.cg.members.length){ g.innerHTML=''; S.cRes=[]; return; }
   g.classList.add('busy');
+  const n=nextSeq('cus');
   try{ const j=await api('/api/perf/suggest',{members:S.cg.members,excluded:S.cg.excluded,weights:weights(),match:S.cMatch,k:60,unrated_only:$('#pUnr').checked});
+    if(isOld('cus',n)) return;
     S.cRes=j.results;
     g.innerHTML=j.results.map(r=>{ const p=S.byId[r.id]; if(!p) return '';
       return card(p, r.score.toFixed(2)).replace('<button class="pc"', '<button class="pc"').replace('</button>', `<em class="ck" data-pick="${r.id}" role="button" tabindex="0" aria-label="Add to members"><b></b></em></button>`); }).join('') || '<div class="empty">No suggestions</div>';
-  }catch(e){ g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
+  }catch(e){ if(isOld('cus',n)) return; g.innerHTML=`<div class="empty">${esc(e.message)}</div>`; }
   g.classList.remove('busy');
 }
 function togglePick(id){
@@ -444,10 +453,12 @@ $('#pDel').onclick=async()=>{ const c=curSet(); if(!c || !confirm(`Delete #${c.i
 $('#pUnr').onchange=runCustom;
 $('#pUpd').onclick=()=>{ markSeen(); runCustom(); window.scrollTo(0,0); };
 $('#wBtn').onclick=()=>{ const c=$('#wcard'); c.style.display=c.style.display==='none'?'':'none'; };
-document.addEventListener('input',e=>{ if(e.target.dataset && e.target.dataset.ls!==undefined){
-    S.weights.look_sprites=Number(e.target.value); e.target.nextElementSibling.textContent=lookLabel(S.weights.look_sprites); saveWeights(); return; }
+/* Weight sliders: the number follows while dragging; work starts once, when the finger is lifted */
+for(const ev of ['input','change']) document.addEventListener(ev,e=>{ const go=ev==='change';
+  if(e.target.dataset && e.target.dataset.ls!==undefined){
+    S.weights.look_sprites=Number(e.target.value); e.target.nextElementSibling.textContent=lookLabel(S.weights.look_sprites); if(go) saveWeights(); return; }
   const v=e.target.dataset&&e.target.dataset.w; if(!v) return;
-  S.weights[v]=Number(e.target.value); e.target.nextElementSibling.textContent=S.weights[v].toFixed(2); saveWeights(); });
+  S.weights[v]=Number(e.target.value); e.target.nextElementSibling.textContent=S.weights[v].toFixed(2); if(go) saveWeights(); });
 document.addEventListener('click',e=>{ if(e.target.id==='wReset'){ S.weights={...S.defaults}; renderWeights(); saveWeights(); } });
 document.addEventListener('change',e=>{ if(e.target.id==='uo'){ S.unratedOnly=e.target.checked; openPerf(S.stack[S.stack.length-1], false); } });
 let qt; $('#q').addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(renderList,150); });

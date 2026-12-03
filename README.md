@@ -319,11 +319,11 @@ No height/weight profile data is used; performers are compared in views built fr
 - Scenes with several performers are shared out by headcount (half each for two).
 - When comparing two performers, views only one of them has are skipped; the average uses the views both have.
 - **Compare by**: Mix (all views, weighted) or a single view.
-- **Mix weights**: the weight of each view in Mix (0 = off). Saved.
+- **Mix weights**: the weight of each view in Mix (0 = off). Saved. Results update when you let go of a slider.
 - "Markers (n)" in performer details opens Auto filtered to that performer.
 - **List**: sort by scenes, markers, O count, rating or name; filter rated / unrated / favorites. Tap for similar performers (with per-view closeness in Mix). Tap one of them to keep exploring (Back returns).
 - **Discover**: unrated performers close to those rated at or above a chosen rating. "like …" names the closest rated one.
-- **Groups**: groups by closeness. Another Compare by gives another grouping, so one performer can be in different groups per view. "Also close" lists non-members who are close.
+- **Groups**: groups by closeness. Another Compare by gives another grouping, so one performer can be in different groups per view. "Also close" lists non-members who are close. Pairs that share only a few views (e.g. just the studio) count for less here. The result is saved until the data changes, so going back to the same settings (even after a restart), or changing only Min size, is quick. While the page isn't in use, the server refreshes the last-used grouping in the background about once an hour, when the data has changed.
 - **Use as filter** (on each group): saves the members as a performer set (fixed at that moment). "Edit" loads it into the Custom tab for adjusting.
 - **Custom**: build your own group starting from one performer, the same way as Custom for markers.
   - In performer details, "New custom" starts a group with that performer, "Add to custom" adds to the current group.

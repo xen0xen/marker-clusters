@@ -32,6 +32,9 @@ VIEWS = ("tags", "mtags", "studios", "look", "text")   # tags = scene tags, mtag
 # Look (marker images and sprite frames) is turned off for now: heavy to work out, and its results were doubtful.
 # True brings it back (the page shows it again when it has data).
 LOOK_ON = False
+GROUP_COVERAGE = 0.3   # Groups only: how much pairs with few shared views are discounted (0 = not at all)
+GROUPS_FORMAT = 1      # saved Groups results of another format are not used
+GROUPS_KEEP = 8        # saved maps / results kept in cache/performers/groups
 # look_sprites: share of Look given to sprites (the rest goes to markers)
 DEFAULT_WEIGHTS = {"tags": 1.0, "mtags": 1.0, "studios": 0.5, "look": 1.0, "text": 0.5, "look_sprites": 0.5}
 WEIGHT_KEYS = VIEWS + ("look_sprites",)
@@ -242,9 +245,9 @@ class PerfIndex:
         out[ok] = num[ok] / den[ok]
         return out, ok
 
-    def sim_rows(self, rows, weights):
-        """Similarity of the given performers to everyone, reweighting over the views both have"""
-        P = len(self.ids)
+    def sim_rows(self, rows, weights, cols=None):
+        """Similarity of the given performers to everyone (or to cols only), reweighting over the views both have"""
+        P = len(self.ids) if cols is None else len(cols)
         num = np.zeros((len(rows), P), np.float32)
         den = np.zeros((len(rows), P), np.float32)
         share = float(weights.get("look_sprites", DEFAULT_WEIGHTS["look_sprites"]))
@@ -253,13 +256,14 @@ class PerfIndex:
             if w <= 0:
                 continue
             if v == "look":
-                S, both = self._look(rows, None, share)
+                S, both = self._look(rows, cols, share)
                 if S is None:
                     continue
             else:
                 V, H = self.views[v], self.present[v]
-                S = V[rows] @ V.T
-                both = H[rows][:, None] & H[None, :]
+                Vc, Hc = (V, H) if cols is None else (V[cols], H[cols])
+                S = V[rows] @ Vc.T
+                both = H[rows][:, None] & Hc[None, :]
             num += w * S * both
             den += w * both
         out = np.full_like(num, -np.inf)
@@ -267,13 +271,15 @@ class PerfIndex:
         out[ok] = num[ok] / den[ok]
         return out, den
 
-    def similar(self, pid, weights, k=40):
+    def similar(self, pid, weights, k=40, unrated_only=False):
         i = self.pos.get(pid)
         if i is None:
             raise RuntimeError("Unknown performer")
         S, den = self.sim_rows([i], weights)
         sc = S[0]
         sc[i] = -np.inf
+        if unrated_only:   # a condition of the search, not a filter on the top few
+            sc[np.array([p["rating"] is not None for p in self.perfs])] = -np.inf
         order = np.argsort(-sc)[:k]
         return [{"id": self.ids[j], "score": round(float(sc[j]), 3),
                  "views": self.view_breakdown(i, j, weights)} for j in order if np.isfinite(sc[j])]
@@ -340,34 +346,120 @@ class PerfIndex:
                 "results": [{"id": self.ids[j], "score": round(float(score[j]), 3),
                              "like": self.ids[rated[best[j]]]} for j in order if np.isfinite(score[j])]}
 
-    def groups(self, weights, min_size=5, min_scenes=2):
-        """Group per view. Another view gives another grouping (= one performer can be in several groups)"""
-        from sklearn.cluster import HDBSCAN
-        import umap
+    def digest(self):
+        """A fingerprint of everything Groups is computed from (performers, scene counts, view vectors).
+        Saved Groups results carry it, so a result made from other data is never used."""
+        if getattr(self, "_digest", None) is None:
+            import hashlib
+            h = hashlib.sha1("\n".join(self.ids).encode())
+            h.update(np.ascontiguousarray(self.scene_count).tobytes())
+            for v in sorted(self.views):
+                h.update(v.encode()); h.update(np.ascontiguousarray(self.views[v]).tobytes())
+                h.update(np.ascontiguousarray(self.present[v]).tobytes())
+            self._digest = h.hexdigest()
+        return self._digest
+
+    def _group_sim(self, rows, weights):
+        S, den = self.sim_rows(rows, weights, cols=rows)   # only the performers being grouped
+        # data coverage: views both have, as a share of all views in use. Pairs alike in one view only
+        # (e.g. the same studio) count for less, so they don't tie unrelated groups together
+        wsum = sum(float(weights.get(v, 0)) for v in self.available() if float(weights.get(v, 0)) > 0)
+        if wsum > 0:
+            S = S * ((1 - GROUP_COVERAGE) + GROUP_COVERAGE * np.minimum(den / wsum, 1))
+        S[~np.isfinite(S)] = -1.0
+        return np.maximum(S, S.T)
+
+    def groups(self, weights, min_size=5, min_scenes=2, remember=True):
+        """Group per view. Another view gives another grouping (= one performer can be in several groups).
+        Kept in memory and in gdir (cache/performers/groups) when set: the map (UMAP) per weights + min_scenes,
+        the grouping per min_size too, both under digest(), so changed data is never served from there.
+        remember: note these settings as the last used (the background refresh redoes those).
+        timing: seconds per step (0 = reused)."""
+        import hashlib
+        import json
+        T, t0 = {}, time.time()
         rows = [i for i in range(len(self.ids)) if self.scene_count[i] >= min_scenes]
         if len(rows) < min_size * 2:
             raise RuntimeError("Too few performers with enough scenes")
-        S, den = self.sim_rows(rows, weights)
-        S = S[:, rows]
-        S[~np.isfinite(S)] = -1.0
-        S = np.maximum(S, S.T)
-        D = np.clip(1 - S, 0, 2)
-        np.fill_diagonal(D, 0)
-        n_nb = int(min(15, len(rows) - 1))
-        Z = umap.UMAP(n_neighbors=n_nb, n_components=min(10, len(rows) - 2), min_dist=0.0,
-                      metric="precomputed", random_state=42).fit_transform(D)
-        lab = HDBSCAN(min_cluster_size=min_size, min_samples=max(2, min_size // 2)).fit_predict(Z)
-        out = []
-        for g in sorted(set(lab.tolist()) - {-1}):
-            mem = [r for r, l in zip(range(len(rows)), lab) if l == g]
-            # borderline: non-members with high mean closeness to the members (listed in both)
-            avg = S[mem].mean(axis=0)
-            avg[mem] = -np.inf
-            near = [int(x) for x in np.argsort(-avg)[:5] if np.isfinite(avg[x]) and avg[x] > 0]
-            out.append({"members": [self.ids[rows[r]] for r in sorted(mem, key=lambda r: -self.scene_count[rows[r]])],
-                        "near": [self.ids[rows[r]] for r in near]})
-        out.sort(key=lambda g: -len(g["members"]))
-        return {"groups": out, "unclustered": int((lab == -1).sum()), "N": len(rows)}
+        wk = tuple(sorted((k, float(v)) for k, v in weights.items()))
+        gdir = getattr(self, "gdir", None)
+        if gdir and remember:
+            gdir.mkdir(parents=True, exist_ok=True)
+            write_json(gdir / "last.json", {"weights": dict(wk), "min_size": min_size, "min_scenes": min_scenes})
+        lock = self.__dict__.setdefault("_glock", __import__("threading").Lock())
+        with lock:   # one computation at a time (a page request and the background refresh may ask together)
+            cache = self.__dict__.setdefault("_gcache", {})
+            ukey, gkey = (wk, min_scenes), (wk, min_scenes, min_size)
+            base = f"{self.digest()}|{wk}|{min_scenes}|{GROUP_COVERAGE}|{GROUPS_FORMAT}"
+            uf = gf = None
+            if gdir:
+                uf = gdir / f"u_{hashlib.sha1(base.encode()).hexdigest()[:20]}.npz"
+                gf = gdir / f"g_{hashlib.sha1(f'{base}|{min_size}'.encode()).hexdigest()[:20]}.json"
+            if gkey not in cache and gf and gf.exists():
+                d = read_json(gf, {})
+                if d.get("key") == f"{base}|{min_size}":
+                    cache[gkey] = d["res"]
+            if gkey in cache:
+                T.update(sim=0, umap=0, hdbscan=0, near=0, reused=True)
+                self.last_timing = T
+                return {**cache[gkey], "timing": T}
+            if ukey in cache:
+                S, Z = cache[ukey]; T.update(sim=0, umap=0)
+            else:
+                t = time.time()
+                S = self._group_sim(rows, weights)
+                T["sim"] = round(time.time() - t, 2); t = time.time()
+                Z = None
+                if uf and uf.exists():
+                    try:
+                        with np.load(uf) as z:
+                            if str(z["key"]) == base:
+                                Z = z["Z"]
+                    except Exception:
+                        Z = None
+                if Z is None:
+                    import umap
+                    D = np.clip(1 - S, 0, 2)
+                    np.fill_diagonal(D, 0)
+                    n_nb = int(min(15, len(rows) - 1))
+                    Z = umap.UMAP(n_neighbors=n_nb, n_components=min(10, len(rows) - 2), min_dist=0.0,
+                                  metric="precomputed", random_state=42).fit_transform(D)
+                    del D
+                    T["umap"] = round(time.time() - t, 2)
+                    if uf:
+                        tmp = uf.with_name(uf.stem + ".tmp.npz")
+                        np.savez(tmp, Z=Z, key=np.array(base))
+                        os.replace(tmp, uf)
+                else:
+                    T["umap"] = 0
+                for k in [k for k in cache if len(k) == 2][:-1]:   # keep the newest two maps (each holds an N×N matrix)
+                    cache.pop(k)
+                cache[ukey] = (S, Z)
+            from sklearn.cluster import HDBSCAN
+            t = time.time()
+            lab = HDBSCAN(min_cluster_size=min_size, min_samples=max(2, min_size // 2)).fit_predict(Z)
+            T["hdbscan"] = round(time.time() - t, 2); t = time.time()
+            out = []
+            for g in sorted(set(lab.tolist()) - {-1}):
+                mem = [r for r, l in zip(range(len(rows)), lab) if l == g]
+                # borderline: non-members with high mean closeness to the members (listed in both)
+                avg = S[mem].mean(axis=0)
+                avg[mem] = -np.inf
+                near = [int(x) for x in np.argsort(-avg)[:5] if np.isfinite(avg[x]) and avg[x] > 0]
+                out.append({"members": [self.ids[rows[r]] for r in sorted(mem, key=lambda r: -self.scene_count[rows[r]])],
+                            "near": [self.ids[rows[r]] for r in near]})
+            out.sort(key=lambda g: -len(g["members"]))
+            T["near"] = round(time.time() - t, 2)
+            res = {"groups": out, "unclustered": int((lab == -1).sum()), "N": len(rows)}
+            cache[gkey] = res
+            if gf:
+                write_json(gf, {"key": f"{base}|{min_size}", "res": res})
+                for pat in ("u_*.npz", "g_*.json"):   # keep the newest few of each
+                    for f in sorted(gdir.glob(pat), key=lambda f: f.stat().st_mtime)[:-GROUPS_KEEP]:
+                        f.unlink(missing_ok=True)
+            T["total"] = round(time.time() - t0, 2)
+            self.last_timing = T
+            return {**res, "timing": T}
 
     def listing(self):
         return [{**p, "lib_scenes": int(self.scene_count[i]), "markers": int(self.marker_count[i]),
