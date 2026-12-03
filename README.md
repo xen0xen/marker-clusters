@@ -209,7 +209,7 @@ Ignored tags and settings are saved automatically.
 ## How it works
 
 1. Markers are read from Stash (time, marker tags, scene tags, preview URL).
-2. One frame each is taken at the start and at 5% of the webp preview, turned into vectors with CLIP (ViT-B-32 / LAION), and averaged. Markers without a webp use their screenshot.
+2. One frame each is taken at the start and at 15% of the webp preview, turned into vectors with CLIP (ViT-B-32 / LAION), and averaged. Markers without a webp use their screenshot.
 3. Tags become TF-IDF vectors, leaving out ignored and rarely used tags.
 4. Image, marker tags and scene tags are combined with weights and clustered with UMAP → HDBSCAN.
 
@@ -223,14 +223,14 @@ fetch.bat --positions 0.5
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--positions` | `0,0.05` | Which webp frames to use (fractions from the start, comma-separated). Their vectors are averaged |
+| `--positions` | `0,0.15` | Which webp frames to use (fractions from the start, comma-separated). Their vectors are averaged |
 | `--device` | `auto` | Uses an NVIDIA GPU if present (needs the CUDA build of PyTorch: answer Y in setup) |
 | `--workers` | 8 | Parallel downloads |
 | `--limit` | 0 | Process only the first N (for testing) |
 | `--redo-blank` | – | Fetch markers judged blank again |
 | `--flips` | – | Also build mirror / vertical flip / 180° vectors (for Flip-invariant). After one run, later fetches add them for new markers automatically |
 
-Changing the model or frame positions rebuilds all vectors (1.40.0 moved the default frames from 30% / 60% to the start / 5%, so the first fetch after updating rebuilds every marker's vector and takes about as long as the first fetch did). A fetch that finds no changes leaves `markers.json` untouched, so nothing reloads. Sprite vectorizing loads the image model only when a scene actually needs vectors, and rewrites its index only when something changed.
+Changing the model or frame positions rebuilds all vectors (1.40 moved the default frames from 30% / 60% to the start / 15%, so the first fetch after updating rebuilds every marker's vector and takes about as long as the first fetch did). A fetch that finds no changes leaves `markers.json` untouched, so nothing reloads. Sprite vectorizing loads the image model only when a scene actually needs vectors, and rewrites its index only when something changed.
 
 ## Treating flipped images as the same (Flip-invariant)
 

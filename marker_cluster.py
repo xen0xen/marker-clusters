@@ -3914,7 +3914,7 @@ def main():
     f = sub.add_parser("fetch", help="get markers and build embeddings (changes only)")
     f.add_argument("--model", default="ViT-B-32")
     f.add_argument("--pretrained", default="laion2b_s34b_b79k")
-    f.add_argument("--positions", default="0,0.05",
+    f.add_argument("--positions", default="0,0.15",
                    help="which webp frames to use (fractions from the start, comma-separated). The frame embeddings are averaged")
     f.add_argument("--batch", type=int, default=32)
     f.add_argument("--workers", type=int, default=8, help="parallel downloads")
