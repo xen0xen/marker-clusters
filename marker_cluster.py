@@ -2919,6 +2919,8 @@ def make_handler(app: App):
                                        "fetched": data.get("fetched"), "status": st, "frames": frames, "speed": speed,
                                        "model": app.cache.model, "pretrained": app.cache.pretrained,
                                        "job": app.sprite_job.status(), "stash_url": public, "stream_key": app.args.api_key or ""})
+            if path in ("/combos", "/combos.html") and (HERE / "combos.html").exists():
+                return self.send(200, (HERE / "combos.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/find", "/find.html") and (HERE / "find.html").exists():
                 return self.send(200, (HERE / "find.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/help", "/help.html") and (HERE / "help.html").exists():
@@ -3626,6 +3628,34 @@ def make_handler(app: App):
                     st["sets"].append(cur)
                 write_json(app.sets_path, st)
                 return self.json(200, {"set": cur, "sets": st["sets"]})
+            if path == "/api/combos":   # Tag combos (test): tag pairs / triples liked more together (combos.py)
+                import combos as cb
+                app.reload_if_changed()
+                hid, ign = app.hidden(), {str(x) for x in app.ignored}
+                live = [m for m in app.markers if not m.get("deleted") and m["id"] not in hid]
+                ratings = {m["id"]: app.meta[m["id"]]["rating"] for m in live
+                           if app.meta.get(m["id"], {}).get("rating") is not None}
+                names = {}
+                for m in live:
+                    for x in (m.get("tags") or []) + (m.get("scene_tags") or []):
+                        names[str(x["id"])] = x["name"]
+                mtags_of = lambda m: set(app.tags_now(m)) - ign
+                stags_of = lambda m: {str(x["id"]) for x in m.get("scene_tags") or []} - ign
+                pnames = {p["id"]: p["name"] for p in app.all_performers()}
+                perfs_of = lambda m: [str(x.get("id")) for x in app.eff_perfs(m)]
+                try:
+                    t = time.time()
+                    res = cb.analyse(live, ratings, mtags_of, stags_of, perfs_of, names,
+                                     a=int(data.get("a", 2)), b=int(data.get("b", 0)),
+                                     min_n=max(2, int(data.get("min_n", 5))), min_perf=max(1, int(data.get("min_perf", 3))),
+                                     sort=data.get("sort") if data.get("sort") in ("lift", "mean", "n") else "lift")
+                    res["sec"] = round(time.time() - t, 2)
+                except Exception as e:
+                    return self.json(400, {"error": str(e)})
+                for x in res["combos"]:
+                    x["top_perf"] = [[pnames.get(p, p), k] for p, k in x["top_perf"]]
+                res["tv"] = app.thumb_ver()
+                return self.json(200, res)
             if path == "/api/recommend":   # Custom → Recommended: unrated markers predicted from the rated ones (recommend.py)
                 import recommend as rec
                 app.reload_if_changed()
@@ -3884,7 +3914,7 @@ def main():
     f = sub.add_parser("fetch", help="get markers and build embeddings (changes only)")
     f.add_argument("--model", default="ViT-B-32")
     f.add_argument("--pretrained", default="laion2b_s34b_b79k")
-    f.add_argument("--positions", default="0.3,0.6",
+    f.add_argument("--positions", default="0,0.05",
                    help="which webp frames to use (fractions from the start, comma-separated). The frame embeddings are averaged")
     f.add_argument("--batch", type=int, default=32)
     f.add_argument("--workers", type=int, default=8, help="parallel downloads")

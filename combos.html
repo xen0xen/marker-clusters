@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tag combos</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button,select{font:inherit;color:var(--ctl)}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 14px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:10px}
+.bar h1{font-size:16px;margin:0;flex:1}
+.bar a{color:var(--acc);text-decoration:none;font-size:14px}
+.src{font-size:13px;color:var(--sub);margin-top:2px}
+main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
+.tools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:10px}
+.tools .lab{font-size:12px;color:var(--sub)}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 9px;border-radius:8px;font-size:13px;color:var(--sub)}
+.seg button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+select{background:var(--chip);border:1px solid var(--line);border-radius:9px;padding:5px 8px;font-size:13px}
+.muted{color:var(--sub);font-size:13px}
+.note{color:var(--dim);font-size:12px;line-height:1.4;margin:0 0 10px}
+.cb{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--panel)}
+.cb .tg{font-weight:600;color:var(--head);font-size:15px;line-height:1.35}
+.cb .tg .st{border:1px solid var(--line);border-radius:6px;padding:0 5px;font-weight:500;color:var(--meta)}
+.cb .tg i{font-style:normal;color:var(--dim);font-weight:400;margin:0 4px}
+.cb .sc{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-top:2px}
+.cb .mean{font-size:17px;font-weight:600;color:var(--head)}
+.cb .lift{font-size:14px;font-weight:600}
+.cb .lift.up{color:var(--ok)} .cb .lift.dn{color:var(--sub)}
+.cb .alone{font-size:12px;color:var(--meta)}
+.cb .meta{font-size:12px;color:var(--meta);margin-top:2px}
+.cb .warn{color:#e0a458}
+.th{display:flex;gap:4px;margin-top:8px;overflow-x:auto}
+.th a{flex:0 0 auto;width:84px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:var(--chip);position:relative}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.empty{color:var(--sub);padding:30px 0;text-align:center}
+.busy{opacity:.5}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><a href="/performers" id="back">← Back</a><h1>Tag combos <span class="muted">(test)</span></h1></div>
+  <div class="src" id="stat">…</div>
+</header>
+<main>
+  <div class="tools">
+    <span class="lab">Marker tags</span><select id="ca"><option>0</option><option>1</option><option selected>2</option><option>3</option></select>
+    <span class="lab">Scene tags</span><select id="cbs"><option selected>0</option><option>1</option><option>2</option></select>
+  </div>
+  <div class="tools">
+    <div class="seg" id="sort"><button data-v="lift" class="on">Lift</button><button data-v="mean">Rating</button><button data-v="n">Count</button></div>
+  </div>
+  <div class="tools">
+    <span class="lab">Min markers</span><select id="minn"><option>3</option><option selected>5</option><option>10</option><option>20</option></select>
+    <span class="lab">Min performers</span><select id="minp"><option>1</option><option>2</option><option selected>3</option><option>5</option></select>
+  </div>
+  <p class="note">From your rated markers. <b>Rating</b>: the combo's average (pulled towards your overall average when there are few).
+    A combo is the marker tags and scene tags chosen above (2 to 4 in all); scene tags show in a frame.
+    <b>Lift</b>: how much higher than its best part (each single tag, and each combo one tag smaller) — high means liked especially <i>together</i>.
+    Orange: one performer makes up half or more of the markers, so it may be that performer rather than the combo.
+    "to find" = unrated markers with the combo. Tap a picture to open the marker.</p>
+  <div id="list"><div class="empty">…</div></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const K='mc.combos';
+const st=(()=>{ try{ return JSON.parse(localStorage.getItem(K)||'{}'); }catch(e){ return {}; } })();
+const save=()=>{ try{ localStorage.setItem(K,JSON.stringify(st)); }catch(e){} };
+for(const id of ['sort']){
+  const el=$('#'+id); if(st[id]) for(const b of el.children) b.classList.toggle('on',b.dataset.v===st[id]);
+  el.addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return;
+    for(const x of el.children) x.classList.toggle('on',x===b); st[id]=b.dataset.v; save(); run(); });
+}
+for(const id of ['ca','cbs','minn','minp']){ const el=$('#'+id); if(st[id]) el.value=st[id]; el.onchange=()=>{ st[id]=el.value; save(); run(); }; }
+const val=id=>$('#'+id+' .on').dataset.v;
+let seq=0;
+async function run(){
+  const n=++seq, box=$('#list'); box.classList.add('busy'); $('#stat').textContent='Working…';
+  try{
+    const r=await fetch('/api/combos',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({a:+$('#ca').value,b:+$('#cbs').value,sort:val('sort'),min_n:+$('#minn').value,min_perf:+$('#minp').value})});
+    const j=await r.json(); if(n!==seq) return; if(!r.ok) throw new Error(j.error||r.status);
+    $('#stat').textContent=`${j.rated} rated markers · average ★${j.mean} · ${j.tags_used} tags used · ${j.combos.length} combos · ${j.sec}s`;
+    box.innerHTML=j.combos.map(c=>{
+      const warn=c.top_share>=0.5;
+      return `<div class="cb"><div class="tg">${[...c.mtags.map(esc),...c.stags.map(x=>`<span class="st">${esc(x)}</span>`)].join('<i>+</i>')}</div>
+        <div class="sc"><span class="mean">★${c.mean}</span><span class="lift ${c.lift>0?'up':'dn'}">${c.lift>0?'+':''}${c.lift}</span>
+          <span class="alone">alone ★${c.alone} (${esc(c.alone_of)})</span></div>
+        <div class="meta">${c.n} rated · ${c.perfs} performers · ${c.scenes} scenes · ${c.unrated} to find</div>
+        <div class="meta ${warn?'warn':''}">Most: ${c.top_perf.map(([p,k])=>`${esc(p)} ${k}`).join(', ')}${warn?` · ${Math.round(c.top_share*100)}% one performer`:''}</div>
+        <div class="th">${c.best.map(id=>`<a href="/?m=${encodeURIComponent(id)}"><img loading="lazy" src="/thumbs/${id}.jpg?v=${j.tv}" alt=""></a>`).join('')}</div></div>`;
+    }).join('') || '<div class="empty">No combos with these settings. Try smaller minimums.</div>';
+  }catch(e){ if(n!==seq) return; box.innerHTML=`<div class="empty">${esc(e.message)}</div>`; $('#stat').textContent=''; }
+  if(n===seq) box.classList.remove('busy');
+}
+run();
+</script>
+<script>/* ← Back: to the screen this came from (Performers when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>
+</body>
+</html>
