@@ -10,7 +10,7 @@
 <script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 button,select{font:inherit;color:var(--ctl)} input{font:inherit;color:inherit}
 body{height:auto;min-height:100svh}
 .main{display:flex;flex-direction:column;height:100svh}
@@ -18,24 +18,24 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .bar{display:flex;align-items:center;gap:10px}
 .bar h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #rulesBtn{width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);font-size:12px;padding:0;margin-left:4px;vertical-align:2px;cursor:pointer}
-#rulesBtn[aria-expanded="true"]{border-color:var(--acc);color:var(--acc)}
+#rulesBtn[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
 #gist{font-size:12px;font-weight:400;color:var(--sub)}
 .rules{font-size:12.5px;color:var(--sub);line-height:1.45;margin:6px 0 2px}
-.bar a{color:var(--acc);text-decoration:none;font-size:14px;white-space:nowrap}
+.bar a{color:var(--accent);text-decoration:none;font-size:14px;white-space:nowrap}
 .muted{color:var(--sub);font-size:13px}
 .est{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px}
 .est b{font-size:15px}
 .est{min-height:22px}
-.track{position:relative;flex:1;height:8px;border-radius:99px;background:var(--chip);min-width:60px}
-.track .band{position:absolute;top:0;bottom:0;border-radius:99px;background:color-mix(in srgb,var(--acc) 35%,transparent)}
-.track .dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--acc);border:2px solid var(--panel)}
+.track{position:relative;flex:1;height:8px;border-radius:99px;background:var(--raised);min-width:60px}
+.track .band{position:absolute;top:0;bottom:0;border-radius:99px;background:color-mix(in srgb,var(--accent) 35%,transparent)}
+.track .dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--accent);border:2px solid var(--card)}
 .track .was{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--sub);opacity:.7}
 /* the two markers: stacked on a portrait phone, side by side otherwise */
 .arena{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 3rem minmax(0,1fr);gap:10px;padding:10px 12px;max-width:1200px;width:100%;margin:0 auto}
 .vs{display:flex;align-items:center;justify-content:center}
 .vs::before{content:"VS";display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;font:800 .8rem/1 system-ui,sans-serif;letter-spacing:.1em;
-  color:var(--acc);background:var(--panel);border:1px solid color-mix(in srgb,var(--acc) 45%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12)}
-.card{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;
+  color:var(--accent);background:var(--card);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.card{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;
   transition:transform .12s ease,border-color .15s;animation:in .25s cubic-bezier(.22,1,.36,1) both}
 .card:active{transform:scale(.985)}
 .card.win{border-color:var(--win);box-shadow:0 0 0 2px var(--win) inset}
@@ -51,28 +51,30 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .cap .l1 .t{flex:1;min-width:0}
 .cap .tm{color:var(--meta);font-weight:600}
 .cap .snd{position:static;flex:none;width:30px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--sub);font-size:18px;display:grid;place-items:center;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none}
-.cap .snd.on{background:transparent;color:var(--acc)}
+.cap .snd.on{background:transparent;color:var(--accent)}
 .cap .snd svg{width:18px;height:18px}
 .cap .go{flex:none;color:var(--ctl);text-decoration:none;font-size:15px;line-height:1;padding:4px 4px}
 .tagl{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:700;padding:2px 8px;border-radius:8px}
 .cap{flex:none;padding:7px 10px 8px;min-width:0}
 .cap .t{font-weight:600;color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap .s{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap .l2{display:flex;align-items:center;gap:4px;min-width:0}.cap .l2 .s{flex:1;min-width:0}
+.cap .l2 .wlb.cm{height:22px}
 .cap .r{float:right;margin-left:8px;font-size:13px;color:var(--sub)}
 .acts{flex:none;display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:1200px;width:100%;margin:0 auto}
-.btn{flex:1 1 0;min-width:0;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:9px 8px;font-size:14px;cursor:pointer;white-space:nowrap}
-.btn.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+.btn{flex:1 1 0;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 8px;font-size:14px;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
 .btn[disabled]{opacity:.45;cursor:default}
 .empty{margin:30px 16px;text-align:center;color:var(--sub)}
-.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--meta);color:var(--bg);
   padding:9px 14px;border-radius:12px;font-size:14px;display:none;gap:12px;align-items:center;z-index:50;max-width:92vw}
 .toast.on{display:flex}
-.toast button{border:0;background:transparent;color:var(--acc);font-weight:700;cursor:pointer}
+.toast button{border:0;background:transparent;color:var(--accent);font-weight:700;cursor:pointer}
 .arena{position:relative}
 /* shown only when the phone holds autoplay back: small, next to the VS mark */
 #tapPlay{position:absolute;left:50%;top:50%;transform:translate(calc(-50% + 3.4rem),-50%);z-index:5;border:1px solid var(--line);border-radius:999px;
-  padding:3px 10px;font-size:12px;font-weight:600;background:var(--panel);color:var(--acc);box-shadow:0 1px 6px rgba(0,0,0,.12);cursor:pointer}
-.vs.held::before{content:"Tap";color:var(--acc-ink);background:var(--acc);border-color:var(--acc);letter-spacing:.02em}
+  padding:3px 10px;font-size:12px;font-weight:600;background:var(--card);color:var(--accent);box-shadow:0 1px 6px rgba(0,0,0,.12);cursor:pointer}
+.vs.held::before{content:"Tap";color:var(--on-accent);background:var(--accent);border-color:var(--accent);letter-spacing:.02em}
 .hint{text-align:center;font-size:12px;color:var(--sub);padding:0 12px}
 @media (max-width:48rem) and (orientation:portrait){
   .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0 minmax(0,1fr);gap:8px;padding:8px 10px}
@@ -225,10 +227,10 @@ function capLines(m){
 }
 function card(m,side,label){
   const [main,rest]=capLines(m);
-  return `<div class="card" data-side="${side}">
+  return `<div class="card" data-side="${side}" data-wltitle="${esc(main)}">
     <div class="media">${media(m)}${label?`<span class="tagl">${label}</span>`:''}</div>
-    <div class="cap"><div class="l1"><span class="t">${esc(main)} <span class="tm">· ${fmt(m.s)}</span></span><button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button>${wlButtons('m',m.id)}<a class="go" href="/?m=${encodeURIComponent(m.id)}" target="_blank" rel="noopener" title="Open the marker details (new tab; not a vote)">↗</a></div>
-      <div class="s">${esc(rest.join(' · '))}</div></div></div>`;
+    <div class="cap"><div class="l1"><span class="t">${esc(main)} <span class="tm">· ${fmt(m.s)}</span></span><button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button>${wlButtons('m',m.id,{comment:false})}<a class="go" href="/?m=${encodeURIComponent(m.id)}" target="_blank" rel="noopener" title="Open the marker details (new tab; not a vote)">↗</a></div>
+      <div class="l2"><span class="s">${esc(rest.join(' · '))}</span>${wlComment('m',m.id)}</div></div></div>`;
 }
 // Sound: one card at a time; turning one on mutes the other. Taps on it never count as a vote.
 function setSound(side){

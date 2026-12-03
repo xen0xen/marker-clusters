@@ -1,5 +1,5 @@
 /* Page menu, the same on every page: one round button in the header opens Markers / Scenes / Performers /
-   Liked / Disliked, so any page is one tap from any other (← Back still goes to the screen before).
+   Feedback, so any page is one tap from any other (← Back still goes to the screen before).
    Put <span data-navmenu></span> where the button goes. */
 (function(){
   const sv=p=>`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
@@ -7,15 +7,18 @@
     ['/','Markers',sv('<path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/>')],
     ['/scenes','Scenes',sv('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/>')],
     ['/performers','Performers',sv('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-3.9 3.8-6 7.5-6s6.7 2.1 7.5 6"/>')],
-    ['/likes','Liked / Disliked',sv('<path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3"/>')],
+    ['/feedback','Feedback',sv('<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/>')],
   ];
+  // second group: tools and their prep pages (smaller, under a divider)
+  const TOOLS=[['/find','Sprite search'],['/sprites','Sprite search prep'],['/text','Semantic search prep'],['/pairing','Missing tags'],['/help','Help']];
   const here=location.pathname.replace(/\.html$/,'').replace(/\/index$/,'/')||'/';
   function mount(){
     document.querySelectorAll('[data-navmenu]').forEach(el=>{
       if(el.dataset.done) return; el.dataset.done=1;
       el.classList.add('navm');
       el.innerHTML=`<button class="navbtn" aria-label="Go to" aria-haspopup="true" aria-expanded="false" title="Go to another page">${sv('<path d="M4 6h16M4 12h16M4 18h16"/>')}</button>
-        <div class="navpop" hidden>${PAGES.map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}</div>`;
+        <div class="navpop" hidden>${PAGES.map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
+          <div class="navdiv"></div>${TOOLS.map(([u,n])=>`<a href="${u}" class="tool ${u===here?'cur':''}"><span>${n}</span></a>`).join('')}</div>`;
       const b=el.querySelector('.navbtn'), pop=el.querySelector('.navpop');
       b.addEventListener('click',e=>{ e.stopPropagation(); pop.hidden=!pop.hidden; b.setAttribute('aria-expanded',String(!pop.hidden)); });
       pop.addEventListener('click',e=>{ const a=e.target.closest('a'); if(a&&a.classList.contains('cur')){ e.preventDefault(); pop.hidden=true; } });

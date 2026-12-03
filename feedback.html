@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feedback</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
+<script src="/nav.js"></script>
+<script src="/watch.js"></script>
+<style>
+/* Feedback: every marker or scene with a 👍, a 👎 or a comment, latest activity first. Spacing and control sizes
+   follow the Mantine scale (dev/design/MANTINE.md): 8 / 12 / 16 px gaps, 36–42 px controls, 8 px radius. */
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:var(--ctl)}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 16px 10px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:12px}
+.bar h1{font-size:16px;margin:0;flex:1}
+.bar a{color:var(--accent);text-decoration:none;font-size:14px}
+.filters{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+/* SegmentedControl (Mantine): one raised track, the chosen one on a darker pill */
+.segc{display:flex;background:var(--raised);border-radius:8px;padding:3px;gap:2px}
+.segc button{border:0;background:none;height:30px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--sub);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.segc button svg{width:15px;height:15px}
+.segc button .n{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}
+.segc button.on{background:var(--bg);color:var(--head)}
+.segc button.on .n{color:var(--sub)}
+.segc button[data-f=up].on svg{color:var(--win)} .segc button[data-f=down].on svg{color:var(--bad)} .segc button[data-f=talk].on svg{color:var(--accent)}
+main{padding:4px 16px 60px;max-width:760px;margin:0 auto}
+/* one item: picture (framed by its thumb), what it is, then its comments as a thread */
+.it{padding:14px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;gap:12px;align-items:flex-start}
+.th{position:relative;flex:none;width:128px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--raised);
+  outline:2px solid transparent;outline-offset:-2px}
+.th.up{outline-color:var(--win)} .th.down{outline-color:var(--bad)}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th .bd{position:absolute;right:4px;bottom:4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.62)}
+.th .bd svg{width:12px;height:12px}
+.th.up .bd{color:var(--win)} .th.down .bd{color:var(--bad)}
+.hd{flex:1;min-width:0}
+.hd a{text-decoration:none;color:inherit}
+.tt{color:var(--head);font-weight:600;font-size:15px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sub{color:var(--dim);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:12.5px;color:var(--sub);flex-wrap:wrap}
+.st svg{width:14px;height:14px}
+.st .up{color:var(--win)} .st .down{color:var(--bad)}
+.st .fact{color:var(--meta)}
+.thread{margin:10px 0 0 140px;display:flex;flex-direction:column;gap:8px}
+.c{border-left:2px solid var(--line);padding-left:10px}
+.c .x{color:var(--meta);font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.c .w{color:var(--dim);font-size:12px}
+.more{align-self:flex-start;border:0;background:none;color:var(--accent);font-size:13px;padding:0;cursor:pointer}
+.act{display:flex;align-items:center;gap:4px;margin-top:8px}
+.act .add{height:30px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ctl);font-size:13px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.act .add svg{width:15px;height:15px}
+@media (max-width:420px){ .th{width:112px} .thread{margin-left:0} }
+.empty{color:var(--sub);padding:40px 0;text-align:center;line-height:1.6}
+.pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0}
+.pager button{height:36px;border:1px solid var(--line);border-radius:8px;padding:0 14px;background:transparent}
+.pager button[disabled]{opacity:.4}
+.muted{color:var(--sub);font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:9px 14px;font-size:13px;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:90vw}
+.toast.on{opacity:.95}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Feedback</h1><span data-navmenu></span></div>
+  <div class="filters">
+    <div class="segc" id="f" role="tablist"></div>
+    <div class="segc" id="kind"><button data-k="" class="on">All</button><button data-k="m">Markers</button><button data-k="s">Scenes</button></div>
+  </div>
+</header>
+<main>
+  <div id="list"><div class="empty">…</div></div>
+  <div class="pager" id="pager"></div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+/* Feedback: 👍 Liked, 👎 Disliked and comments on markers and scenes, latest activity first.
+   Each item: its picture (green or red frame for the thumb), what it is, when it got its thumb, and its comments
+   (the latest two; "Show all" for the rest). The picture and the title open the marker or scene details;
+   "Comment" opens the comment sheet (watch.js), where comments are added or removed. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{ s=Math.floor(s||0); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); };
+let toastT; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
+const K='mc.feedback', st=(()=>{ try{ return JSON.parse(localStorage.getItem(K)||'{}'); }catch(e){ return {}; } })();
+const S={f:st.f||'all', k:st.k||'', pg:0, items:[], tv:0, now:0, open:new Set()};
+const save=()=>{ try{ localStorage.setItem(K,JSON.stringify({f:S.f,k:S.k})); }catch(e){} };
+const FILTERS=[['all','All',''],['up','Liked','up'],['down','Disliked','down'],['talk','Comments only','cm']];
+const keep=(x,f)=>f==='all'||(f==='talk'?!x.v:x.v===f);
+async function load(){ const j=await (await fetch('/api/watch')).json(); S.items=j.items||[]; S.tv=j.tv; S.now=j.now; render(); }
+function onFeedbackChange(){ load(); }   // called by watch.js after a thumb or a comment changes
+function render(){
+  const inKind=S.items.filter(x=>!S.k||x.k===S.k);
+  $('#f').innerHTML=FILTERS.map(([v,n,i])=>`<button data-f="${v}" class="${S.f===v?'on':''}" title="${n}" aria-label="${n}">${i?wlSvg(i):''}${i?'':n}<span class="n">${inKind.filter(x=>keep(x,v)).length}</span></button>`).join('');
+  document.querySelectorAll('#kind button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.k));
+  const rows=inKind.filter(x=>keep(x,S.f));
+  const P=40, pages=Math.max(1,Math.ceil(rows.length/P)); S.pg=Math.min(S.pg,pages-1);
+  $('#list').innerHTML=rows.slice(S.pg*P,S.pg*P+P).map(x=>{
+    const key=x.k+':'+x.id;
+    const href=x.k==='m'?`/?m=${encodeURIComponent(x.id)}`:`/scenes?open=${encodeURIComponent(x.id)}`;
+    const pic=x.k==='m'?`/thumbs/${encodeURIComponent(x.id)}.jpg?v=${S.tv}`:`/shot/${encodeURIComponent(x.id)}.jpg`;
+    const title=x.gone?'No longer in Marker Clusters':(x.t||(x.k==='m'?'Marker ':'Scene ')+x.id);
+    const sub=x.k==='m'?['Marker',x.st,x.s!=null?fmt(x.s):'',x.d?'deleted in Stash':''].filter(Boolean).join(' · '):'Scene';
+    const fact=x.k==='m'&&x.r!=null?`★${x.r}`:x.k==='s'&&x.mk?`${x.mk} marker${x.mk>1?'s':''} now`:'';
+    const state=x.v?`<span class="${x.v}">${wlSvg(x.v)}</span>${x.v==='up'?'Liked':'Disliked'} ${esc(wlWhen(x.vt||x.added,S.now))}`
+      :`${wlSvg('cm')}Comments only`;
+    const cs=x.comments||[], all=S.open.has(key), shown=all?cs:cs.slice(-2);
+    return `<article class="it" data-wltitle="${esc(title)}">
+      <div class="top"><a class="th ${x.v||''}" href="${href}" aria-label="Open the ${x.k==='m'?'marker':'scene'} details"><img loading="lazy" src="${pic}" alt="" onerror="this.style.visibility='hidden'">${x.v?`<span class="bd">${wlSvg(x.v)}</span>`:''}</a>
+        <div class="hd"><a href="${href}"><div class="tt">${esc(title)}</div><div class="sub">${esc(sub)}</div></a>
+          <div class="st">${state}${fact?` <span class="fact">${esc(fact)}</span>`:''}</div></div></div>
+      <div class="thread">${cs.length>shown.length?`<button class="more" data-open="${esc(key)}">Show all ${cs.length} comments</button>`:''}
+        ${shown.map(c=>`<div class="c"><div class="x">${esc(c.text)}</div><div class="w">${esc(wlWhen(c.t,S.now))}</div></div>`).join('')}
+        <div class="act"><button class="add" data-wlc="${esc(key)}">${wlSvg('cm')}${cs.length?'Comment':'Add a comment'}</button>${all&&cs.length>2?`<button class="more" data-close="${esc(key)}">Show fewer</button>`:''}</div></div>
+    </article>`;
+  }).join('') || `<div class="empty">${S.f==='all'?'Nothing here yet.':'Nothing in this filter.'}<br>Use 👍 👎 and 💬 under a marker or a scene (details, battles, Gem hunt).</div>`;
+  $('#pager').innerHTML=pages>1?`<button data-pg="${S.pg-1}" ${S.pg?'':'disabled'}>‹ Prev</button><span class="muted">${S.pg+1} / ${pages}</span><button data-pg="${S.pg+1}" ${S.pg<pages-1?'':'disabled'}>Next ›</button>`:'';
+}
+document.addEventListener('click',e=>{
+  const f=e.target.closest('#f button'); if(f){ S.f=f.dataset.f; S.pg=0; save(); render(); return; }
+  const k=e.target.closest('#kind button'); if(k){ S.k=k.dataset.k; S.pg=0; save(); render(); return; }
+  const o=e.target.closest('[data-open]'); if(o){ S.open.add(o.dataset.open); render(); return; }
+  const c=e.target.closest('[data-close]'); if(c){ S.open.delete(c.dataset.close); render(); return; }
+  const p=e.target.closest('[data-pg]'); if(p&&!p.disabled){ S.pg=+p.dataset.pg; render(); scrollTo(0,0); }
+});
+load();
+</script>
+<script>/* ← Back: to the screen this came from (the main page when opened directly) */(()=>{const b=document.getElementById('back');if(b&&document.referrer&&new URL(document.referrer).origin===location.origin)b.addEventListener('click',e=>{e.preventDefault();history.back();});})();</script>
+</body>
+</html>

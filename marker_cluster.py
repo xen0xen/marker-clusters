@@ -1644,8 +1644,24 @@ class App:
     # ── Liked / Disliked: markers ("m") and scenes ("s") to come back to; ↗ opens their details.
     #    v = "up" (👍 worth coming back to) or "down" (👎 not wanted: to clear out later) ──
     def _watch(self):
+        """Feedback items: {k: "m" | "s", id, v: "up" | "down" | None, vt: when v was set, added: first seen (epoch s),
+        last: latest activity, comments: [{t: epoch s, text}]}. An item with no thumb and no comment is dropped.
+        Items from before 1.44 (added as text, one "note") are converted when read."""
         if not hasattr(self, "_wl"):
-            self._wl = read_json(self.cache.root / "likes.json", {"items": []})
+            wl = read_json(self.cache.root / "likes.json", {"items": []})
+            for x in wl["items"]:
+                if isinstance(x.get("added"), str):
+                    try:
+                        x["added"] = int(time.mktime(time.strptime(x["added"], "%Y-%m-%d %H:%M")))
+                    except ValueError:
+                        x["added"] = int(time.time())
+                x.setdefault("v", "up")
+                x.setdefault("vt", x["added"] if x["v"] else None)
+                x.setdefault("comments", [])
+                if x.get("note"):
+                    x["comments"].append({"t": x["added"], "text": x.pop("note")})
+                x.setdefault("last", max([x["added"]] + [c["t"] for c in x["comments"]]))
+            self._wl = wl
             self._wl_lock = threading.Lock()
         return self._wl
 
@@ -1661,8 +1677,8 @@ class App:
             if not m.get("deleted"):
                 mk_of[str(m["scene_id"])] += 1
         out = []
-        for it in wl["items"]:
-            e = {"v": "up", **it}
+        for it in sorted(wl["items"], key=lambda x: -x.get("last", 0)):
+            e = dict(it)
             if it["k"] == "m":
                 m = by_id.get(it["id"])
                 if m:
@@ -1674,18 +1690,59 @@ class App:
             else:
                 e.update(t=stitle.get(it["id"], ""), mk=mk_of.get(it["id"], 0))
             out.append(e)
-        return {"items": out, "tv": self.thumb_ver()}
+        return {"items": out, "tv": self.thumb_ver(), "now": int(time.time())}
+
+    def _witem(self, k, iid, make=False):
+        wl = self._watch()
+        it = next((x for x in wl["items"] if x["k"] == k and x["id"] == iid), None)
+        if it is None and make:
+            now = int(time.time())
+            it = {"k": k, "id": iid, "v": None, "vt": None, "added": now, "last": now, "comments": []}
+            wl["items"].append(it)
+        return it
+
+    def _wsave(self, it):
+        wl = self._watch()
+        if it is not None and not it["v"] and not it["comments"]:
+            wl["items"] = [x for x in wl["items"] if x is not it]
+        write_json(self.cache.root / "likes.json", wl)
 
     def watch_set(self, k, iid, v):
+        """👍 / 👎 / off. Taking the thumb off keeps the item while it has comments (a neutral item)."""
         if k not in ("m", "s") or not iid or v not in ("up", "down", None):
             raise ValueError("bad item")
-        wl = self._watch()
+        self._watch()
         with self._wl_lock:
-            wl["items"] = [x for x in wl["items"] if not (x["k"] == k and x["id"] == iid)]
-            if v:
-                wl["items"].insert(0, {"k": k, "id": iid, "v": v, "added": time.strftime("%Y-%m-%d %H:%M")})
-            write_json(self.cache.root / "likes.json", wl)
-        return {"ok": True, "v": v, "n": len(wl["items"])}
+            it = self._witem(k, iid, make=bool(v))
+            if it is not None:
+                now = int(time.time())
+                it["v"], it["vt"], it["last"] = v, (now if v else None), now
+                self._wsave(it)
+        return {"ok": True, "v": v, "n": len(self._wl["items"])}
+
+    def watch_comment(self, k, iid, text=None, drop=None):
+        """Add a comment ({text}) or remove one ({drop: its time}); a comment alone makes a neutral item."""
+        if k not in ("m", "s") or not iid:
+            raise ValueError("bad item")
+        self._watch()
+        with self._wl_lock:
+            if drop is not None:
+                it = self._witem(k, iid)
+                if it is None:
+                    return {"ok": False, "error": "no such item"}
+                it["comments"] = [c for c in it["comments"] if c["t"] != int(drop)]
+            else:
+                text = str(text or "").strip()[:1000]
+                if not text:
+                    return {"ok": False, "error": "empty comment"}
+                it = self._witem(k, iid, make=True)
+                now = int(time.time())
+                t = max([now] + [c["t"] + 1 for c in it["comments"]])   # unique per item (used to remove one)
+                it["comments"].append({"t": t, "text": text})
+                it["last"] = t
+            self._wsave(it)
+            gone = it not in self._wl["items"]
+        return {"ok": True, "item": None if gone else it}
 
     # ── Scene Gem hunt: when each scene was last shown (unseen ones are drawn first), scenes without a preview ──
     def shunt(self, seen=None, nopreview=None):
@@ -2982,7 +3039,9 @@ def make_handler(app: App):
                                        "fetched": data.get("fetched"), "status": st, "frames": frames, "speed": speed,
                                        "model": app.cache.model, "pretrained": app.cache.pretrained,
                                        "job": app.sprite_job.status(), "stash_url": public, "stream_key": app.args.api_key or ""})
-            for pg_ in ("likes", "scenehunt"):   # Liked / Disliked, Scene Gem hunt
+            if path in ("/likes", "/likes.html"):   # the old name of Feedback
+                path = "/feedback"
+            for pg_ in ("feedback", "scenehunt"):   # Feedback (👍 / 👎 / comments), Scene Gem hunt
                 if path in ("/" + pg_, f"/{pg_}.html") and (HERE / f"{pg_}.html").exists():
                     return self.send(200, (HERE / f"{pg_}.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/find", "/find.html") and (HERE / "find.html").exists():
@@ -3068,7 +3127,14 @@ def make_handler(app: App):
                 return self.send(200, (HERE / "scenes.html").read_bytes(), "text/html; charset=utf-8")
             if path == "/api/scenes/state":
                 return self.json(200, app.scenes_state())
-            if path == "/api/watch":   # Liked / Disliked: markers and scenes to come back to
+            if path == "/api/watch":   # Feedback: 👍 / 👎 / comments on markers and scenes (?k=&id= = that one item, raw)
+                q = parse_qs(urlparse(self.path).query)
+                if q.get("k") and q.get("id"):
+                    app._watch()
+                    return self.json(200, {"item": app._witem(q["k"][0], q["id"][0]), "now": int(time.time())})
+                if q.get("brief"):   # just what the buttons need: thumb and comment count per item
+                    return self.json(200, {"items": [{"k": x["k"], "id": x["id"], "v": x["v"], "n": len(x["comments"])}
+                                                     for x in app._watch()["items"]]})
                 return self.json(200, app.watch_state())
             if path == "/api/scenes/hunt":   # Scene Gem hunt: when each scene was last shown, and scenes with no preview
                 return self.json(200, app.shunt())
@@ -3735,6 +3801,8 @@ def make_handler(app: App):
                 return self.json(200, {"results": res[:k], "total": len(res), "check": check})
             if path == "/api/watch":   # {k: "m" | "s", id, v: "up" | "down" | null (off)}
                 return self.json(200, app.watch_set(str(data.get("k")), str(data.get("id")), data.get("v")))
+            if path == "/api/watch/comment":   # {k, id, text} adds a comment; {k, id, drop: its time} removes one
+                return self.json(200, app.watch_comment(str(data.get("k")), str(data.get("id")), data.get("text"), data.get("drop")))
             if path == "/api/scenes/hunt":   # {seen: [scene ids]} / {nopreview: scene id}
                 return self.json(200, app.shunt(seen=[str(x) for x in data.get("seen") or []], nopreview=data.get("nopreview")))
             if path == "/api/hidden":   # the special Custom cluster "Hidden": {ids, hide: true/false}

@@ -303,10 +303,9 @@ A grid of whole scenes. Open it from the page menu (☰, at the top of every pag
 - **Gem hunt** (scene details): the scene's preview against others from the list as filtered now, leaving out scenes that have markers. The one you tap stays, the other is let go; nothing is rated. Scenes not shown before come first, then the ones shown longest ago (`cache/scene_hunt.json`); scenes whose preview can't be played are skipped for a week. Useful for looking through scenes that have no markers yet, e.g. filtered by a performer group made in Performers → Custom (Scenes 1 to 1, Select all, Save).
 - Screenshots are shrunk to 480 px and kept in `cache/shots/`.
 
-## Liked / Disliked
+## Feedback (👍 👎 and comments)
 
-👍 Liked (worth coming back to) and 👎 Disliked (not wanted, to clear out later) for markers and scenes: next to the sound button in marker details and the battles, under the picture in scene details, and in Scene Gem hunt. One of the two per item; tap the lit one to take it off (e.g. in the details once checked). Never a vote. The page menu (☰ at the top of every page) → Liked / Disliked lists them in two tabs; ↗ opens the details. Saved in `cache/likes.json`.
-- A list fetched by an older version has no updated date, code or tags; press Update from Stash once.
+👍 Liked (worth coming back to) and 👎 Disliked (not wanted, to clear out later) for markers and scenes, plus comments: as many as you like, each with its time. In marker and scene details they sit in the row under the title (sound, 👍 👎, 💬); in the battles and Scene Gem hunt, 👍 👎 next to the sound button and 💬 on the second line. A comment alone also puts an item on the list, with no thumb. Never a vote. The page menu (☰) → **Feedback** lists everything, latest activity first, filtered by thumb or comments-only and by markers or scenes. Saved in `cache/likes.json`.
 
 ## Performers
 
