@@ -324,7 +324,7 @@ async function openPerf(id, push=true){
       <div class="acts"><a class="open" href="${S.stash}/performers/${id}" target="_blank" rel="noopener">Stash ↗</a>
         ${p.markers?`<a class="btn" style="text-decoration:none;color:var(--meta)" href="/?q=${encodeURIComponent(p.name)}" title="Show this performer's markers in Auto clusters">Markers (${p.markers})</a>`:''}
         ${p.lib_scenes?`<a class="btn" style="text-decoration:none;color:var(--meta)" href="/scenes?q=${encodeURIComponent(p.name)}" title="This performer's scenes in the Scenes module">Scenes (${p.lib_scenes})</a>`:''}
-        ${p.markers>1?`<a class="btn" style="text-decoration:none;color:var(--meta)" href="/battle?pf=${encodeURIComponent(id)}" title="Winner stays on between this performer's markers (rated or not); the winner goes on to the rating battle">⚔ Battle</a>`:''}
+        ${p.markers>1?`<a class="btn" style="text-decoration:none;color:var(--meta);display:inline-flex;align-items:center;gap:6px" href="/battle?pf=${encodeURIComponent(id)}" title="Winner stays on between this performer's markers (rated or not); the winner goes on to the rating battle">${ic('swords')}Battle</a>`:''}
         ${S.stack.length>1?'<button class="btn" id="back">Back</button>':''}<button class="btn" id="close">Close</button></div></div></div>
     <div class="target">${cLabel()}</div>
     <div class="tools" style="margin-bottom:12px">
