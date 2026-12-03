@@ -26,13 +26,28 @@ right second. It runs on your Windows PC or Mac, next to Stash, and is made to b
 2. Install [Python 3.12](https://www.python.org/downloads/windows/) and tick **Add python.exe to PATH**.
 3. Double-click **setup.bat** (several minutes; it asks about the GPU if you have an NVIDIA card).
 4. Edit **settings.bat**: `STASH_URL` (default `http://localhost:9999`) and `STASH_API_KEY` (only if Stash has a password).
-5. Double-click **fetch_test.bat** (100 markers, to check), then **fetch.bat** (all markers).
-6. Double-click **serve.bat** and open the address it shows on your phone, e.g. `http://192.168.x.x:8766`.
-   Allow **Private networks** if Windows asks.
+5. Double-click **fetch_test.bat** to import 100 markers as a check (the first run downloads the image model, about
+   600 MB), then **fetch.bat** to import all markers. Closing it midway keeps what is done; running it again continues.
+6. Double-click **serve.bat** and keep its window open. Allow **Private networks** if Windows asks. Open
+   `http://127.0.0.1:8766` on the PC, or the phone address the window shows (e.g. `http://192.168.x.x:8766`).
+7. The **Auto** tab groups your markers on first open. Tap a thumbnail, then **Stash ↗** to play from that time.
 
 **macOS**: use the `-mac-dist.zip` and the `.command` scripts in place of the `.bat` files. Run
 `xattr -dr com.apple.quarantine ~/marker-cluster` once so macOS lets the scripts run.
 [Details](docs/GUIDE.md#macos).
+
+## Get Sprite search ready
+
+Sprite search looks through every frame of the sprites Stash made for your videos, so those frames are vectorized first.
+Stash must have generated sprites (Stash → Settings → Tasks → Generate, with Sprites ticked).
+
+1. Open ☰ → **Sprite search prep** and press **Update** to read the scene list from Stash.
+2. Set **Vectorize the top** to about 20 and press **Start**. The page shows the speed and an estimate for the rest.
+3. Vectorize the rest (raise the number and Start again). A large library takes hours: overnight is a good time.
+   Stopping keeps finished scenes; the next Start continues.
+4. Open ☰ → **Sprite search** and either type what should be in the picture in **Look**
+   (e.g. `a person wearing lingerie`), or start from examples: **Sprite search ↗** on an Auto group, or
+   **Similar moments** in a marker's details.
 
 ## Use it from anywhere
 
