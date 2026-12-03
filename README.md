@@ -4,8 +4,6 @@ Narrow a big [Stash](https://github.com/stashapp/stash) library down before you 
 scene markers by what is actually on screen, finds similar moments in videos that have no markers yet, and plays from the
 right second. It runs on your Windows PC or Mac, next to Stash, and is made to be used from a phone browser.
 
-![Marker list, Sprite search and a rating battle (test data)](help_img/overview.jpg)
-
 ## What it does
 
 - **Groups markers by look** (image vectors from CLIP, optionally mixed with tags), plus your own groups built from examples.
