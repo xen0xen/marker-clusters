@@ -212,6 +212,10 @@ Ignored tags and settings are saved automatically.
 
 1. Markers are read from Stash (time, marker tags, scene tags, preview URL).
 2. One frame each is taken at the start and at 15% of the webp preview, turned into vectors with CLIP (ViT-B-32 / LAION), and averaged. Markers without a webp use their screenshot.
+   For Auto and for Sprite search from examples, these vectors are then mapped into a space tuned on
+   hand-sorted examples (`tuned_space.npz`, fixed numbers shipped with the program), so pictures that look
+   alike to a person come closer. Look (words) always uses plain CLIP. Delete `tuned_space.npz` to go back
+   to plain CLIP; with another image model it is not used.
 3. Tags become TF-IDF vectors, leaving out ignored and rarely used tags.
 4. Image, marker tags and scene tags are combined with weights and clustered with UMAP → HDBSCAN.
 

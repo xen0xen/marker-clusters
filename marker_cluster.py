@@ -38,6 +38,7 @@ PERF_BG_GAP = 600  # ... with this much time between the steps
 PERF_BG_IDLE = 300  # ... and only when the Performers page wasn't used for this long
 DEV_JS = HERE / "devtools.js"      # optional, not shipped: developer readouts (e.g. Groups timing)
 DEV_REVIEW = HERE / "devreview.py"  # optional, not shipped: review of image-only Auto groups (/review)
+DEV_FACETS = HERE / "devfacets.py"  # optional, not shipped: facet review (/facets)
 VERSION = (HERE / "VERSION.txt").read_text(encoding="utf-8").strip() if (HERE / "VERSION.txt").exists() else "dev"
 
 DEFAULT_PARAMS = {
@@ -1445,6 +1446,13 @@ class App:
             self.mcprev.check(self.markers)
         self.emb_ids, self.emb_vecs = self.cache.load_embeddings()
         self.flips = self.cache.load_flips()   # (ids, vecs) / ([], None)
+        if not hasattr(self, "tuned"):   # tuned image space for Auto and sprite search (tuned.py); None = plain CLIP
+            import tuned
+            self.tuned = tuned.load(self.cache.model, self.cache.pretrained)
+            if self.tuned is not None and self.emb_vecs is not None and len(self.emb_vecs) and self.tuned.TV.shape[1] != self.emb_vecs.shape[1]:
+                self.tuned = None   # vectors of another size: plain CLIP
+            if self.tuned:
+                log(f"Auto and sprite search use the tuned image space ({tuned.FILE.name})")
         ui = read_json(self.cache.ui_path, {})
         self.ignored = set(ui.get("ignored", []))
         self.params = {**DEFAULT_PARAMS, **ui.get("params", {})}
@@ -3070,6 +3078,9 @@ def make_handler(app: App):
             if (path in ("/review", "/review.html") or path.startswith("/api/review/")) and DEV_REVIEW.exists():
                 import devreview   # developer copy only
                 return devreview.get(self, app, path)
+            if (path in ("/facets", "/facets.html") or path.startswith("/api/facets/")) and DEV_FACETS.exists():
+                import devfacets   # developer copy only
+                return devfacets.get(self, app, path)
             if path in ("/likes", "/likes.html"):   # the old name of Feedback
                 path = "/feedback"
             for pg_ in ("feedback", "scenehunt"):   # Feedback (👍 / 👎 / comments), Scene Gem hunt
@@ -3242,6 +3253,9 @@ def make_handler(app: App):
             if path.startswith("/api/review/") and DEV_REVIEW.exists():
                 import devreview   # developer copy only
                 return devreview.post(self, app, path, data)
+            if path.startswith("/api/facets/") and DEV_FACETS.exists():
+                import devfacets   # developer copy only
+                return devfacets.post(self, app, path, data)
             if path == "/api/hook":   # from the Marker Clusters plugin in Stash
                 app.auto.hook(data)
                 return self.json(200, {"ok": True})
@@ -3364,7 +3378,13 @@ def make_handler(app: App):
                     app.save_ui()
                     reloaded = app.reload_if_changed()
                     t = time.time()
-                    res = cluster(app.markers, app.emb_ids, app.emb_vecs, app.ignored, app.params, app.exclude(), app.flips)
+                    vecs, flips = app.emb_vecs, app.flips
+                    if app.tuned is not None:   # pictures in the tuned space (tags are mixed in as before)
+                        vecs = app.tuned(vecs)
+                        if flips and flips[0] and flips[1] is not None:
+                            flips = (flips[0], app.tuned(flips[1]))
+                    res = cluster(app.markers, app.emb_ids, vecs, app.ignored, app.params, app.exclude(), flips)
+                    res["stats"]["engine"] = "tuned" if app.tuned is not None else "clip"
                     res["stats"]["timings"]["total"] = round(time.time() - t, 2)
                     emb = set(app.emb_ids)   # "excluded" counted Hidden ones too: show them apart
                     nh = len(app.hidden() & emb)
@@ -3456,6 +3476,14 @@ def make_handler(app: App):
                         if QF is not None: QF = np.concatenate([QF, np.repeat(E[:,None,:],3,axis=1)])
                         Q = E if Q is None else np.concatenate([Q,E])
                         if name is None: name = "Selected sprite frames"
+                    cidx = idx   # plain CLIP frames: Look (words) is always matched here
+                    if data.get("engine") == "you" and Q is not None and DEV_FACETS.exists():   # developer copy: examples in your space
+                        import devfacets
+                        idx, Q, QF, N, NF = devfacets.sprite_space(app, idx, Q, QF, N, NF)
+                    elif app.tuned is not None and Q is not None and data.get("engine") != "clip":   # examples in the tuned space
+                        import tuned
+                        idx = tuned.sprite_view(idx, app.tuned, sp.model_dir(app.cache.root, app.cache.model, app.cache.pretrained))
+                        Q, QF, N, NF = (None if A is None else app.tuned(A) for A in (Q, QF, N, NF))
                     t = time.time()
                     scenes = {x["id"]: x for x in read_json(sp.root(app.cache.root) / "scenes.json", {}).get("scenes", [])}
 
@@ -3514,7 +3542,7 @@ def make_handler(app: App):
                             if Q is not None:
                                 score = idx.score(Q, QF, N, NF, match=data.get("match", "mean"), exclude_scenes=exclude)
                             if LV is not None:
-                                ls = idx.score(LV[None, :], exclude_scenes=exclude)
+                                ls = cidx.score(LV[None, :], exclude_scenes=exclude)
                                 if Q is None:
                                     score = ls
                                 else:   # examples and words: add the two after putting both on the same scale

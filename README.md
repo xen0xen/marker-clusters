@@ -6,7 +6,7 @@ right second. It runs on your Windows PC or Mac, next to Stash, and is made to b
 
 ## What it does
 
-- **Groups markers by look** (image vectors from CLIP, optionally mixed with tags), plus your own groups built from examples.
+- **Groups markers by look** (CLIP image vectors in a space tuned on hand-sorted examples, optionally mixed with tags), plus your own groups built from examples.
 - **Sprite search**: finds similar moments anywhere in your videos from example images, or from words that describe the picture.
 - **Ratings per marker**, by hand or through head-to-head rating battles, and rankings within one kind of shot.
 - **Scenes and performers**: scene details with every sprite frame, performer groups, face identification through Visage.
