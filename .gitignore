@@ -6,6 +6,7 @@ settings.sh
 cache/
 backups/
 .venv/
+tools/
 __pycache__/
 *.pyc
 .DS_Store

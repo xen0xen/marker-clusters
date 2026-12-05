@@ -1,6 +1,6 @@
 name: Marker Clusters
-description: Tells Marker Clusters when markers or scenes change, so it can fetch them by itself. What it does then is chosen in Marker Clusters (Settings → Automation).
-version: 1.1
+description: Starts Marker Clusters from Stash (Tasks), and tells it when markers or scenes change so it can fetch them by itself. What it does then is chosen in Marker Clusters (Settings → Automation).
+version: 1.2
 exec:
   - python
   - "{pluginDir}/mc_notify.py"
@@ -24,6 +24,10 @@ hooks:
       - Scene.Update.Post
       - Scene.Destroy.Post
 tasks:
+  - name: Start Marker Clusters
+    description: Opens Marker Clusters' server window on this PC, unless it is already running. It must have been started once by hand (serve), so that this task knows where it is.
+    defaultArgs:
+      mode: start
   - name: Send a test notice
     description: Checks that Marker Clusters can be reached. The notice shows in its Settings → Automation.
     defaultArgs:

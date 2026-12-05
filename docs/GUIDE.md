@@ -33,42 +33,33 @@ Press **?** at the top of the page for the illustrated help (every screen, item 
 
 ## 1. Setup (once)
 
-### 1-1. Install Python
-
-Skip if Python 3.12 is already installed. Install **Python 3.12** from https://www.python.org/downloads/windows/ ("Windows installer (64-bit)") and tick **"Add python.exe to PATH"** on its first screen, then "Install Now".
-
-### 1-2. Place the files
+### 1-1. Place the files
 
 Use the **-dist** zip for your system (`marker-cluster-<version>-windows-dist.zip`). It contains a `marker-cluster` folder; put it somewhere such as `C:\marker-cluster`.
 
-### 1-3. Double-click setup.bat
+### 1-2. Double-click setup.bat
 
-Installs the required libraries. PyTorch is large, so this takes several minutes. It is done when it shows `Setup finished.`
+No separate Python install is needed. setup.bat gets [uv](https://docs.astral.sh/uv/) into the folder's `tools` subfolder, which downloads Python 3.12 there too: nothing is installed for the rest of the PC, and deleting the folder removes it all. Then it installs the libraries; PyTorch is large, so this takes several minutes. (If uv can't be downloaded, setup uses an installed Python 3.10 or later instead, as older versions did.)
 
 If the PC has an NVIDIA graphics card, setup asks whether to use it (CUDA). Say yes: vectorizing markers and sprites becomes several to tens of times faster (about 2.5 GB more to download). The build is chosen from the card and driver (RTX 20 / GTX 16 or newer with driver 580+: CUDA 13.0; older cards or drivers: CUDA 12.6). If the driver is too old, update it and run setup.bat again. Running setup.bat again also switches between the GPU and CPU builds.
 
-### 1-4. Edit settings.bat
+When it is done, setup starts Marker Clusters (the serve window) and the browser opens the setup page, `http://127.0.0.1:8766/setup`. If Windows shows a security alert, tick **Private networks** and press "Allow access".
 
-setup.bat makes `settings.bat` from `settings.example.bat` the first time (later updates never overwrite it). Right-click → "Show more options" → "Edit" (or open it in Notepad) and check two lines:
+## 2. Connect to Stash and import markers
 
-```bat
-set STASH_URL=http://localhost:9999
-set STASH_API_KEY=
-```
+On the setup page:
 
-- If Stash runs on the same PC, `STASH_URL` can stay as it is.
-- `STASH_API_KEY` is only needed if Stash has a username and password. Create a key in Stash under Settings → Security → API Key and paste it. Otherwise leave it empty.
+1. **Connect to Stash**: the address you open Stash at on this PC (usually `http://localhost:9999`), and an API key only if Stash has a username and password (Stash → Settings → Security → API Key → Generate). Press **Check and save**: it shows how many markers Stash has.
+2. **Import your markers**: press **Import markers**. The first run downloads the image model (about 600 MB); then every marker's preview becomes image vectors. The page shows progress; you may leave it, but keep the serve window open. When the import finishes, Marker Clusters opens.
+3. **Stash plugin** (optional, recommended): **Add to Stash** copies the plugin into Stash's plugins folder and reloads Stash's plugins (section 4).
 
-## 2. Import markers
+Stopping the import keeps what was done; Import markers continues from there. Later, Settings → **Update from Stash** gets new and changed markers (only those are processed), and with the Stash plugin (section 4) it happens by itself. To change the Stash address or key later, open Settings → **Stash connection** (the same page, `/setup`), check and save, and restart.
 
-1. Double-click **fetch_test.bat** to import only 100 markers first. The first run downloads the image model (about 600 MB). The time shown at the end gives you an estimate for all markers.
-2. If that works, double-click **fetch.bat** to import everything.
-
-Closing the window midway keeps what was done; running again continues from there. Later runs process only new and changed markers. With the server running, Settings → **Update from Stash** does the same, and with the Stash plugin (section 4) it happens by itself.
+The address and key are kept in `cache/connection.json`. Installs from before 1.47.0 keep using `settings.bat` (`STASH_URL`, `STASH_API_KEY`) until the setup page saves a connection; from then on that is used. `fetch_test.bat` and `fetch.bat` still work for importing from a window.
 
 ## 3. Open it on the phone
 
-1. Double-click **serve.bat**. The window shows:
+1. Double-click **serve.bat** (or start it from Stash, section 4). The window shows:
    ```
    Open on this PC:  http://127.0.0.1:8766
    Open on iPhone:   http://192.168.x.x:8766
@@ -84,13 +75,21 @@ Closing the window midway keeps what was done; running again continues from ther
 
 ## 4. Recommended: the Stash plugin
 
-With the small plugin in `stash-plugin/marker-clusters`, Stash tells Marker Clusters when markers or scenes are added, changed or deleted, so new markers come in without pressing Fetch.
+With the small plugin in `stash-plugin/marker-clusters`:
+
+- **Start Marker Clusters** from Stash: Stash → Settings → Tasks → Plugin Tasks → Marker Clusters → **Start Marker Clusters** opens the serve window, unless it is already running. It works once serve has been started on this PC at least once (serve notes where its folder is), and only when Stash runs on the same PC as a normal program (not as a Windows service or in Docker, which can't open a window there).
+- **Notices**: Stash tells Marker Clusters when markers or scenes are added, changed or deleted, so new markers come in without pressing Fetch.
+
+To add it, press **Add to Stash** on the setup page (Settings → Stash connection). That works when Stash runs on this PC. Otherwise, or if it reports a problem:
 
 1. Copy the folder `stash-plugin/marker-clusters` into Stash's `plugins` folder (next to Stash's `config.yml`, e.g. `C:\Users\you\.stash\plugins`).
 2. Stash → Settings → Plugins → **Reload plugins**. "Marker Clusters" appears.
-3. The plugin runs with Python (standard library only). If Stash can't find Python, set Stash → Settings → System → **Python executable path**.
-4. If Marker Clusters doesn't run on the same PC at port 8766, set the plugin's "Marker Clusters address" in Stash.
-5. Check with Stash → Settings → Tasks → Plugin Tasks → Marker Clusters → **Send a test notice**: Marker Clusters' Settings → Automation then shows "Last notice from Stash … Test".
+
+Then:
+
+1. The plugin runs with Python (standard library only). If Stash can't find Python, set Stash → Settings → System → **Python executable path** (any Python 3 works, e.g. `C:\marker-cluster\.venv\Scripts\python.exe`).
+2. If Marker Clusters doesn't run on the same PC at port 8766, set the plugin's "Marker Clusters address" in Stash.
+3. Check with Stash → Settings → Tasks → Plugin Tasks → Marker Clusters → **Send a test notice**: Marker Clusters' Settings → Automation then shows "Last notice from Stash … Test".
 
 What happens on a notice is chosen in Settings → **Automation**, one switch each:
 
@@ -116,20 +115,19 @@ The macOS package has `.command` scripts in place of the `.bat` files. Everythin
 | Windows | macOS |
 |---|---|
 | setup.bat | setup.command |
-| settings.bat (Notepad) | settings.sh (TextEdit) |
+| settings.bat (Notepad; optional) | settings.sh (TextEdit; optional) |
 | fetch_test.bat / fetch.bat | fetch_test.command / fetch.command |
 | serve.bat | serve.command |
 | setup_text.bat | setup_text.command |
 
-1. **Python**: install Python 3.12 from https://www.python.org/downloads/macos/ (3.10 or later is required; the version macOS offers with its developer tools is too old). Homebrew's `python@3.12` also works.
-2. **Place the files**: extract `marker-cluster-<version>-mac-dist.zip` and move its `marker-cluster` folder to e.g. your home folder.
-3. **Allow the scripts**: macOS blocks scripts downloaded from the internet. Open Terminal and run once (drag the folder into Terminal to fill in its path):
+1. **Place the files**: extract `marker-cluster-<version>-mac-dist.zip` and move its `marker-cluster` folder to e.g. your home folder.
+2. **Allow the scripts**: macOS blocks scripts downloaded from the internet. Open Terminal and run once (drag the folder into Terminal to fill in its path):
    ```sh
    xattr -dr com.apple.quarantine ~/marker-cluster
    ```
    Alternatively, after a blocked double-click, open System Settings → Privacy & Security and press "Open Anyway" (once per script).
-4. Double-click **setup.command**, edit **settings.sh** with TextEdit, then run **fetch_test.command**, **fetch.command** and **serve.command** as in sections 2–3. There is no GPU question: Apple silicon uses its GPU (MPS) automatically.
-5. If the macOS firewall asks whether Python may accept incoming connections, press "Allow".
+3. Double-click **setup.command**. Like setup.bat, it gets its own Python into the folder, installs the libraries, then opens serve.command in a new Terminal window and the setup page in the browser (section 2). There is no GPU question: Apple silicon uses its GPU (MPS) automatically.
+4. If the macOS firewall asks whether Python may accept incoming connections, press "Allow".
 
 Notes:
 - On Apple silicon (M1 and later), the image and text models use the GPU (MPS) automatically.

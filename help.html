@@ -141,50 +141,47 @@ ol.steps>li{margin:8px 0}
 <p>The tool comes for <b>Windows</b> (<code>.bat</code> scripts) and <b>macOS</b> (<code>.command</code> scripts). The steps are the same; only the script names differ.</p>
 <table>
 <tr><th></th><th>Windows</th><th>macOS</th></tr>
-<tr><th>Install</th><td>setup.bat</td><td>setup.command</td></tr>
-<tr><th>Settings</th><td>settings.bat (Notepad)</td><td>settings.sh (TextEdit)</td></tr>
-<tr><th>Test import</th><td>fetch_test.bat</td><td>fetch_test.command</td></tr>
-<tr><th>Full import</th><td>fetch.bat</td><td>fetch.command</td></tr>
-<tr><th>Server</th><td>serve.bat</td><td>serve.command</td></tr>
+<tr><th>Install (once)</th><td>setup.bat</td><td>setup.command</td></tr>
+<tr><th>Start</th><td>serve.bat</td><td>serve.command</td></tr>
+<tr><th>Import from a window (optional)</th><td>fetch_test.bat / fetch.bat</td><td>fetch_test.command / fetch.command</td></tr>
 <tr><th>Text models (optional)</th><td>setup_text.bat</td><td>setup_text.command</td></tr>
 </table>
 
 <h3>3-1. Setup (once)</h3>
 <ol class="steps">
-<li><b>Install Python</b> 3.12.
-  <ul>
-  <li>Windows: the installer from <code>python.org/downloads/windows</code>. Tick <b>"Add python.exe to PATH"</b> on its first screen.</li>
-  <li>macOS: the installer from <code>python.org/downloads/macos</code> (3.10 or later; the one macOS offers is too old).</li>
-  </ul></li>
 <li><b>Place the files</b>: extract the <b>-dist</b> zip for your system and put its <code>marker-cluster</code> folder somewhere such as <code>C:\marker-cluster</code> or your home folder.</li>
 <li><b>macOS only — allow the scripts</b>: macOS blocks downloaded scripts. Open Terminal once and run <code>xattr -dr com.apple.quarantine ~/marker-cluster</code> (with your folder's path). Or, after a blocked double-click, use System Settings → Privacy &amp; Security → "Open Anyway".</li>
-<li>Double-click <b>setup</b>. With an NVIDIA graphics card on Windows it asks whether to use it (CUDA): say yes, it makes vectorizing several to tens of times faster (about 2.5 GB more to download). It installs PyTorch and other packages, which takes several minutes, and is done when it shows <code>Setup finished.</code> Run it again any time to switch between the GPU and CPU builds.</li>
-<li>Open <b>settings</b> (Notepad / TextEdit) and check <code>STASH_URL</code> (usually <code>http://localhost:9999</code>). Set <code>STASH_API_KEY</code> only if Stash has a login (Stash → Settings → Security → API Key).</li>
+<li>Double-click <b>setup</b>. No separate Python install is needed: it gets its own Python into the folder (<code>tools</code>), then installs PyTorch and other packages, which takes several minutes. With an NVIDIA graphics card on Windows it asks whether to use it (CUDA): say yes, it makes vectorizing several to tens of times faster (about 2.5 GB more to download). Run it again any time to switch between the GPU and CPU builds.</li>
+<li>When setup is done it starts the server and the browser opens the setup page. On Windows, allow <b>private networks</b> in the firewall prompt; on macOS, press "Allow" if asked about Python.</li>
 </ol>
 
-<h3>3-2. Import markers</h3>
+<h3>3-2. Connect to Stash and import markers</h3>
 <ol class="steps">
-<li><b>fetch_test</b>: imports 100 markers. The first run downloads the image model (about 600 MB). The time at the end tells you roughly how long all markers will take.</li>
-<li><b>fetch</b>: imports everything. If stopped, it resumes where it left off. Later runs only process new markers and markers changed in Stash.</li>
+<li><b>Connect to Stash</b>: the Stash address (usually <code>http://localhost:9999</code>) and an API key only if Stash has a login (Stash → Settings → Security → API Key). Press <span class="b">Check and save</span>.</li>
+<li><b>Import markers</b>: the first run downloads the image model (about 600 MB), then turns every marker's preview into image vectors. The page shows progress. When it finishes, Marker Clusters opens. If stopped, Import markers resumes where it left off.</li>
+<li><b>Add to Stash</b> (optional): adds the Stash plugin (3-4).</li>
 </ol>
-<div class="note">Once the server is running, Settings → <span class="b">Update from Stash</span> does the same import, and with the Stash plugin (3-4) changes come in by themselves.</div>
+<div class="note">Later, Settings → <span class="b">Update from Stash</span> gets new and changed markers, and with the Stash plugin (3-4) they come in by themselves. Settings → <span class="b">Stash connection</span> opens the setup page again to change the address or key.</div>
 
 <h3>3-3. Start the server and open it on the phone</h3>
 <ol class="steps">
-<li>Double-click <b>serve</b>. It shows the address to open (<code>http://…:8766</code>). Keep the window open while you use it (Stash has to be running too).</li>
-<li>On the first run, allow incoming connections: on Windows, allow <b>private networks</b> in the firewall prompt; on macOS, press "Allow" if asked about Python.</li>
+<li>Double-click <b>serve</b>, or start it from Stash with the plugin (3-4). It shows the address to open (<code>http://…:8766</code>). Keep the window open while you use it (Stash has to be running too).</li>
 <li>Check that <code>http://127.0.0.1:8766</code> opens in a browser on the computer.</li>
 <li>On the phone, open <code>http://(computer's address):8766</code>: the local address on the same Wi-Fi, or the computer's Tailscale name or IP from anywhere. Adding it to the Home Screen is handy.</li>
 <li>If Auto shows clusters, it works. Tap a thumbnail and check that <span class="b">Stash ↗</span> plays from that time.</li>
 </ol>
 
 <h3>3-4. Recommended: the Stash plugin</h3>
-<p>Copy <code>stash-plugin/marker-clusters</code> into Stash's plugins folder and reload plugins in Stash (details under <a href="#s-auto-up">Automation</a>). New and changed markers then come into Marker Clusters by themselves, without pressing Fetch.</p>
+<p>Press <span class="b">Add to Stash</span> on the setup page (Stash on the same computer), or copy <code>stash-plugin/marker-clusters</code> into Stash's plugins folder and reload plugins in Stash (details under <a href="#s-auto-up">Automation</a>). Then:</p>
+<ul>
+<li>Stash → Settings → Tasks → Plugin Tasks → Marker Clusters → <span class="b">Start Marker Clusters</span> opens the server window, unless it is already running (after serve has been started once by hand).</li>
+<li>New and changed markers come into Marker Clusters by themselves, without pressing Fetch.</li>
+</ul>
 
 <h3>3-5. Optional: search preparation</h3>
 <p>Not needed for clusters, ratings or battles. Both are slow on a large library, so they run only when you start them, and can be stopped and continued later.</p>
 <ul>
-<li><b>Sprite search prep</b> (for Search sprites): Settings → Search preparation → Sprite search prep ↗, press <span class="b">Update</span>, set "Vectorize the top" to about <code>20</code> and press <span class="b">Start</span> to see the speed, then do the rest (overnight is a good time).</li>
+<li><b>Sprite search prep</b> (for Search sprites): Stash must have generated sprites (Stash → Settings → Tasks → Generate, with Sprites ticked). Open ☰ → Sprite search prep (or Settings → Search preparation), press <span class="b">Update</span>, set "Vectorize the top" to about <code>20</code> and press <span class="b">Start</span> to see the speed, then do the rest (overnight is a good time). Then ☰ → <b>Sprite search</b>: type what should be in the picture in <b>Look</b>, or start from examples (<span class="b">Search sprites</span> on an Auto group or in Custom, or Similar moments in a marker's details).</li>
 <li><b>Semantic search prep</b> (search by meaning): run <b>setup_text</b> once, then choose a model for your titles' language and press <span class="b">Build</span>. Without setup_text, the <b>TF-IDF</b> option (word overlap, any language) still works.</li>
 <li><b>Performers</b>: press <span class="b">Update from Stash</span> on the Performers page to import performers.</li>
 </ul>

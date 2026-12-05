@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Setup · Marker Clusters</title>
+<link rel="stylesheet" href="/theme.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:560px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:21px;margin:0 0 2px;color:var(--head)}
+.lead{color:var(--sub);font-size:14px;margin:0 0 18px}
+section{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin:0 0 14px}
+section.off{opacity:.45;pointer-events:none}
+h2{font-size:16px;margin:0 0 4px;color:var(--head);display:flex;gap:8px;align-items:baseline}
+h2 .n{color:var(--accent);font-size:14px}
+h2 .ok{color:var(--win);font-size:13px;font-weight:500;margin-left:auto}
+p{color:var(--sub);font-size:14px;margin:0 0 10px}
+label{display:block;font-size:13px;color:var(--sub);margin:10px 0 4px}
+input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--meta);font:inherit;font-size:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+button{border:0;border-radius:999px;padding:9px 18px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:600;cursor:pointer}
+button.sec{background:var(--raised);color:var(--ctl);font-weight:500}
+button[disabled]{opacity:.5;cursor:default}
+.msg{font-size:14px;min-height:21px;margin-top:8px}
+.msg.bad{color:var(--bad)} .msg.good{color:var(--win)}
+.bar{height:8px;border-radius:99px;background:var(--raised);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .4s}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--dim);max-height:150px;overflow:auto;margin:10px 0 0;white-space:pre-wrap;display:none}
+a{color:var(--ctl)}
+code{color:var(--meta);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Marker Clusters setup</h1>
+  <p class="lead" id="lead">Three steps: connect to Stash, import your markers, and (optional) add the Stash plugin.</p>
+
+  <section id="s1">
+    <h2><span class="n">1</span>Connect to Stash<span class="ok" id="ok1"></span></h2>
+    <p>The address you open Stash at on this PC. An API key is needed only if Stash has a username and password
+      (Stash → Settings → Security → API Key → Generate).</p>
+    <label for="url">Stash address</label>
+    <input id="url" type="text" inputmode="url" autocomplete="off" placeholder="http://localhost:9999">
+    <label for="key">API key</label>
+    <input id="key" type="password" autocomplete="off" placeholder="empty if Stash has no password">
+    <div class="row"><button id="connect">Check and save</button><button class="sec" id="restart" style="display:none">Restart to use it</button></div>
+    <div class="msg" id="m1"></div>
+  </section>
+
+  <section id="s2">
+    <h2><span class="n">2</span>Import your markers<span class="ok" id="ok2"></span></h2>
+    <p id="p2">Reads every marker from Stash and turns its preview into image vectors. The first run downloads the
+      image model (about 600 MB). A few thousand markers take from minutes (graphics card) to an hour or more (CPU).
+      You can leave this page; keep the server window open. When it is done, Marker Clusters opens here.</p>
+    <div class="row"><button id="imp">Import markers</button><button class="sec" id="stop" style="display:none">Stop</button></div>
+    <div class="bar" id="bar" style="display:none"><i id="barI"></i></div>
+    <div class="msg" id="m2"></div>
+    <pre id="log"></pre>
+  </section>
+
+  <section id="s3">
+    <h2><span class="n">3</span>Stash plugin (optional)<span class="ok" id="ok3"></span></h2>
+    <p>Adds a <b>Start Marker Clusters</b> task to Stash (Settings → Tasks → Plugin Tasks), and lets Stash tell
+      Marker Clusters about new markers so they come in by themselves.</p>
+    <div class="row"><button class="sec" id="plug">Add to Stash</button></div>
+    <div class="msg" id="m3"></div>
+  </section>
+
+  <p class="lead" id="foot"></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let S=null, polling=false;
+async function api(p,b){ const r=await fetch(p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{}); const j=await r.json().catch(()=>({error:'HTTP '+r.status})); if(!r.ok) throw new Error(j.error||r.status); return j; }
+function msg(el,t,kind){ el.textContent=t||''; el.className='msg'+(kind?' '+kind:''); }
+async function load(){
+  try{ S=await api('/api/setup/state'); }catch(e){ msg($('#m1'),'Could not reach the server: is its window still open?','bad'); return; }
+  if(!$('#url').value) $('#url').value=S.url||'http://localhost:9999';
+  if(S.has_key&&!$('#key').value) $('#key').placeholder='(saved; leave empty to keep it)';
+  const setup=S.mode==='setup';
+  $('#s2').style.display=setup?'':'none';
+  $('#lead').textContent=setup?'Three steps: connect to Stash, import your markers, and (optional) add the Stash plugin.'
+    :'Change the Stash address or key, or add the Stash plugin. Markers are updated from Settings → Update from Stash.';
+  $('#foot').innerHTML=setup?'':'<a href="/">← Back to Marker Clusters</a>';
+  if(S.saved) $('#ok1').textContent='saved';
+  $('#plug').disabled=!S.same_pc; if(!S.same_pc) msg($('#m3'),'Stash is on another computer: copy the folder stash-plugin/marker-clusters into its plugins folder by hand (see the guide).');
+  if(setup){ if(!S.saved) $('#s2').classList.add('off'); else $('#s2').classList.remove('off'); drawFetch(S.fetch); }
+}
+$('#connect').onclick=async()=>{
+  const b=$('#connect'); b.disabled=true; msg($('#m1'),'Checking…');
+  const body={url:$('#url').value,save:true}; if($('#key').value||!S?.has_key) body.api_key=$('#key').value;
+  try{ const j=await api('/api/setup/test',body);
+    if(j.ok){ msg($('#m1'),`Connected${j.version?' to Stash '+j.version:''}: ${j.markers.toLocaleString()} markers. Saved.`,'good'); $('#ok1').textContent='saved'; $('#url').value=j.url;
+      if(S.mode!=='setup'&&S.loop) $('#restart').style.display='';
+      if(!j.markers&&S.mode==='setup') msg($('#m1'),'Connected, but Stash has no scene markers yet. Add some markers in Stash first, then import.','bad');
+      await load(); }
+    else msg($('#m1'),j.error,'bad');
+  }catch(e){ msg($('#m1'),e.message,'bad'); }
+  b.disabled=false; };
+$('#restart').onclick=async()=>{ try{ await api('/api/setup/restart',{}); msg($('#m1'),'Restarting…'); setTimeout(()=>location.href='/',6000); }catch(e){ msg($('#m1'),e.message,'bad'); } };
+$('#imp').onclick=async()=>{ try{ drawFetch(await api('/api/setup/import',{})); poll(); }catch(e){ msg($('#m2'),e.message,'bad'); } };
+$('#stop').onclick=async()=>{ await api('/api/setup/stop',{}).catch(()=>{}); };
+$('#plug').onclick=async()=>{ const b=$('#plug'); b.disabled=true; msg($('#m3'),'Adding…');
+  try{ const j=await api('/api/setup/plugin',{});
+    if(j.ok){ msg($('#m3'),`Added to ${j.folder}.`+(j.reloaded?' Stash has loaded it.':' In Stash: Settings → Plugins → Reload plugins.'),'good'); $('#ok3').textContent='added'; }
+    else msg($('#m3'),j.error,'bad');
+  }catch(e){ msg($('#m3'),e.message,'bad'); }
+  b.disabled=false; };
+function drawFetch(f){
+  if(!f) return;
+  const run=f.running;
+  $('#imp').style.display=run?'none':''; $('#stop').style.display=run?'':'none';
+  const pr=f.progress; $('#bar').style.display=run||pr?'':'none';
+  if(pr) $('#barI').style.width=Math.round(100*pr[0]/Math.max(pr[1],1))+'%';
+  const lg=$('#log'); if(f.lines&&f.lines.length){ lg.style.display='block'; lg.textContent=f.lines.join('\n'); lg.scrollTop=lg.scrollHeight; }
+  if(run) msg($('#m2'),pr?`Importing: ${pr[0].toLocaleString()} / ${pr[1].toLocaleString()} markers`:'Starting… (the first run downloads the image model)');
+  else if(f.code===0){ msg($('#m2'),'Import finished. Opening Marker Clusters…','good'); $('#ok2').textContent='done'; waitFull(); }
+  else if(f.code!=null) msg($('#m2'),'Import stopped'+(f.code?` (code ${f.code}). See the lines above; Import markers continues where it stopped.`:'.'),'bad');
+  if(run&&!polling) poll();
+}
+async function poll(){ polling=true;
+  while(true){ await new Promise(r=>setTimeout(r,2000));
+    let s; try{ s=await api('/api/setup/state'); }catch(e){ continue; }
+    if(s.mode!=='setup'){ location.href='/'; return; }
+    drawFetch(s.fetch); if(!s.fetch||!s.fetch.running) break; }
+  polling=false; }
+async function waitFull(){ for(let i=0;i<90;i++){ await new Promise(r=>setTimeout(r,2000));
+  try{ const s=await api('/api/setup/state'); if(s.mode!=='setup'){ location.href='/'; return; } }catch(e){} }
+  msg($('#m2'),'Import finished. Start serve again if Marker Clusters does not open.','good'); }
+load().then(()=>{ if(S&&S.fetch&&S.fetch.running) poll(); });
+</script>
+</body>
+</html>

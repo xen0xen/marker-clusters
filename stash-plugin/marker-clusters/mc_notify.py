@@ -1,11 +1,14 @@
-"""Stash plugin: tell Marker Clusters that a marker or scene changed (standard library only).
+"""Stash plugin: tell Marker Clusters that a marker or scene changed, and start it (standard library only).
 
 Stash runs this for each hook with a JSON message on stdin. It sends {type, id, fields} to
 <Marker Clusters>/api/hook and exits. It never fails the change in Stash: if Marker Clusters
 isn't running, the notice is simply dropped (the next Fetch picks the change up anyway).
 """
 import json
+import os
+import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -40,6 +43,71 @@ def mc_url(conn):
         return DEFAULT_URL
 
 
+def location():
+    """Where Marker Clusters is: written by its serve script each time it starts"""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Local")
+    elif sys.platform == "darwin":
+        base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    try:
+        with open(os.path.join(base, "MarkerClusters", "location.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def answers(url):
+    """Anything at all answering at url (sign-in pages and errors count: the server is up)"""
+    try:
+        with OPEN(url + "/api/version", timeout=2) as r:
+            r.read()
+        return True
+    except urllib.error.HTTPError:
+        return True
+    except Exception:
+        return False
+
+
+def start(url):
+    """Start Marker Clusters' serve script in its own window, unless it already answers"""
+    if answers(url):
+        log("i", f"Already running at {url}")
+        return {"output": f"Marker Clusters is already running at {url}"}
+    loc = location()
+    if not loc or not os.path.isdir(loc.get("folder") or ""):
+        msg = "Marker Clusters has not been started on this PC yet: start serve once by hand, then this task works."
+        log("e", msg)
+        return {"error": msg}
+    folder = loc["folder"]
+    script = os.path.join(folder, loc.get("script") or ("serve.bat" if os.name == "nt" else "serve.command"))
+    try:
+        if os.name == "nt":
+            # a new console window of its own, outside Stash's process (it keeps running when this task ends)
+            flags = 0x00000008 | 0x00000200   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+            cmd = ["cmd", "/c", "start", "Marker Clusters", "/D", folder, script]
+            try:
+                subprocess.Popen(cmd, cwd=folder, creationflags=flags | 0x01000000, close_fds=True)   # + CREATE_BREAKAWAY_FROM_JOB
+            except OSError:
+                subprocess.Popen(cmd, cwd=folder, creationflags=flags, close_fds=True)
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", "-a", "Terminal", script], cwd=folder)
+        else:
+            subprocess.Popen(["sh", os.path.join(folder, "serve.command")], cwd=folder, start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        log("e", f"Could not start {script}: {e}")
+        return {"error": f"Could not start {script}: {e}"}
+    for _ in range(40):   # loading markers and vectors can take a while
+        time.sleep(1.5)
+        if answers(url):
+            log("i", f"Started: {url}")
+            return {"output": f"Marker Clusters started: {url}"}
+    log("w", f"Started {script}; it does not answer at {url} yet (see its window)")
+    return {"output": f"Started {script}; it does not answer at {url} yet (see its window)"}
+
+
 def main():
     try:
         msg = json.loads(sys.stdin.read() or "{}")
@@ -47,6 +115,9 @@ def main():
         msg = {}
     args = msg.get("args") or {}
     ctx = args.get("hookContext") or {}
+    if args.get("mode") == "start":
+        print(json.dumps(start(mc_url(msg.get("server_connection") or {}))))
+        return
     if args.get("mode") == "test":
         body = {"type": "Test"}
         log("i", f"Test notice: Python {sys.version.split()[0]} at {sys.executable}")

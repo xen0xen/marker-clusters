@@ -16,21 +16,24 @@ right second. It runs on your Windows PC or Mac, next to Stash, and is made to b
 ## Requirements
 
 - Stash with scene markers (sprites are needed for Sprite search)
-- Windows or macOS with Python 3.12 (3.10 or later)
+- Windows or macOS, and an internet connection during setup (Python comes with it; no separate install)
 - A few GB of disk for PyTorch and the image model; an NVIDIA GPU or Apple silicon makes vectorizing much faster
 
 ## Install (Windows)
 
 1. Download `marker-cluster-<version>-windows-dist.zip` from [Releases](https://github.com/xen0xen/marker-clusters/releases)
    and put its `marker-cluster` folder somewhere like `C:\marker-cluster`.
-2. Install [Python 3.12](https://www.python.org/downloads/windows/) and tick **Add python.exe to PATH**.
-3. Double-click **setup.bat** (several minutes; it asks about the GPU if you have an NVIDIA card).
-4. Edit **settings.bat**: `STASH_URL` (default `http://localhost:9999`) and `STASH_API_KEY` (only if Stash has a password).
-5. Double-click **fetch_test.bat** to import 100 markers as a check (the first run downloads the image model, about
-   600 MB), then **fetch.bat** to import all markers. Closing it midway keeps what is done; running it again continues.
-6. Double-click **serve.bat** and keep its window open. Allow **Private networks** if Windows asks. Open
-   `http://127.0.0.1:8766` on the PC, or the phone address the window shows (e.g. `http://192.168.x.x:8766`).
-7. The **Auto** tab groups your markers on first open. Tap a thumbnail, then **Stash ↗** to play from that time.
+2. Double-click **setup.bat**. It gets its own Python (kept inside the folder), installs what it needs (several
+   minutes; it asks about the GPU if you have an NVIDIA card), then starts Marker Clusters and opens the setup page in
+   the browser. Allow **Private networks** if Windows asks.
+3. In the setup page: enter the Stash address (usually `http://localhost:9999`) and, only if Stash has a password, its
+   API key; press **Check and save**, then **Import markers**. The first import downloads the image model (about
+   600 MB). When it finishes, Marker Clusters opens. Optional: **Add to Stash** adds the Stash plugin (below).
+4. The **Auto** tab groups your markers on first open. Tap a thumbnail, then **Stash ↗** to play from that time.
+
+Later, start it with **serve.bat** (keep its window open), or from Stash with the plugin: Settings → Tasks →
+Plugin Tasks → Marker Clusters → **Start Marker Clusters**. Open `http://127.0.0.1:8766` on the PC, or the phone
+address the window shows (e.g. `http://192.168.x.x:8766`).
 
 **macOS**: use the `-mac-dist.zip` and the `.command` scripts in place of the `.bat` files. Run
 `xattr -dr com.apple.quarantine ~/marker-cluster` once so macOS lets the scripts run.
@@ -54,8 +57,9 @@ Stash must have generated sprites (Stash → Settings → Tasks → Generate, wi
 The phone needs only a browser. At home use the same Wi-Fi (the PC's network profile must be **Private**); away from home
 use [Tailscale](https://tailscale.com) on both devices and open the PC's Tailscale name. Add the page to the Home Screen.
 
-Recommended: copy `stash-plugin/marker-clusters` into Stash's `plugins` folder so new and changed markers come in by
-themselves ([details](docs/GUIDE.md#4-recommended-the-stash-plugin)).
+Recommended: the Stash plugin starts Marker Clusters from Stash and brings new and changed markers in by themselves.
+Add it with **Add to Stash** on the setup page (☰ → Settings → Stash connection opens it again), or copy
+`stash-plugin/marker-clusters` into Stash's `plugins` folder ([details](docs/GUIDE.md#4-recommended-the-stash-plugin)).
 
 ## Update
 

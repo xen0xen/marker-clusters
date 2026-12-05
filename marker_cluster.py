@@ -2990,6 +2990,12 @@ def make_handler(app: App):
                 return self.send(200, (HERE / "login.html").read_bytes(), "text/html; charset=utf-8")
             if path == "/api/auth":
                 return self.json(200, gate.status(self.dev, self.local))
+            if path in ("/setup", "/setup.html"):   # Stash connection and plugin (also after the first run)
+                return self.send(200, (HERE / "setup.html").read_bytes(), "text/html; charset=utf-8")
+            if path.startswith("/api/setup/"):
+                import firstrun
+                code, obj = firstrun.api(app.args, None, path, {}, self.local)
+                return self.json(code, obj)
             if path == "/api/version":
                 return self.json(200, {"version": VERSION})
             if path == "/api/auto":
@@ -3256,6 +3262,10 @@ def make_handler(app: App):
             if path.startswith("/api/facets/") and DEV_FACETS.exists():
                 import devfacets   # developer copy only
                 return devfacets.post(self, app, path, data)
+            if path.startswith("/api/setup/"):
+                import firstrun
+                code, obj = firstrun.api(app.args, None, path, data, self.local)
+                return self.json(code, obj)
             if path == "/api/hook":   # from the Marker Clusters plugin in Stash
                 app.auto.hook(data)
                 return self.json(200, {"ok": True})
@@ -4017,6 +4027,10 @@ def cmd_restore(args):
 
 
 def cmd_serve(args):
+    import firstrun
+    firstrun.write_location(args.port)   # for the Stash plugin's "Start Marker Clusters"
+    if firstrun.needs_setup(args.cache_dir):   # nothing imported yet: the setup page instead of the program
+        return firstrun.serve_setup(args, FetchJob, VERSION, log)
     ip = lan_ip() if args.host in ("0.0.0.0", "") else None
     if ip and not args.stash_public_url:
         # if Stash is on the same PC, the phone must open it by the PC's IP, not localhost
@@ -4151,6 +4165,11 @@ def main():
     rst.set_defaults(func=cmd_restore)
 
     args = ap.parse_args()
+    import firstrun
+    if "--stash-url" not in sys.argv and "--api-key" not in sys.argv:
+        firstrun.apply(args)   # the setup page's Stash address and key, when saved
+    else:
+        args.conn_from = "command line"
     args.func(args)
 
 
