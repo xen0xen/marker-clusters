@@ -34,7 +34,8 @@ class Auto:
         self.path = app.cache.root / "auto.json"
         d = read_json(self.path, {})
         self.opts = {**DEFAULTS, **d.get("opts", {})}
-        self.pending_scenes = set(d.get("pending_scenes", []))     # new scenes waiting for sprites
+        self.pending_scenes = set(d.get("pending_scenes", []))     # new scenes waiting for sprites (until vectorized)
+        self.sprite_tries = dict(d.get("sprite_tries", {}))        # scene → vectorizing runs started for it
         self.last_hook = d.get("last_hook")                         # {"t", "type", "id"}
         self.lock = threading.Lock()
         self.ev = {"markers": set(), "gen": set(), "scenes": set(), "new_scenes": set(), "first": 0.0, "last": 0.0}
@@ -52,7 +53,7 @@ class Auto:
 
     # ── settings / state ──
     def _save(self):
-        write_json(self.path, {"opts": self.opts, "pending_scenes": sorted(self.pending_scenes),
+        write_json(self.path, {"opts": self.opts, "pending_scenes": sorted(self.pending_scenes), "sprite_tries": self.sprite_tries,
                                "last_hook": self.last_hook, "history": self.history[-30:]})
 
     def note(self, msg):
@@ -217,6 +218,17 @@ class Auto:
         gone = {sid for sid in self.pending_scenes if sid not in scenes}
         if gone:   # deleted or not in the list
             self.pending_scenes -= gone
+        # a scene leaves the queue when its vectors are there, not when a run starts (a run cut short by a restart,
+        # a crash or a network error tries it again); after three runs without vectors it is given up
+        index = read_json(sp.model_dir(app.cache.root, app.cache.model, app.cache.pretrained) / "index.json", {})
+        done = {sid for sid in self.pending_scenes if (index.get(sid) or {}).get("n") and not index[sid].get("missing")}
+        given_up = {sid for sid in self.pending_scenes - done if self.sprite_tries.get(sid, 0) >= 3}
+        if done or given_up:
+            self.pending_scenes -= done | given_up
+            for sid in done | given_up:
+                self.sprite_tries.pop(sid, None)
+            if given_up:
+                self.note(f"Gave up on {len(given_up)} new scene(s) after three tries (Sprite search prep can still do them)")
         stash = self._stash()
         ready = []
         for sid in sorted(self.pending_scenes):
@@ -234,7 +246,8 @@ class Auto:
             cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "build",
                             "--ids-file", str(q), "--model", app.cache.model, "--pretrained", app.cache.pretrained]
             app.sprite_job.start_cmd(app, cmd, {"count": len(ready), "force": False, "auto": True})
-            self.pending_scenes -= set(ready)
+            for sid in ready:
+                self.sprite_tries[sid] = self.sprite_tries.get(sid, 0) + 1
             self.note(f"Vectorizing sprites of {len(ready)} new scene(s)")
         self._save()
         if self.pending_scenes:

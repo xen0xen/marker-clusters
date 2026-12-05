@@ -171,6 +171,7 @@ Short notes on behavior that the help page doesn't go into.
   - **Ignored** (built in): tap ○ on markers there to ignore them (for example black screens an ignored tag can't keep out). Ignored markers are left out of clustering and of everything else (Auto, Wall, Custom suggestions and member counts, battles, Missing tags, Scenes' marker counts, Tag all, Search sprites); × on one brings it back. Their rating stays as it was. Auto clusters drop hidden markers right away; Re-cluster to work the clusters out without them. Kept in `sets.json`.
   - ○ on a suggestion adds it to Members right away, but the suggestions are not searched again until **Update suggestions**: paging keeps the list of the last search (the first 240 come in one go, so pages 1–4 need no request).
   - Markers shown but not picked are recorded (unused for now).
+- **Wall → Sort → Unlike any other**: markers with nothing much like them in other videos first: for each marker, 1 − its average similarity to its 5 closest markers in other scenes, in the image space Auto uses (the tuned one when present). Rare looks, where hidden finds may be; odd frames come up too. Worked out when chosen (a second or two), then kept until markers change.
 - **Wall → All clusters**: Custom clusters and the current Auto clusters ("Auto (look)"). Auto clusters change on Re-cluster; if the chosen one is gone, the filter goes back to All clusters.
 - **Marker details**:
   - The round buttons at the top: player, **Scene** (this marker's scene details on the Scenes page), **Sprite**, **Battle**, **Stash**, and × to close.
@@ -273,11 +274,15 @@ Prepares searching your videos for scenes like a cluster. Each frame of the spri
 - To redo one scene, tap its row and press "Redo this scene" ("Vectorize this scene" if not done).
 - "No sprite" scenes had no sprite. Generate sprites in Stash and include them again.
 - Scenes deleted in Stash drop out of Sprite search once the scene list is updated (Update from Stash here, or by itself with the Stash plugin), and their sprite vectors are deleted then: the video is gone, so they are of no use. Not while vectorizing runs (next time), and not when more than a third of the vectorized scenes would go at once (e.g. a library Stash can't reach for a while): those are only left out of search.
-- The time estimate starts from a guess (35 frames per second) and is updated from real runs.
+- The time estimate starts from a guess (35 frames per second) and is updated from real runs. At the end of a run the log shows where the time went (download, decode + crop, preprocess, model, save), so you can see whether the network, the CPU or the graphics card is the slow part.
+- A scene that already has vectors keeps them when Stash doesn't answer (network error, sprites being regenerated); only scenes without vectors are marked as having no sprite. If the graphics card runs out of memory, the batch is halved and the scene tried again.
 - Stored in `cache/sprites/<model>/v/`, about 10 MB per 10,000 frames. For searching, the same vectors are also kept in one file (`pack_v.bin`, `pack_t.bin`, `pack.json` next to `v/`), so search reads one file instead of one per scene: the same size again on disk. It is made on the first search after updating, added to as scenes are vectorized, written anew when a scene is redone, and rebuilt from `v/` by itself if it goes missing or doesn't match. Backups leave it out.
 - Play count and last played need a fairly recent Stash; if unavailable, those items are hidden.
 
 ## Finding similar moments in videos (Sprite search)
+
+Languages: **Look** (words matched against the pictures) works in English. **Text** (titles and details by meaning) works in the language of the text model built in Semantic search prep (English, German or Japanese models; TF-IDF for any language); the box shows the language and model in use.
+
 
 Searches all vectorized sprite frames for frames like a cluster, and lists matching stretches with timestamps.
 

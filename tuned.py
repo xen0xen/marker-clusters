@@ -74,37 +74,47 @@ def load(model, pretrained):
 
 
 def sprite_view(idx, tuned, cache_dir):
-    """The sprite index with its frames in the tuned space: converted once, then kept in memory and on disk
-    (cache/sprites/<model>/tuned_<file>.npy, rebuilt when the sprite index or tuned_space.npz changes)."""
+    """The sprite index with its frames in the tuned space. Kept in memory and on disk
+    (cache/sprites/<model>/tuned_<file>.npy + .json: which scenes, in row order). When scenes were only added at the
+    end (the usual case), only those are converted; otherwise (scenes removed or redone, another tuned_space.npz)
+    everything is converted again."""
     import copy
+    import json
     import time
     got = getattr(idx, "_tuned", None)
+    rows = [[sid, int(b - a)] for sid, a, b in zip(idx.scene_ids, idx.scene_bounds()[:-1], idx.scene_bounds()[1:])]
     if got is None or got[0] != tuned.key:
         d = Path(cache_dir)
-        tag = f"{tuned.key}_{len(idx.V)}_{int(getattr(idx, 'mtime', 0))}"
-        f = d / f"tuned_{tag}.npy"
-        U = None
-        if f.exists():
-            try:
-                U = np.load(f, mmap_mode=None)
-                if U.shape != (len(idx.V), tuned.dims):
-                    U = None
-            except Exception:
-                U = None
-        if U is None:
+        f, fj = d / f"tuned_{tuned.key}.npy", d / f"tuned_{tuned.key}.json"
+        U, start = None, 0
+        try:
+            old = json.loads(fj.read_text(encoding="utf-8"))
+            k = len(old)
+            if old == rows[:k]:   # the scenes converted before are still the first ones, unchanged
+                n_old = sum(n for _, n in old)
+                U0 = np.load(f)
+                if U0.shape == (n_old, tuned.dims):
+                    U, start = U0, n_old
+        except Exception:
+            U, start = None, 0
+        if U is None or start < len(idx.V):
             t = time.time()
-            U = np.empty((len(idx.V), tuned.dims), np.float16)
-            for i in range(0, len(idx.V), 20000):
-                U[i:i + 20000] = tuned(idx.V[i:i + 20000].astype(np.float32))
-            for old in d.glob("tuned_*.npy"):   # one kept: the current one
-                try:
-                    old.unlink()
-                except OSError:
-                    pass
-            tmp = d / f"tuned_{tag}.tmp.npy"
+            new = np.empty((len(idx.V) - start, tuned.dims), np.float16)
+            for i in range(start, len(idx.V), 20000):
+                new[i - start:i - start + 20000] = tuned(idx.V[i:min(i + 20000, len(idx.V))].astype(np.float32))
+            U = new if U is None or start == 0 else np.concatenate([U, new])
+            for old_f in list(d.glob("tuned_*.npy")) + list(d.glob("tuned_*.json")):   # one kept: the current one
+                if old_f.name not in (f.name, fj.name):
+                    try:
+                        old_f.unlink()
+                    except OSError:
+                        pass
+            tmp = d / f"tuned_{tuned.key}.tmp.npy"
             np.save(tmp, U)
             tmp.replace(f)
-            print(f"Sprite frames moved into the tuned space: {len(U)} frames ({time.time() - t:.1f}s, once)", flush=True)
+            fj.write_text(json.dumps(rows), encoding="utf-8")
+            print(f"Sprite frames moved into the tuned space: {len(idx.V) - start} of {len(idx.V)} frames"
+                  f" ({time.time() - t:.1f}s)", flush=True)
         idx._tuned = got = (tuned.key, U)
     w = copy.copy(idx)
     w.V = got[1]

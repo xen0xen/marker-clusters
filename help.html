@@ -235,7 +235,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Add tag</b> (only with Tag editing on): type to narrow Stash's tags (names and aliases), tap one to add it to this marker in Stash.</li>
 <li><b>Scene</b>: the scene's tags, used as a secondary signal.</li>
 <li><span class="b">New custom</span> / <span class="b">Add to custom</span>: start a Custom cluster from this marker, or add it to the open one. Add keeps you here (the button turns into Remove); New custom opens Custom.</li>
-<li><span class="b">Similar moments</span>: Sprite search with just this marker as the example, without making a Custom cluster.</li>
+<li><span class="b">Similar moments</span>: Sprite search with just this marker as the example, without making a Custom cluster. This is the shortest way to other videos with moments like the one you are watching, including videos with no markers yet. For several markers together, <span class="b">Add to custom</span> each one, then <span class="b">Search sprites</span> in Custom.</li>
 <li><b>Same scene</b>: the scene's other markers in time order, with their rating.</li>
 <li>On a computer, details open as a panel on the right; click another thumbnail to switch, × or Esc to close.</li>
 </ul></div>
@@ -268,7 +268,8 @@ ol.steps>li{margin:8px 0}
 <li>All markers in one list to sort and filter: rankings.</li>
 <li><b>Filter</b>, <b>×</b> (Search in) and <b>All performers</b>: as on Auto.</li>
 <li><b>All clusters</b>: show only one cluster: a <b>Custom</b> cluster you built, or an <b>Auto (look)</b> cluster. With Rating: high first this gives a ranking within one kind of shot.</li>
-<li><b>Sort</b>: rating high or low first, newest or oldest marker, scene title, time in the video, losses (most first; see <a href="#s-battle">Losses</a>). Unrated markers come after rated ones.</li>
+<li><b>Unlike any other</b> (Sort): for digging out rare finds. It puts first the markers that have the least like them anywhere else in your library, the opposite of what Auto and Similar moments do. Combine it with Rated or a performer group to narrow it.</li>
+<li><b>Sort</b>: rating high or low first, newest or oldest marker, scene title, time in the video, losses (most first; see <a href="#s-battle">Losses</a>), or <b>Unlike any other</b>: markers with nothing much like them in other videos first (compared in the same image space as Auto). Rare looks, where hidden finds may be; also odd frames. Unrated markers come after rated ones.</li>
 <li><b>Show</b>: all, rated, unrated, or markers whose performers you edited.</li>
 <li><b>Large</b>: bigger thumbnails (one per row on a phone). Remembered on this device.</li>
 <li><b>Play rated</b>: rated markers play a tiny thumbnail video (made by Marker Clusters; Stash's preview until then). How many play at once is set per device in Settings → Thumbnail videos. Greyed-out markers (see <a href="#s-battle">Losses</a>) don't play. Turn it off if scrolling gets slow.</li>
@@ -453,8 +454,8 @@ ol.steps>li{margin:8px 0}
 <li><b>Average / Any</b>: as in Custom: close to the examples as a whole, or to any one of them.</li>
 <li><b>Flip-invariant</b>: treats flipped and rotated frames as the same.</li>
 <li><b>Hide videos already in the cluster</b>: leaves out the examples' own videos, to find videos you haven't marked.</li>
-<li><b>Look box</b>: words matched against the pictures themselves (e.g. "a person wearing lingerie", "neon colored clothes"), with no tags or titles involved. Works alone or with examples (the two scores are added). Add <code>-words</code> to push something away: <code>lingerie -naked person</code>. Whole phrases work better than single words. The first Look search loads the text half of the image model (a few seconds).</li>
-<li><b>Text box</b>: narrows by the meaning of titles and descriptions (e.g. "seaside summer"). The image score is multiplied by the text score, so videos that don't fit the text move down.</li>
+<li><b>Look box</b> (English): words matched against the pictures themselves (e.g. "a person wearing lingerie", "neon colored clothes"), with no tags or titles involved. Works alone or with examples (the two scores are added). Add <code>-words</code> to push something away: <code>lingerie -naked person</code>. Whole phrases work better than single words. The first Look search loads the text half of the image model (a few seconds).</li>
+<li><b>Text box</b>: narrows by the meaning of titles and descriptions (e.g. "seaside summer"), in the language of the text model built in Semantic search prep (English, German or Japanese models; TF-IDF for any language). The box shows the language and model in use. The image score is multiplied by the text score, so videos that don't fit the text move down.</li>
 <li><b>Text strength</b>: Light / Normal / Strong, in increasing influence of the text.</li>
 <li><b>Filter / All performers</b>: narrow the results by text or performer group.</li>
 <li><b>Status line</b>: frames and videos searched, time taken ("cached" when the same search is served from memory), how many moments were found, text model used. Pages after the first come from the same search, so they are quick.</li>

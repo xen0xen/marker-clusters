@@ -8,6 +8,8 @@ right second. It runs on your Windows PC or Mac, next to Stash, and is made to b
 
 - **Groups markers by look** (CLIP image vectors in a space tuned on hand-sorted examples, optionally mixed with tags), plus your own groups built from examples.
 - **Sprite search**: finds similar moments anywhere in your videos from example images, or from words that describe the picture.
+- **Unlike any other**: Wall can list markers by how little else in your library looks like them, so rare shots
+  (and the hidden finds among them) come to the top instead of being buried under many alike.
 - **Ratings per marker**, by hand or through head-to-head rating battles, and rankings within one kind of shot.
 - **Scenes and performers**: scene details with every sprite frame, performer groups, face identification through Visage.
 - **Feedback**: 👍 / 👎 and comments on markers and scenes, to come back to or clear out later.
@@ -48,9 +50,16 @@ Stash must have generated sprites (Stash → Settings → Tasks → Generate, wi
 2. Set **Vectorize the top** to about 20 and press **Start**. The page shows the speed and an estimate for the rest.
 3. Vectorize the rest (raise the number and Start again). A large library takes hours: overnight is a good time.
    Stopping keeps finished scenes; the next Start continues.
-4. Open ☰ → **Sprite search** and either type what should be in the picture in **Look**
+4. Open ☰ → **Sprite search** and either type what should be in the picture in **Look**, in English
    (e.g. `a person wearing lingerie`), or start from examples: **Sprite search ↗** on an Auto group, or
    **Similar moments** in a marker's details.
+
+The **Text** box matches scene titles and details by meaning, in the language of the text model built in
+☰ → Semantic search prep (English, German or Japanese models, or TF-IDF for any language); the box shows which.
+
+**Shortest way to videos with moments like the marker you are looking at** (including videos with no markers yet):
+press **Similar moments** in its details. To use several markers as the examples, press **Add to custom** on each, then
+**Search sprites** in Custom.
 
 ## Use it from anywhere
 

@@ -218,17 +218,24 @@ class Stash:
 
     def get_bytes(self, url: str):
         """The host in URLs returned by Stash depends on the setup, so keep only the path and put it on --stash-url"""
+        return self.get_bytes_why(url)[0]
+
+    def get_bytes_why(self, url: str):
+        """(bytes, None), or (None, "absent") when Stash has no such file (404 / empty), or (None, "error") when it
+        did not answer properly (network, timeout, server error, sign-in): worth trying again later"""
         if not url:
-            return None
+            return None, "absent"
         p = urlparse(url)
         path = p.path + (("?" + p.query) if p.query else "")
         try:
             r = self.s.get(self.url + path, timeout=60)
         except requests.RequestException:
-            return None
-        if r.status_code != 200 or not r.content:
-            return None
-        return r.content
+            return None, "error"
+        if r.status_code in (404, 410) or (r.status_code == 200 and not r.content):
+            return None, "absent"
+        if r.status_code != 200:
+            return None, "error"
+        return r.content, None
 
 
 def slim_marker(m):
@@ -293,13 +300,20 @@ class Embedder:
             model, pretrained=pretrained, device=device)
         self.model.eval()
 
-    def embed(self, images):
+    def embed(self, images, timing=None):
+        """timing: a dict that gets seconds added under "preprocess" and "model" (GPU work is waited for, so the split is real)"""
         t = self.torch
+        t0 = time.time()
         with t.no_grad():
             x = t.stack([self.preprocess(im) for im in images]).to(self.device)
+            t1 = time.time()
             f = self.model.encode_image(x).float()
             f = f / f.norm(dim=-1, keepdim=True)
-        return f.cpu().numpy().astype(np.float32)
+            out = f.cpu().numpy().astype(np.float32)   # .cpu() waits for the GPU
+        if timing is not None:
+            timing["preprocess"] = timing.get("preprocess", 0.0) + (t1 - t0)
+            timing["model"] = timing.get("model", 0.0) + (time.time() - t1)
+        return out
 
 
 DEFAULT_MODEL = ("ViT-B-32", "laion2b_s34b_b79k")
@@ -1733,6 +1747,32 @@ class App:
             out.append(e)
         return {"items": out, "tv": self.thumb_ver(), "now": int(time.time()), "ordered": bool(wl.get("order"))}
 
+    def uniqueness(self, k=5):
+        """{marker id: 1 - mean similarity to its k closest markers in other scenes}, in the space Auto uses (tuned
+        when present). High = nothing much like it elsewhere. Blank markers and ones without vectors are left out."""
+        key = (len(self.emb_ids), self.emb_ids[-1] if self.emb_ids else None, getattr(self.tuned, "key", None), len(self.blank))
+        if getattr(self, "_uniq_key", None) == key:
+            return self._uniq
+        t = time.time()
+        sc_of = {m["id"]: str(m.get("scene_id")) for m in self.markers}
+        rows = [i for i, m in enumerate(self.emb_ids) if m not in self.blank]
+        if len(rows) <= k:
+            return {"scores": {}, "k": k}
+        V = np.asarray(self.emb_vecs, np.float32)[rows]
+        U = self.tuned(V) if self.tuned is not None else V / np.maximum(np.linalg.norm(V, axis=1, keepdims=True), 1e-12)
+        ids = [self.emb_ids[i] for i in rows]
+        sc = np.array([sc_of.get(m, "") for m in ids], dtype=object)
+        out = {}
+        for a in range(0, len(ids), 1000):
+            S = U[a:a + 1000] @ U.T
+            S[sc[a:a + 1000][:, None] == sc[None, :]] = -2.0   # itself and its own scene don't count
+            top = -np.partition(-S, k - 1, axis=1)[:, :k]
+            for m, v in zip(ids[a:a + 1000], 1.0 - top.mean(axis=1)):
+                out[m] = round(float(v), 4)
+        self._uniq_key, self._uniq = key, {"scores": out, "k": k, "engine": "tuned" if self.tuned is not None else "clip"}
+        log(f"Uniqueness of {len(out)} markers ({time.time() - t:.1f}s)")
+        return self._uniq
+
     def watch_order(self, order=None, reset=False):
         """Feedback list in the order set by hand (drag and drop): keys "m:<id>" / "s:<id>". reset: latest activity first again."""
         wl = self._watch()
@@ -3051,6 +3091,14 @@ def make_handler(app: App):
                 return self.send(200, index_path.read_bytes(), "text/html; charset=utf-8")
             if path in ("/text", "/text.html") and (HERE / "text.html").exists():
                 return self.send(200, (HERE / "text.html").read_bytes(), "text/html; charset=utf-8")
+            if path == "/api/unique":   # Wall sort "Unlike any other": how far each marker is from its closest ones elsewhere
+                return self.json(200, app.uniqueness())
+            if path == "/api/text/current":   # the text model Text search uses now, for its language label
+                import text_embed as te
+                mid = app.best_text_model()
+                m = next((x for x in te.TEXT_MODELS if x["id"] == mid), None)
+                return self.json(200, {"id": mid, "lang": (m or {}).get("lang"),
+                                       "name": ((m or {}).get("label") or "").split(" (")[0].split(" —")[0] or mid})
             if path == "/api/text/state":
                 import importlib.util
                 import text_embed as te

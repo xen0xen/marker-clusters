@@ -394,7 +394,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
         <option value="r-">Rating: high first</option><option value="r+">Rating: low first</option>
         <option value="new">Newest markers</option><option value="old">Oldest markers</option>
         <option value="scene">Scene title</option><option value="time">Time in video</option>
-        <option value="loss">Losses: most first</option></select>
+        <option value="loss">Losses: most first</option><option value="uniq">Unlike any other</option></select>
       <select id="lshow" aria-label="Show">
         <option value="all">All markers</option><option value="rated">Rated</option><option value="unrated">Unrated</option>
         <option value="po">Performers edited</option></select>
@@ -654,7 +654,7 @@ for(const ev of ['input','change']) document.addEventListener(ev,e=>{ const id=e
 async function load(){
   if(!S._memDone){ S._memDone=1; memRestore(); fbtnSync(); }
   const r = await fetch('/api/state'); const j = await r.json();
-  exCache=null; S.exResults=[]; S.markers=j.markers; S.tags=j.tags; S.ignored=new Set(j.ignored); S.params={...j.params};
+  exCache=null; S.exResults=[]; S.markers=j.markers; S.uniq=null; S.tags=j.tags; S.ignored=new Set(j.ignored); S.params={...j.params};
   S.defaults=j.defaults; S.result=j.result; S.stash=j.stash_url; S.blank=new Set(j.blank||[]); S.tv=j.tv||0;
   if(j.version&&j.version.running!==j.version.files&&!S._verWarned){ S._verWarned=1;
     setTimeout(()=>toast(`Updated to ${j.version.files}, but the server still runs ${j.version.running}: restart it (Settings → Restart server)`),800); }
@@ -1415,11 +1415,18 @@ function renderList(keep){
     if(pq.inc.length+pq.exc.length&&!matches(hayOf(m,'lq'),pq)) return false;
     if(ps&&!(m.pi||[]).some(x=>ps.has(x))) return false;
     return true; });
-  const M=S.markers, rv=id=>M[id].r;
+  if(sort==='uniq'&&!S.uniq){   // scores come from the server once (a second or two), then the list is drawn again
+    $('#lsum').textContent='Comparing every marker with the others…';
+    if(!S.uniqLoading){ S.uniqLoading=true; fetch('/api/unique').then(r=>r.json()).then(j=>{ S.uniq=j.scores||{}; S.uniqLoading=false; renderList(true); })
+      .catch(()=>{ S.uniqLoading=false; toast('Could not compare the markers'); }); }
+    return;
+  }
+  const M=S.markers, rv=id=>M[id].r, uq=id=>S.uniq?.[id];
   const cmp={'r-':(a,b)=>(rv(b)??-1)-(rv(a)??-1)||(+b)-(+a), 'r+':(a,b)=>(rv(a)??101)-(rv(b)??101)||(+b)-(+a),
     'new':(a,b)=>(+b)-(+a), 'old':(a,b)=>(+a)-(+b),
     'scene':(a,b)=>(M[a].st||M[a].f).localeCompare(M[b].st||M[b].f)||M[a].s-M[b].s, 'time':(a,b)=>M[a].s-M[b].s,
-    'loss':(a,b)=>(M[b].L||0)-(M[a].L||0)||(rv(a)??101)-(rv(b)??101)||(+b)-(+a)}[sort];
+    'loss':(a,b)=>(M[b].L||0)-(M[a].L||0)||(rv(a)??101)-(rv(b)??101)||(+b)-(+a),
+    'uniq':(a,b)=>(uq(b)??-9)-(uq(a)??-9)||(+b)-(+a)}[sort];
   ids.sort(cmp);
   const rated=ids.filter(id=>M[id].r!=null).length;
   const st=sc&&ids.length?(S.markers[ids[0]].st||S.markers[ids[0]].f):'';
@@ -1430,7 +1437,7 @@ function renderList(keep){
   const LP=45;   // Markers: 15 rows of 3 (lighter than the other lists' 60)
   const pages=Math.max(1,Math.ceil(ids.length/LP)); S.listPage=Math.min(S.listPage,pages-1); const off=S.listPage*LP;
   document.querySelectorAll('#lgrid .th[data-on]').forEach(stopPlay);   // let go of playing videos first
-  $('#lgrid').innerHTML=ids.slice(off,off+LP).map((id,j)=>{ const i=off+j; return thumb(id,'',sort==='loss'&&M[id].L?[`${M[id].L} lost`,M[id].r!=null&&`★${M[id].r}`].filter(Boolean).join(' · '):ranked&&M[id].r!=null?`#${i+1} · ★${M[id].r}`:(M[id].r!=null?`★${M[id].r}`:'')); }).join('');
+  $('#lgrid').innerHTML=ids.slice(off,off+LP).map((id,j)=>{ const i=off+j; return thumb(id,'',sort==='uniq'&&uq(id)!=null?[`#${i+1}`,M[id].r!=null&&`★${M[id].r}`].filter(Boolean).join(' · '):sort==='loss'&&M[id].L?[`${M[id].L} lost`,M[id].r!=null&&`★${M[id].r}`].filter(Boolean).join(' · '):ranked&&M[id].r!=null?`#${i+1} · ★${M[id].r}`:(M[id].r!=null?`★${M[id].r}`:'')); }).join('');
   $('#lPager').innerHTML=pagerHtml(S.listPage,pages,false,'data-lpg');
   if(pages>1) $('#lsum').textContent+=` · ${off+1}–${Math.min(ids.length,off+LP)}`;
   watchPlay();

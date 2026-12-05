@@ -186,45 +186,101 @@ def cmd_build(args):
 
     embedder = None  # load CLIP only if a scene actually needs new vectors
     t_all, frames_total, t_embed = time.time(), 0, 0.0
-    skipped = missing = 0
+    skipped = missing = kept = 0
+    st = {"download": 0.0, "decode": 0.0, "preprocess": 0.0, "model": 0.0, "save": 0.0, "load_model": 0.0}   # seconds by stage
+    mb = 0.0
+    batch = args.batch
     dirty = False
+
+    def fetch(url):
+        """(bytes, None) / (None, "absent": Stash has none) / (None, "error": no answer, try again later)"""
+        nonlocal mb
+        t0 = time.time()
+        data, why = stash.get_bytes_why(url)
+        st["download"] += time.time() - t0
+        mb += len(data or b"") / 1e6
+        return data, why
+
+    def has_vectors(sid):
+        cur = index.get(sid)
+        return bool(cur and not cur.get("missing") and (d / "v" / f"{sid}.npz").exists())
+
+    def no_sprite(sid, why, err=None):
+        """Nothing usable this time. A scene that already has vectors keeps them (a network error, or sprites being
+        made again in Stash, must not take a good scene out of search); one without is marked missing."""
+        nonlocal missing, kept, dirty
+        if has_vectors(sid):
+            kept += 1
+            log(f"  ~ {sid} kept its vectors ({err or why})")
+            return
+        dirty = True
+        index[sid] = {"missing": True, "t": time.strftime("%Y-%m-%d %H:%M:%S"), **({"error": str(err)[:200]} if err else {})}
+        missing += 1
+        if err:
+            log(f"  ! {sid} {err}")
+
+    def embed_all(crops):
+        """CLIP vectors of every crop; out of GPU memory: the batch is halved and the scene tried again"""
+        nonlocal batch
+        while True:
+            try:
+                out = []
+                for b in range(0, len(crops), batch):
+                    out.append(embedder.embed(crops[b:b + batch], timing=st))
+                return np.concatenate(out)
+            except RuntimeError as e:
+                if "out of memory" not in str(e).lower() or batch <= 4:
+                    raise
+                batch //= 2
+                try:
+                    embedder.torch.cuda.empty_cache()
+                except Exception:
+                    pass
+                log(f"  GPU memory full: batch {batch} from now on")
+
     for n, sid in enumerate(ids, 1):
         s = scenes.get(sid)
         if not s:
             continue
-        vtt = stash.get_bytes(s["vtt"]) if s.get("vtt") else None
+        vtt, why = fetch(s["vtt"]) if s.get("vtt") else (None, "absent")
         if vtt is None:
-            dirty = True
-            index[sid] = {"missing": True, "t": time.strftime("%Y-%m-%d %H:%M:%S")}
-            missing += 1
+            no_sprite(sid, why, "no answer from Stash (try again later)" if why == "error" else None)
         else:
             h = hashlib.sha1(vtt).hexdigest()
             cur = index.get(sid)
             if not args.force and cur and cur.get("vtt") == h and (d / "v" / f"{sid}.npz").exists():
                 skipped += 1   # done (sprite unchanged)
             else:
-                dirty = True
                 try:
                     cues = parse_vtt(vtt.decode("utf-8", "replace"))
-                    data = stash.get_bytes(s["sprite"]) if cues else None
-                    if not cues or data is None:
-                        raise RuntimeError("sprite image or VTT cues missing")
+                    if not cues:
+                        no_sprite(sid, "absent", "VTT has no frames")
+                        continue
+                    data, why = fetch(s["sprite"])
+                    if data is None:
+                        no_sprite(sid, why, "no answer from Stash (try again later)" if why == "error" else "sprite image missing")
+                        continue
+                    t = time.time()
                     sheet = Image.open(io.BytesIO(data)).convert("RGB")
                     crops = [sheet.crop((x, y, x + w, y + hh)) for _, _, x, y, w, hh in cues]
+                    st["decode"] += time.time() - t
                     t = time.time()
                     if embedder is None:
                         embedder = mc.Embedder(args.model, args.pretrained, args.device)
-                    E = np.concatenate([embedder.embed(crops[b:b + args.batch]) for b in range(0, len(crops), args.batch)])
+                        st["load_model"] += time.time() - t
+                        t = time.time()
+                    E = embed_all(crops)
                     t_embed += time.time() - t
                     frames_total += len(crops)
+                    t = time.time()
                     tmp = d / "v" / f"{sid}.tmp.npz"
                     np.savez(tmp, t=np.array([c[0] for c in cues], np.float32), v=E.astype(np.float16))
                     replace_file(tmp, d / "v" / f"{sid}.npz")
+                    st["save"] += time.time() - t
+                    dirty = True
                     index[sid] = {"vtt": h, "n": len(cues), "t": time.strftime("%Y-%m-%d %H:%M:%S")}
                 except Exception as e:
-                    index[sid] = {"missing": True, "error": str(e)[:200], "t": time.strftime("%Y-%m-%d %H:%M:%S")}
-                    missing += 1
-                    log(f"  ! {sid} {e}")
+                    no_sprite(sid, "error", e)
         if n % 5 == 0 or n == len(ids):
             if dirty:
                 write_json(idx_path, index)
@@ -233,15 +289,23 @@ def cmd_build(args):
             log(f"  {n}/{len(ids)}  elapsed {el:.0f}s  eta {el / n * (len(ids) - n):.0f}s  ({frames_total} frames)")
     if dirty or not idx_path.exists():
         write_json(idx_path, index)
+    wall = time.time() - t_all
     if frames_total and t_embed > 0:
-        speed = frames_total / max(time.time() - t_all, 1e-6)   # wall time including downloads
+        speed = frames_total / max(wall, 1e-6)   # wall time including downloads
         sp = read_json(d / "speed.json", {})
         old = sp.get("img_per_s")
         sp["img_per_s"] = round(speed if not old else old * 0.5 + speed * 0.5, 2)
+        sp["stages"] = {"frames": frames_total, "wall": round(wall, 1), "mb": round(mb, 1), "batch": batch,
+                        "device": getattr(embedder, "device", None), **{k: round(v, 1) for k, v in st.items()}}
         write_json(d / "speed.json", sp)
         log(f"Speed: {speed:.1f} frames per second (including downloads)")
-    log(f"Done: {len(ids)} scenes (skipped as done {skipped}, no sprite / failed {missing}, {frames_total} new frames)"
-        f" {time.time() - t_all:.0f}s")
+        other = max(0.0, wall - sum(st.values()))
+        parts = [("download", st["download"]), ("decode + crop", st["decode"]), ("preprocess", st["preprocess"]),
+                 ("model", st["model"]), ("save", st["save"]), ("loading the model", st["load_model"]), ("other", other)]
+        log("Time by stage: " + " · ".join(f"{k} {v:.0f}s ({100 * v / wall:.0f}%)" for k, v in parts if v >= 0.05)
+            + f" · {mb:.0f} MB downloaded · batch {batch} on {getattr(embedder, 'device', '?')}")
+    log(f"Done: {len(ids)} scenes (skipped as done {skipped}, no sprite / failed {missing}"
+        + (f", kept old vectors {kept}" if kept else "") + f", {frames_total} new frames) {wall:.0f}s")
 
 
 # ───────────────────────────── Search ─────────────────────────────
