@@ -38,7 +38,7 @@ def _cache_files(root: Path, full: bool):
         for d in FULL_DIRS:
             for p in sorted((root / d).rglob("*")) if (root / d).is_dir() else []:
                 if p.is_file() and p.name not in SKIP_NAMES and not p.name.endswith(SKIP_SUFFIX) \
-                        and not p.name.startswith("queue"):
+                        and not p.name.startswith(("queue", "pack_", "pack.json", "tuned_")):   # copies rebuilt by themselves
                     out.append(p.relative_to(root).as_posix())
     return sorted(set(out))
 

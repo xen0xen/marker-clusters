@@ -7,6 +7,9 @@ Vectorize scene sprites (the thumbnail grid Stash generates), to search for time
 
 - Each frame's time is read from the VTT generated with the sprite, so scenes with different settings work
 - Vectors per model in cache/sprites/<model>/v/<scene ID>.npz (seconds and float16 vectors)
+- For searching, all scenes are also kept in one file (pack_v.bin / pack_t.bin / pack.json), so loading reads one
+  file instead of thousands. It is a copy made from v/: new scenes are added at its end, a scene vectorized again
+  makes it written anew, and it is rebuilt from v/ whenever it does not match.
 - Uses the same image model as the markers (needed to compare with clusters)
 """
 from __future__ import annotations
@@ -102,6 +105,41 @@ def cmd_scenes(args):
     write_json(root(args.cache_dir) / "scenes.json", {"scenes": scenes, "has_play": has_play,
                                                       "fetched": time.strftime("%Y-%m-%d %H:%M:%S")})
     log(f"Got {len(scenes)} scenes ({time.time() - t:.1f}s)" + ("" if has_play else " Note: this Stash has no play count / last played"))
+    prune_deleted(args.cache_dir, {str(x["id"]) for x in scenes})
+
+
+def prune_deleted(cache_dir, alive):
+    """Scenes deleted in Stash: their sprite vectors go (every image model). A video that is gone can't be played, and
+    its frames have no picture here, so they are of no use. Safety: nothing is removed while vectorizing runs, when
+    the scene list is empty, or when more than a third of the vectorized scenes would go at once (a Stash library
+    that is not reachable for a while, say); those are only left out of search results."""
+    if not alive:
+        return
+    r = root(cache_dir)
+    lock = FileLock(r / "build.lock")
+    if not lock.acquire():
+        return
+    try:
+        for d in sorted(p for p in r.iterdir() if p.is_dir() and (p / "index.json").exists()):
+            index = read_json(d / "index.json", {})
+            gone = [sid for sid in index if sid not in alive]
+            if not gone:
+                continue
+            done = sum(1 for v in index.values() if not v.get("missing"))
+            if len(gone) > max(20, done // 3):
+                log(f"Sprites ({d.name}): {len(gone)} vectorized scenes are not in Stash's scene list; kept (too many to remove"
+                    " at once), only left out of search")
+                continue
+            for sid in gone:
+                index.pop(sid, None)
+                try:
+                    (d / "v" / f"{sid}.npz").unlink()
+                except OSError:
+                    pass
+            write_json(d / "index.json", index)
+            log(f"Sprites ({d.name}): removed the vectors of {len(gone)} scenes deleted in Stash")
+    finally:
+        lock.release()
 
 
 # ───────────────────────────── VTT ─────────────────────────────
@@ -208,6 +246,85 @@ def cmd_build(args):
 
 # ───────────────────────────── Search ─────────────────────────────
 
+PACK_VER = 1
+
+
+def _pack_sig(info):
+    """What a scene's vectors were made from: when it changes, its rows in the pack are replaced"""
+    return f'{info.get("vtt", "")}:{info.get("n", "")}:{info.get("t", "")}'
+
+
+def load_pack(d: Path, entries):
+    """All scenes' frames from the one-file pack, brought up to date with v/ first.
+    entries: [(sid, index info, npz path)] of the scenes that have vectors. Returns (scene ids, V, t, counts)."""
+    pv, pt, pj = d / "pack_v.bin", d / "pack_t.bin", d / "pack.json"
+    want = {sid: _pack_sig(info) for sid, info, _ in entries}
+    path_of = {sid: f for sid, _, f in entries}
+    meta = read_json(pj, None)
+    rows = []
+    if meta and meta.get("ver") == PACK_VER and meta.get("dim"):
+        dim = int(meta["dim"])
+        rows = [tuple(x) for x in meta.get("scenes") or []]   # (sid, sig, n), in row order
+        total = sum(int(n) for _, _, n in rows)
+        try:   # the files must hold at least what pack.json lists (more = an append that was cut short)
+            if pv.stat().st_size < total * dim * 2 or pt.stat().st_size < total * 4:
+                rows = []
+        except OSError:
+            rows = []
+    else:
+        dim = None
+    def read_scene(sid):
+        with np.load(path_of[sid]) as z:
+            v, t = z["v"], z["t"]
+        return np.ascontiguousarray(v, dtype=np.float16), np.ascontiguousarray(t, dtype=np.float32)
+    keep = [r for r in rows if want.get(r[0]) == r[1]]
+    have = {r[0] for r in keep}
+    new = [sid for sid, _, _ in entries if sid not in have]
+    if len(keep) != len(rows) or not rows:   # scenes dropped or made again (or no pack yet): write it anew
+        old_total = sum(int(n) for _, _, n in rows)
+        if rows and keep:
+            V0 = np.fromfile(pv, dtype=np.float16, count=old_total * dim).reshape(old_total, dim)
+            T0 = np.fromfile(pt, dtype=np.float32, count=old_total)
+            starts, o = {}, 0
+            for sid, _, n in rows:
+                starts[sid] = (o, int(n)); o += int(n)
+        tmpv, tmpt = d / "pack_v.bin.tmp", d / "pack_t.bin.tmp"
+        out_rows = []
+        with open(tmpv, "wb") as fv, open(tmpt, "wb") as ft:
+            for sid, sig, n in keep:
+                a, m = starts[sid]
+                fv.write(V0[a:a + m].tobytes()); ft.write(T0[a:a + m].tobytes()); out_rows.append([sid, sig, m])
+            for sid in new:
+                v, t = read_scene(sid)
+                if dim is None and v.ndim == 2:
+                    dim = v.shape[1]
+                if not len(t) or v.shape != (len(t), dim):
+                    continue
+                fv.write(v.tobytes()); ft.write(t.tobytes()); out_rows.append([sid, want[sid], len(t)])
+        replace_file(tmpv, pv); replace_file(tmpt, pt)
+        write_json(pj, {"ver": PACK_VER, "dim": dim, "scenes": out_rows})
+        rows = [tuple(x) for x in out_rows]
+        if rows and keep:
+            del V0, T0
+    elif new:   # only new scenes: added at the end
+        total = sum(int(n) for _, _, n in rows)
+        with open(pv, "r+b") as fv, open(pt, "r+b") as ft:
+            fv.truncate(total * dim * 2); ft.truncate(total * 4)   # drop what an earlier cut-short append left
+            fv.seek(0, 2); ft.seek(0, 2)
+            for sid in new:
+                v, t = read_scene(sid)
+                if not len(t) or v.shape != (len(t), dim):
+                    continue
+                fv.write(v.tobytes()); ft.write(t.tobytes()); rows.append((sid, want[sid], len(t)))
+        write_json(pj, {"ver": PACK_VER, "dim": dim, "scenes": [list(r) for r in rows]})
+    total = sum(int(n) for _, _, n in rows)
+    if not total:
+        return [], np.zeros((0, dim or 1), np.float16), np.zeros(0, np.float32), []
+    V = np.fromfile(pv, dtype=np.float16, count=total * dim).reshape(total, dim)
+    T = np.fromfile(pt, dtype=np.float32, count=total)
+    return [r[0] for r in rows], V, T, [int(r[2]) for r in rows]
+
+
 class SpriteIndex:
     """Holds all vectorized frames (as float16; converted to float32 only for computing)"""
     def __init__(self, cache_dir, model, pretrained):
@@ -218,6 +335,21 @@ class SpriteIndex:
         self.scene_ids = []
         entries = [(sid, info, d / "v" / f"{sid}.npz") for sid, info in index.items()
                    if not info.get("missing") and (d / "v" / f"{sid}.npz").exists()]
+        try:   # the one-file pack (falls back to reading v/ scene by scene below)
+            sids, V, T, counts = load_pack(d, entries)
+            self.scene_ids, self.V, self.t = sids, V, T
+            self.scene = np.repeat(np.arange(len(sids), dtype=np.int32), counts) if sids else np.zeros(0, np.int32)
+            self._bounds = np.r_[0, np.cumsum(counts)].astype(np.int64) if sids else np.array([0], np.int64)
+            self.frame = (np.arange(len(T), dtype=np.int32) - np.repeat(self._bounds[:-1], counts).astype(np.int32)) \
+                if sids else np.zeros(0, np.int32)
+            self.packed = True
+            return
+        except Exception as e:
+            log(f"Sprite pack not used ({e}); reading scene by scene")
+            for key in ("V", "t", "scene", "frame", "_bounds"):
+                self.__dict__.pop(key, None)
+            self.scene_ids = []
+        self.packed = False
         # Current index.json already has frame counts. Allocate once and copy one scene at a time.
         # Legacy/inconsistent counts fall back to the original loader, not a network rebuild.
         if entries and all(isinstance(info.get("n"), int) and info["n"] > 0 for _, info, _ in entries):

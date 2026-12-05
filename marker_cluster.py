@@ -1713,7 +1713,12 @@ class App:
             if not m.get("deleted"):
                 mk_of[str(m["scene_id"])] += 1
         out = []
-        for it in sorted(wl["items"], key=lambda x: -x.get("last", 0)):
+        # order: items not placed by hand first (latest activity first), then the ones placed by hand, in their order
+        pos = {key: i for i, key in enumerate(wl.get("order") or [])}
+        def okey(x):
+            i = pos.get(f'{x["k"]}:{x["id"]}')
+            return (0, -x.get("last", 0)) if i is None else (1, i)
+        for it in sorted(wl["items"], key=okey):
             e = dict(it)
             if it["k"] == "m":
                 m = by_id.get(it["id"])
@@ -1726,7 +1731,18 @@ class App:
             else:
                 e.update(t=stitle.get(it["id"], ""), mk=mk_of.get(it["id"], 0))
             out.append(e)
-        return {"items": out, "tv": self.thumb_ver(), "now": int(time.time())}
+        return {"items": out, "tv": self.thumb_ver(), "now": int(time.time()), "ordered": bool(wl.get("order"))}
+
+    def watch_order(self, order=None, reset=False):
+        """Feedback list in the order set by hand (drag and drop): keys "m:<id>" / "s:<id>". reset: latest activity first again."""
+        wl = self._watch()
+        if reset:
+            wl.pop("order", None)
+        else:
+            have = {f'{x["k"]}:{x["id"]}' for x in wl["items"]}
+            wl["order"] = [k for k in dict.fromkeys(str(x) for x in order or []) if k in have]
+        write_json(self.cache.root / "likes.json", wl)
+        return self.watch_state()
 
     def _witem(self, k, iid, make=False):
         wl = self._watch()
@@ -3499,6 +3515,8 @@ def make_handler(app: App):
 
                     exclude = {by_id[m]["scene_id"] for m in pos if m in by_id} if (name and data.get("hide_member_scenes", True)) else set()
                     if data.get("hide_member_scenes", True): exclude |= example_scenes
+                    if scenes:   # scenes deleted in Stash (gone from the scene list): their vectors stay on disk, but not in results
+                        exclude |= {sid for sid in idx.scene_ids if sid not in scenes}
                     fl = text_filter(data.get("filter", ""))
                     if fl:   # filter by performer, title, studio, file name, then take the top
                         exclude |= {sid for sid in idx.scene_ids
@@ -3902,6 +3920,8 @@ def make_handler(app: App):
                 return self.json(200, {"results": res[:k], "total": len(res), "check": check})
             if path == "/api/watch":   # {k: "m" | "s", id, v: "up" | "down" | null (off)}
                 return self.json(200, app.watch_set(str(data.get("k")), str(data.get("id")), data.get("v")))
+            if path == "/api/watch/order":   # {order: ["m:<id>", "s:<id>", ...]} / {reset: true}
+                return self.json(200, app.watch_order(data.get("order"), bool(data.get("reset"))))
             if path == "/api/watch/comment":   # {k, id, text} adds a comment; {k, id, drop: its time} removes one
                 return self.json(200, app.watch_comment(str(data.get("k")), str(data.get("id")), data.get("text"), data.get("drop")))
             if path == "/api/scenes/hunt":   # {seen: [scene ids]} / {nopreview: scene id}

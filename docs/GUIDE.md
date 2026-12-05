@@ -272,8 +272,9 @@ Prepares searching your videos for scenes like a cluster. Each frame of the spri
   - **Redo done**: redoes them even if unchanged.
 - To redo one scene, tap its row and press "Redo this scene" ("Vectorize this scene" if not done).
 - "No sprite" scenes had no sprite. Generate sprites in Stash and include them again.
+- Scenes deleted in Stash drop out of Sprite search once the scene list is updated (Update from Stash here, or by itself with the Stash plugin), and their sprite vectors are deleted then: the video is gone, so they are of no use. Not while vectorizing runs (next time), and not when more than a third of the vectorized scenes would go at once (e.g. a library Stash can't reach for a while): those are only left out of search.
 - The time estimate starts from a guess (35 frames per second) and is updated from real runs.
-- Stored in `cache/sprites/<model>/v/`, about 10 MB per 10,000 frames.
+- Stored in `cache/sprites/<model>/v/`, about 10 MB per 10,000 frames. For searching, the same vectors are also kept in one file (`pack_v.bin`, `pack_t.bin`, `pack.json` next to `v/`), so search reads one file instead of one per scene: the same size again on disk. It is made on the first search after updating, added to as scenes are vectorized, written anew when a scene is redone, and rebuilt from `v/` by itself if it goes missing or doesn't match. Backups leave it out.
 - Play count and last played need a fairly recent Stash; if unavailable, those items are hidden.
 
 ## Finding similar moments in videos (Sprite search)
@@ -309,7 +310,7 @@ A grid of whole scenes. Open it from the page menu (☰, at the top of every pag
 
 ## Feedback (👍 👎 and comments)
 
-👍 Liked (worth coming back to) and 👎 Disliked (not wanted, to clear out later) for markers and scenes, plus comments: as many as you like, each with its time. In marker and scene details they sit in the row under the title (sound, 👍 👎, 💬); in the battles and Scene Gem hunt, 👍 👎 next to the sound button and 💬 on the second line. A comment alone also puts an item on the list, with no thumb. Never a vote. The page menu (☰) → **Feedback** lists everything, latest activity first, filtered by thumb or comments-only and by markers or scenes. Saved in `cache/likes.json`.
+👍 Liked (worth coming back to) and 👎 Disliked (not wanted, to clear out later) for markers and scenes, plus comments: as many as you like, each with its time. In marker details they sit in the row above the title, in scene details in the row with the title (sound, 👍 👎, 💬); in the battles and Scene Gem hunt, 👍 👎 next to the sound button and 💬 on the second line. A comment alone also puts an item on the list, with no thumb. Never a vote. The page menu (☰) → **Feedback** lists everything, latest activity first, filtered by thumb or comments-only and by markers or scenes. Drag an item by its grip to move it: the list keeps that order (new items come in at the top), and **Latest first** goes back to latest activity first. Saved in `cache/likes.json`.
 
 ## Performers
 

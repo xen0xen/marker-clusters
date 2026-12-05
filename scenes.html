@@ -67,6 +67,10 @@ select.on{border-color:var(--accent);color:var(--accent)}
 .sheet .hero{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;display:block;background:var(--raised)}
 .sheet h3{margin:10px 0 2px;font-size:16px;line-height:1.35}
 .ttl{display:flex;align-items:flex-start;gap:6px}.ttl h3{flex:1;min-width:0}
+/* the title starts beside the buttons and runs on under them (the buttons float right) */
+.actrow.sact{display:block}.actrow.sact::after{content:"";display:block;clear:both}
+.actrow.sact .acts{float:right;display:flex;gap:6px;margin:0 0 4px 8px}
+.sheet .actrow.sact h3{margin:5px 0 0;overflow-wrap:anywhere}
 .wls{display:flex;gap:2px;margin-top:6px}
 .herowrap{position:relative}
 .pvnav{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:52px;border:0;border-radius:10px;background:rgba(0,0,0,.3);color:#fff;font-size:26px;line-height:1;cursor:pointer;z-index:2;padding:0}
@@ -273,8 +277,7 @@ function openSheet(id){
       <span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">×</button></div>
     <div class="plist" id="plist" style="display:none">${Object.values(PLAYERS).map(p=>`<a href="${esc(p.url(stream,id))}">${p.name}</a>`).join('')}</div>
     <div class="herowrap"><div class="herobox" id="hero" data-s="${id}" title="Tap to play the preview"><img class="hero" src="${shot(s)}" alt=""><span class="play">${ic('player-play')}</span></div>${stepNav(id)}</div>
-    <div class="actrow" data-wltitle="${esc(s.title||s.file||'Scene '+id)}"><span class="pill"><button class="spk" id="spk" aria-label="Sound" title="Sound of the preview on / off">${ic('volume-off')}</button></span><span class="pill">${wlButtons('s',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('s',id)}</span></div>
-    <div class="ttl"><h3>${esc(s.title||s.file||'Scene '+id)}</h3></div>
+    <div class="actrow sact" data-wltitle="${esc(s.title||s.file||'Scene '+id)}"><span class="acts"><span class="pill"><button class="spk" id="spk" aria-label="Sound" title="Sound of the preview on / off">${ic('volume-off')}</button></span><span class="pill">${wlButtons('s',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('s',id)}</span></span><h3>${esc(s.title||s.file||'Scene '+id)}</h3></div>
     <div class="muted">${esc([s.code,s.studio,s.date].filter(Boolean).join(' · '))}</div>
     ${(s.performers||[]).length?`<div class="chips"><span class="lab">Performers</span>${s.performers.map(n=>`<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
     ${(s.tags||[]).length?`<div class="chips tg"><span class="lab">Tags</span>${s.tags.map(n=>`<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
@@ -304,6 +307,16 @@ function playHero(box){
   Object.assign(v,{src:previewUrl(box.dataset.s),autoplay:true,loop:true,muted:true,playsInline:true}); v.setAttribute('playsinline','');
   v.onerror=()=>{ v.remove(); setSpk(false); img.style.display=''; box.querySelector('.play').style.display=''; toast('No preview for this scene (generate it in Stash)'); };
   img.style.display='none'; box.querySelector('.play').style.display='none'; box.prepend(v); v.play().catch(()=>{});
+  heroSeek(box,v);
+}
+function heroSeek(box,v){   // see-through seek bar, as on marker previews
+  const fmt=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+  box.insertAdjacentHTML('beforeend','<div class="vbar"><span class="vt">0:00</span><input type="range" min="0" max="1000" value="0" aria-label="Seek"></div>');
+  const vb=box.querySelector('.vbar'), bar=vb.querySelector('input'), tl=vb.querySelector('.vt'); let drag=false;
+  v.addEventListener('timeupdate',()=>{ if(!drag&&v.duration){ bar.value=Math.round(v.currentTime/v.duration*1000); tl.textContent=`${fmt(v.currentTime)} / ${fmt(v.duration)}`; } });
+  bar.addEventListener('input',()=>{ drag=true; vb.classList.add('drag'); if(v.duration){ v.currentTime=bar.value/1000*v.duration; tl.textContent=`${fmt(v.currentTime)} / ${fmt(v.duration)}`; } });
+  bar.addEventListener('change',()=>{ drag=false; vb.classList.remove('drag'); v.play().catch(()=>{}); });
+  v.addEventListener('error',()=>vb.remove());
 }
 let toastT; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
 /* Scene Gem hunt: the list as filtered now goes along (in this browser) */
@@ -315,6 +328,7 @@ function startHunt(){
 function closeSheet(){ document.querySelectorAll('#sheet video').forEach(v=>{ v.pause(); v.removeAttribute('src'); v.load(); }); $('#sheet').classList.remove('on'); $('#sheetBg').classList.remove('on'); S.open=null; }
 
 document.addEventListener('click',e=>{
+  if(e.target.closest('#hero .vbar')) return;   // seeking is not a tap on the picture
   const hb=e.target.closest('#hero'); if(hb){ playHero(hb); return; }
   if(e.target.closest('#spk')){ soundHero(); return; }
   const st=e.target.closest('[data-step]'); if(st&&!st.disabled){ const L=(S.list||[]).map(x=>x.id), id=L[L.indexOf(S.open)+Number(st.dataset.step)]; if(id) openSheet(id); return; }

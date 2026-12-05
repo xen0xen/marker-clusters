@@ -63,6 +63,13 @@ main{padding:4px 16px 60px;max-width:760px;margin:0 auto}
 .muted{color:var(--sub);font-size:13px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:9px 14px;font-size:13px;z-index:90;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:90vw}
 .toast.on{opacity:.95}
+/* drag and drop: the grip moves an item; the list keeps that order */
+.grip{flex:none;width:32px;height:40px;margin:-4px -8px 0 0;border:0;background:none;color:var(--dim);display:grid;place-items:center;cursor:grab;touch-action:none;padding:0}
+.grip svg{width:18px;height:18px}
+.it.drag{position:relative;z-index:5;background:var(--card);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:.95}
+.it.drag .grip{color:var(--accent);cursor:grabbing}
+body.dragging{user-select:none;-webkit-user-select:none}
+.reset{height:30px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ctl);font-size:13px;padding:0 12px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -71,6 +78,7 @@ main{padding:4px 16px 60px;max-width:760px;margin:0 auto}
   <div class="filters">
     <div class="segc" id="f" role="tablist"></div>
     <div class="segc" id="kind"><button data-k="" class="on">All</button><button data-k="m">Markers</button><button data-k="s">Scenes</button></div>
+    <button class="reset" id="reset" style="display:none" title="Forget the order set by dragging">Latest first</button>
   </div>
 </header>
 <main>
@@ -79,7 +87,8 @@ main{padding:4px 16px 60px;max-width:760px;margin:0 auto}
 </main>
 <div class="toast" id="toast"></div>
 <script>
-/* Feedback: 👍 Liked, 👎 Disliked and comments on markers and scenes, latest activity first.
+/* Feedback: 👍 Liked, 👎 Disliked and comments on markers and scenes, latest activity first, or in the order set by
+   dragging (kept on the server; new items above the ones placed by hand).
    Each item: its picture (green or red frame for the thumb), what it is, when it got its thumb, and its comments
    (the latest two; "Show all" for the rest). The picture and the title open the marker or scene details;
    "Comment" opens the comment sheet (watch.js), where comments are added or removed. */
@@ -92,10 +101,11 @@ const S={f:st.f||'all', k:st.k||'', pg:0, items:[], tv:0, now:0, open:new Set()}
 const save=()=>{ try{ localStorage.setItem(K,JSON.stringify({f:S.f,k:S.k})); }catch(e){} };
 const FILTERS=[['all','All',''],['up','Liked','up'],['down','Disliked','down'],['talk','Comments only','cm']];
 const keep=(x,f)=>f==='all'||(f==='talk'?!x.v:x.v===f);
-async function load(){ const j=await (await fetch('/api/watch')).json(); S.items=j.items||[]; S.tv=j.tv; S.now=j.now; render(); }
+async function load(){ const j=await (await fetch('/api/watch')).json(); S.items=j.items||[]; S.tv=j.tv; S.now=j.now; S.ordered=!!j.ordered; render(); }
 function onFeedbackChange(){ load(); }   // called by watch.js after a thumb or a comment changes
 function render(){
   const inKind=S.items.filter(x=>!S.k||x.k===S.k);
+  $('#reset').style.display=S.ordered?'':'none';
   $('#f').innerHTML=FILTERS.map(([v,n,i])=>`<button data-f="${v}" class="${S.f===v?'on':''}" title="${n}" aria-label="${n}">${i?wlSvg(i):''}${i?'':n}<span class="n">${inKind.filter(x=>keep(x,v)).length}</span></button>`).join('');
   document.querySelectorAll('#kind button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.k));
   const rows=inKind.filter(x=>keep(x,S.f));
@@ -110,10 +120,11 @@ function render(){
     const state=x.v?`<span class="${x.v}">${wlSvg(x.v)}</span>${x.v==='up'?'Liked':'Disliked'} ${esc(wlWhen(x.vt||x.added,S.now))}`
       :`${wlSvg('cm')}Comments only`;
     const cs=x.comments||[], all=S.open.has(key), shown=all?cs:cs.slice(-2);
-    return `<article class="it" data-wltitle="${esc(title)}">
+    return `<article class="it" data-key="${esc(key)}" data-wltitle="${esc(title)}">
       <div class="top"><a class="th ${x.v||''}" href="${href}" aria-label="Open the ${x.k==='m'?'marker':'scene'} details"><img loading="lazy" src="${pic}" alt="" onerror="this.style.visibility='hidden'">${x.v?`<span class="bd">${wlSvg(x.v)}</span>`:''}</a>
         <div class="hd"><a href="${href}"><div class="tt">${esc(title)}</div><div class="sub">${esc(sub)}</div></a>
-          <div class="st">${state}${fact?` <span class="fact">${esc(fact)}</span>`:''}</div></div></div>
+          <div class="st">${state}${fact?` <span class="fact">${esc(fact)}</span>`:''}</div></div>
+        <button class="grip" aria-label="Drag to move" title="Drag to move">${ic('grip-vertical')}</button></div>
       <div class="thread">${cs.length>shown.length?`<button class="more" data-open="${esc(key)}">Show all ${cs.length} comments</button>`:''}
         ${shown.map(c=>`<div class="c"><div class="x">${esc(c.text)}</div><div class="w">${esc(wlWhen(c.t,S.now))}</div></div>`).join('')}
         <div class="act"><button class="add" data-wlc="${esc(key)}">${wlSvg('cm')}${cs.length?'Comment':'Add a comment'}</button>${all&&cs.length>2?`<button class="more" data-close="${esc(key)}">Show fewer</button>`:''}</div></div>
@@ -121,7 +132,41 @@ function render(){
   }).join('') || `<div class="empty">${S.f==='all'?'Nothing here yet.':'Nothing in this filter.'}<br>Use 👍 👎 and 💬 under a marker or a scene (details, battles, Gem hunt).</div>`;
   $('#pager').innerHTML=pages>1?`<button data-pg="${S.pg-1}" ${S.pg?'':'disabled'}>‹ Prev</button><span class="muted">${S.pg+1} / ${pages}</span><button data-pg="${S.pg+1}" ${S.pg<pages-1?'':'disabled'}>Next ›</button>`:'';
 }
+/* drag and drop with the grip (pointer events, so it works with touch too). The new place is saved as an order of
+   all items: in a filtered view, the moved item goes just before the item it was dropped above (or after the last). */
+let D=null;
+document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip'); if(!g) return;
+  const it=g.closest('.it'); e.preventDefault(); g.setPointerCapture(e.pointerId);
+  D={it,g,id:e.pointerId,y0:e.clientY,start:it.getBoundingClientRect().top,list:it.parentElement,moved:false};
+  it.classList.add('drag'); document.body.classList.add('dragging');
+});
+document.addEventListener('pointermove',e=>{
+  if(!D||e.pointerId!==D.id) return; e.preventDefault();
+  const y=e.clientY; D.moved=true;
+  if(y<60) scrollBy(0,-12); else if(y>innerHeight-60) scrollBy(0,12);   // near the edges: scroll along
+  const sibs=[...D.list.querySelectorAll('.it')].filter(x=>x!==D.it);
+  const before=sibs.find(x=>{ const r=x.getBoundingClientRect(); return y<r.top+r.height/2; });
+  if(before){ if(D.it.nextElementSibling!==before) D.list.insertBefore(D.it,before); }
+  else if(D.list.lastElementChild!==D.it) D.list.appendChild(D.it);
+});
+async function endDrag(e){
+  if(!D||e.pointerId!==D.id) return;
+  const d=D; D=null; d.it.classList.remove('drag'); document.body.classList.remove('dragging');
+  if(!d.moved) return;
+  const keys=S.items.map(x=>x.k+':'+x.id), me=d.it.dataset.key, nx=d.it.nextElementSibling?.closest?.('.it'), pv=d.it.previousElementSibling;
+  const rest=keys.filter(k=>k!==me);
+  let at=nx?rest.indexOf(nx.dataset.key):(pv?rest.indexOf(pv.dataset.key)+1:0);
+  if(at<0) at=rest.length;
+  rest.splice(at,0,me);
+  if(rest.join('|')===keys.join('|')) return;
+  const by=new Map(S.items.map(x=>[x.k+':'+x.id,x])); S.items=rest.map(k=>by.get(k)); S.ordered=true; render();
+  try{ const r=await fetch('/api/watch/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order:rest})});
+    if(!r.ok) throw 0; }catch(_){ toast('Could not save the order'); load(); }
+}
+document.addEventListener('pointerup',endDrag); document.addEventListener('pointercancel',endDrag);
 document.addEventListener('click',e=>{
+  if(e.target.closest('#reset')){ fetch('/api/watch/order',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"reset":true}'}).then(load); return; }
   const f=e.target.closest('#f button'); if(f){ S.f=f.dataset.f; S.pg=0; save(); render(); return; }
   const k=e.target.closest('#kind button'); if(k){ S.k=k.dataset.k; S.pg=0; save(); render(); return; }
   const o=e.target.closest('[data-open]'); if(o){ S.open.add(o.dataset.open); render(); return; }
