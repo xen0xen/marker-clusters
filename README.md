@@ -48,8 +48,10 @@ Stash must have generated sprites (Stash → Settings → Tasks → Generate, wi
 
 1. Open ☰ → **Sprite search prep** and press **Update** to read the scene list from Stash.
 2. Set **Vectorize the top** to about 20 and press **Start**. The page shows the speed and an estimate for the rest.
-3. Vectorize the rest (raise the number and Start again). A large library takes hours: overnight is a good time.
-   Stopping keeps finished scenes; the next Start continues.
+3. Vectorize the rest in batches. It takes a long time (with thousands of scenes, many hours on a CPU), so do it
+   a few hundred scenes at a time: raise **Vectorize the top**, Start, and let each batch finish (overnight is a good
+   time for a big one). Finished scenes are skipped by the next batch, and stopping keeps what is done, so the next
+   Start continues where it left off. Search works on the scenes done so far.
 4. Open ☰ → **Sprite search** and either type what should be in the picture in **Look**, in English
    (e.g. `a person wearing lingerie`), or start from examples: **Sprite search ↗** on an Auto group, or
    **Similar moments** in a marker's details.
