@@ -1,8 +1,8 @@
-/* Feedback buttons, shared by every page that shows a marker or a scene.
+/* Feedback buttons, shared by every page that shows a marker, a scene or a performer.
    👍 up = Liked (worth coming back to); 👎 down = Disliked (not wanted, to clear out later); one of the two per item,
    tapping the lit one takes it off. 💬 opens the comment sheet: the item's comments, newest last, and a box to add one.
    A comment alone puts the item on Feedback too, with no thumb (neutral). None of these is ever a vote.
-   wlButtons(k, id, {comment: true}) -> 👍 👎 (💬) HTML; wlComment(k, id) -> just 💬. k = "m" (marker) or "s" (scene).
+   wlButtons(k, id, {comment: true}) -> 👍 👎 (💬) HTML; wlComment(k, id) -> just 💬. k = "m" (marker), "s" (scene) or "p" (performer).
    An ancestor with data-wltitle names the item in the sheet. Pages may define toast(msg). Listed on /feedback. */
 const WL=new Map();   // "m:123" -> {v: "up" | "down" | null, n: comment count}
 const WL_ICONS={up:'<path d="M7 11v8a1 1 0 0 1 -1 1h-2a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1h3a4 4 0 0 0 4 -4v-1a2 2 0 0 1 4 0v5h3a2 2 0 0 1 2 2l-1 5a2 3 0 0 1 -2 2h-7a3 3 0 0 1 -3 -3" />',

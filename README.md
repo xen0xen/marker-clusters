@@ -12,7 +12,10 @@ right second. It runs on your Windows PC or Mac, next to Stash, and is made to b
   (and the hidden finds among them) come to the top instead of being buried under many alike.
 - **Ratings per marker**, by hand or through head-to-head rating battles, and rankings within one kind of shot.
 - **Scenes and performers**: scene details with every sprite frame, performer groups, face identification through Visage.
-- **Feedback**: 👍 / 👎 and comments on markers and scenes, to come back to or clear out later.
+- **Feedback**: 👍 / 👎 and comments on markers, scenes and performers, to come back to or clear out later.
+- **Gone** (optional, off by default): look back at what was deleted in Stash. The details of deleted scenes, markers
+  and performers (titles, performers, tags, your ratings and comments) are kept as metadata, saved only on your own
+  computer; add a reason or a note to each.
 - **Read-only by default**: Stash data is only read unless you turn on tag editing. Everything runs on your own computer.
 
 ## Requirements

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
 <script src="/nav.js"></script>
+<script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
@@ -56,6 +57,14 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
 .shead img{width:84px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--raised)}
 .shead h2{font-size:17px;margin:0}
 .shead .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+/* top row of round buttons, the same as marker details */
+.sheettop{display:flex;align-items:flex-start;gap:8px;margin:-4px 0 12px}
+.sheettop .sp{flex:1}
+.ibtn{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--ctl);border:0;background:none;padding:0;cursor:pointer;flex:0 0 auto;font:inherit}
+.ibtn .ico{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);color:var(--ctl);display:grid;place-items:center;font-size:19px}
+.ibtn .lb{font-size:11px;line-height:1.2;color:var(--sub);max-width:62px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xbtn{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+@media (max-width:389px){.sheettop{gap:5px}}
 .shead a.open{background:var(--accent);color:var(--on-accent);border-radius:10px;padding:7px 12px;text-decoration:none;font-weight:600;font-size:14px}
 .chk{display:flex;align-items:center;gap:6px;font-size:13px}
 .vb{font-size:10px;color:var(--sub);padding:0 7px 6px;margin-top:-4px;line-height:1.35}
@@ -265,7 +274,8 @@ async function load(){
   const j=await api('/api/perf/state');
   S.stash=j.stash_url; S.key=j.stream_key;
   if(j.error){ $('#stat').textContent=j.error; $('#list').innerHTML='<div class="empty">Tap Update from Stash to load the performers.</div>'; return; }
-  S.perfs=j.performers; S.byId=Object.fromEntries(S.perfs.map(p=>[p.id,p])); S.views=j.views; S.weights=j.weights;
+  S.perfs=j.performers; S.byId=Object.fromEntries(S.perfs.map(p=>[p.id,p]));
+  { const op=new URLSearchParams(location.search).get('open'); if(op&&!S._opened){ S._opened=1; setTimeout(()=>{ if(S.byId[op]) openPerf(op); },0); } }   // from Feedback S.views=j.views; S.weights=j.weights;
   for(const p of S.perfs) p._n=(p.name+' '+p.dis).normalize('NFKC').toLowerCase();
   const rated=S.perfs.filter(p=>p.rating!=null).length;
   $('#stat').textContent=`${S.perfs.length} performers · ${rated} rated · views: ${S.views.join(', ')||'none'}${j.text_model?` (text: ${j.text_model})`:''} · image: ${j.image_model}`;
@@ -317,15 +327,21 @@ async function openPerf(id, push=true){
   const p=S.byId[id]; if(!p) return;
   if(push) S.stack.push(id);
   const sh=$('#sheet');
-  sh.innerHTML=`<div class="shead"><img src="${img(id)}" alt=""><div style="flex:1;min-width:0">
+  const back=`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6l6 6"/></svg>`;
+  const ib=(icon,label)=>`<span class="ico">${icon}</span><span class="lb">${esc(label)}</span>`;
+  // top row, as in marker details: round buttons with a name under each (counts kept), × on the right; ‹ goes back
+  // to the performer opened before (similar performers open one after another)
+  sh.innerHTML=`<div class="sheettop">${S.stack.length>1?`<button class="ibtn" id="pback" title="The performer opened before">${ib(back,'Back')}</button>`:''}
+      <a class="ibtn" href="${S.stash}/performers/${id}" target="_blank" rel="noopener" title="Open in Stash">${ib(ic('external-link'),'Stash')}</a>
+      ${p.markers?`<a class="ibtn" href="/?q=${encodeURIComponent(p.name)}" title="This performer's markers in Auto clusters">${ib(ic('layout-grid'),`Markers ${p.markers}`)}</a>`:''}
+      ${p.lib_scenes?`<a class="ibtn" href="/scenes?q=${encodeURIComponent(p.name)}" title="This performer's scenes">${ib(ic('scenes'),`Scenes ${p.lib_scenes}`)}</a>`:''}
+      ${p.markers>1?`<a class="ibtn" href="/battle?pf=${encodeURIComponent(id)}" title="Winner stays on between this performer's markers (rated or not); the winner goes on to the rating battle">${ib(ic('swords'),'Battle')}</a>`:''}
+      <span class="sp"></span><button class="xbtn" id="close" aria-label="Close" title="Close">×</button></div>
+    <div class="shead"><img src="${img(id)}" alt=""><div style="flex:1;min-width:0">
+      <div class="actrow" data-wltitle="${esc(p.name)}" style="margin:0 0 4px"><span class="pill">${wlButtons('p',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('p',id)}</span></div>
       <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}</h2>
       <div class="muted">${esc(meta(p))}</div>
-      <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div>
-      <div class="acts"><a class="open" href="${S.stash}/performers/${id}" target="_blank" rel="noopener">Stash ↗</a>
-        ${p.markers?`<a class="btn" style="text-decoration:none;color:var(--meta)" href="/?q=${encodeURIComponent(p.name)}" title="Show this performer's markers in Auto clusters">Markers (${p.markers})</a>`:''}
-        ${p.lib_scenes?`<a class="btn" style="text-decoration:none;color:var(--meta)" href="/scenes?q=${encodeURIComponent(p.name)}" title="This performer's scenes in the Scenes module">Scenes (${p.lib_scenes})</a>`:''}
-        ${p.markers>1?`<a class="btn" style="text-decoration:none;color:var(--meta);display:inline-flex;align-items:center;gap:6px" href="/battle?pf=${encodeURIComponent(id)}" title="Winner stays on between this performer's markers (rated or not); the winner goes on to the rating battle">${ic('swords')}Battle</a>`:''}
-        ${S.stack.length>1?'<button class="btn" id="back">Back</button>':''}<button class="btn" id="close">Close</button></div></div></div>
+      <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div></div></div>
     <div class="target">${cLabel()}</div>
     <div class="tools" style="margin-bottom:12px">
       <button class="btn" data-cg="new" data-id="${id}">New custom</button>
@@ -530,8 +546,8 @@ document.addEventListener('click',e=>{
     S.cg={members:[...g.members],excluded:[],seen:[],setId:null}; showTab('custom'); runCustom(); return; }
   const pm=e.target.closest('#pMatch button'); if(pm){ S.cMatch=pm.dataset.m; document.querySelectorAll('#pMatch button').forEach(b=>b.classList.toggle('on',b===pm)); runCustom(); return; }
   const pc=e.target.closest('[data-p]'); if(pc){ openPerf(pc.dataset.p); return; }
-  if(e.target.id==='close'){ closeSheet(); return; }
-  if(e.target.id==='back'){ S.stack.pop(); openPerf(S.stack[S.stack.length-1], false); return; }
+  if(e.target.closest('#close')){ closeSheet(); return; }
+  if(e.target.closest('#pback')){ S.stack.pop(); openPerf(S.stack[S.stack.length-1], false); return; }
   const nv=e.target.closest('nav button'); if(nv){ showTab(nv.dataset.v); return; }
   const by=e.target.closest('#by button'); if(by && !by.disabled){ S.by=by.dataset.by; MEM.set('by',S.by);
     document.querySelectorAll('#by button').forEach(b=>b.classList.toggle('on',b===by));

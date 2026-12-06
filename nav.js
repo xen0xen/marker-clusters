@@ -11,13 +11,16 @@
   ];
   // second group: tools and their prep pages (smaller, under a divider)
   const TOOLS=[['/find','Sprite search'],['/sprites','Sprite search prep'],['/text','Semantic search prep'],['/pairing','Missing tags'],['/help','Help']];
+  // Gone (what was deleted in Stash) is listed only when it is turned on in Settings
+  let goneOn=false; try{ goneOn=sessionStorage.getItem('mc.gone')==='1'; }catch(e){}
+  const GONE=['/gone','Gone',sv('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7V4h6v3"/>')];
   const here=location.pathname.replace(/\.html$/,'').replace(/\/index$/,'/')||'/';
   function mount(){
     document.querySelectorAll('[data-navmenu]').forEach(el=>{
       if(el.dataset.done) return; el.dataset.done=1;
       el.classList.add('navm');
       el.innerHTML=`<button class="navbtn" aria-label="Go to" aria-haspopup="true" aria-expanded="false" title="Go to another page">${sv('<path d="M4 6h16M4 12h16M4 18h16"/>')}</button>
-        <div class="navpop" hidden>${PAGES.map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
+        <div class="navpop" hidden>${(goneOn?[...PAGES,GONE]:PAGES).map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
           <div class="navdiv"></div>${TOOLS.map(([u,n])=>`<a href="${u}" class="tool ${u===here?'cur':''}"><span>${n}</span></a>`).join('')}</div>`;
       const b=el.querySelector('.navbtn'), pop=el.querySelector('.navpop');
       b.addEventListener('click',e=>{ e.stopPropagation(); pop.hidden=!pop.hidden; b.setAttribute('aria-expanded',String(!pop.hidden)); });
@@ -26,4 +29,6 @@
   }
   document.addEventListener('click',e=>{ if(!e.target.closest('.navm')) document.querySelectorAll('.navpop').forEach(p=>{ p.hidden=true; p.previousElementSibling?.setAttribute('aria-expanded','false'); }); });
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount); else mount();
+  fetch('/api/gone/state').then(r=>r.ok?r.json():null).then(o=>{ if(!o) return; const on=!!o.on; try{ sessionStorage.setItem('mc.gone',on?'1':'0'); }catch(e){}
+    if(on!==goneOn){ goneOn=on; document.querySelectorAll('[data-navmenu]').forEach(el=>{ el.dataset.done=''; }); mount(); } }).catch(()=>{});
 })();

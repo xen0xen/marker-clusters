@@ -36,6 +36,7 @@ main{padding:4px 16px 60px;max-width:760px;margin:0 auto}
   outline:2px solid transparent;outline-offset:-2px}
 .th.up{outline-color:var(--win)} .th.down{outline-color:var(--bad)}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
+.th.pf img{object-position:50% 22%}   /* a performer's portrait: keep the face in the wide frame */
 .th .bd{position:absolute;right:4px;bottom:4px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.62)}
 .th .bd svg{width:12px;height:12px}
 .th.up .bd{color:var(--win)} .th.down .bd{color:var(--bad)}
@@ -77,7 +78,7 @@ body.dragging{user-select:none;-webkit-user-select:none}
   <div class="bar"><a href="/" id="back">← Back</a><h1>Feedback</h1><span data-navmenu></span></div>
   <div class="filters">
     <div class="segc" id="f" role="tablist"></div>
-    <div class="segc" id="kind"><button data-k="" class="on">All</button><button data-k="m">Markers</button><button data-k="s">Scenes</button></div>
+    <div class="segc" id="kind"><button data-k="" class="on">All</button><button data-k="m">Markers</button><button data-k="s">Scenes</button><button data-k="p">Performers</button></div>
     <button class="reset" id="reset" style="display:none" title="Forget the order set by dragging">Latest first</button>
   </div>
 </header>
@@ -87,7 +88,7 @@ body.dragging{user-select:none;-webkit-user-select:none}
 </main>
 <div class="toast" id="toast"></div>
 <script>
-/* Feedback: 👍 Liked, 👎 Disliked and comments on markers and scenes, latest activity first, or in the order set by
+/* Feedback: 👍 Liked, 👎 Disliked and comments on markers, scenes and performers, latest activity first, or in the order set by
    dragging (kept on the server; new items above the ones placed by hand).
    Each item: its picture (green or red frame for the thumb), what it is, when it got its thumb, and its comments
    (the latest two; "Show all" for the rest). The picture and the title open the marker or scene details;
@@ -112,16 +113,16 @@ function render(){
   const P=40, pages=Math.max(1,Math.ceil(rows.length/P)); S.pg=Math.min(S.pg,pages-1);
   $('#list').innerHTML=rows.slice(S.pg*P,S.pg*P+P).map(x=>{
     const key=x.k+':'+x.id;
-    const href=x.k==='m'?`/?m=${encodeURIComponent(x.id)}`:`/scenes?open=${encodeURIComponent(x.id)}`;
-    const pic=x.k==='m'?`/thumbs/${encodeURIComponent(x.id)}.jpg?v=${S.tv}`:`/shot/${encodeURIComponent(x.id)}.jpg`;
-    const title=x.gone?'No longer in Marker Clusters':(x.t||(x.k==='m'?'Marker ':'Scene ')+x.id);
-    const sub=x.k==='m'?['Marker',x.st,x.s!=null?fmt(x.s):'',x.d?'deleted in Stash':''].filter(Boolean).join(' · '):'Scene';
-    const fact=x.k==='m'&&x.r!=null?`★${x.r}`:x.k==='s'&&x.mk?`${x.mk} marker${x.mk>1?'s':''} now`:'';
+    const href=x.k==='m'?`/?m=${encodeURIComponent(x.id)}`:x.k==='p'?`/performers?open=${encodeURIComponent(x.id)}`:`/scenes?open=${encodeURIComponent(x.id)}`;
+    const pic=x.k==='m'?`/thumbs/${encodeURIComponent(x.id)}.jpg?v=${S.tv}`:x.k==='p'?`/pimg/${encodeURIComponent(x.id)}.jpg`:`/shot/${encodeURIComponent(x.id)}.jpg`;
+    const title=x.gone?'No longer in Marker Clusters':(x.t||({m:'Marker ',s:'Scene ',p:'Performer '}[x.k])+x.id)+(x.k==='p'&&x.dis?` (${x.dis})`:'');
+    const sub=x.k==='m'?['Marker',x.st,x.s!=null?fmt(x.s):'',x.d?'deleted in Stash':''].filter(Boolean).join(' · '):x.k==='p'?['Performer',x.sn!=null?`${x.sn} scenes`:''].filter(Boolean).join(' · '):'Scene';
+    const fact=x.k==='m'&&x.r!=null?`★${x.r}`:x.k==='p'&&x.r!=null?`★${Math.round(x.r/20*10)/10}`:x.k==='s'&&x.mk?`${x.mk} marker${x.mk>1?'s':''} now`:'';
     const state=x.v?`<span class="${x.v}">${wlSvg(x.v)}</span>${x.v==='up'?'Liked':'Disliked'} ${esc(wlWhen(x.vt||x.added,S.now))}`
       :`${wlSvg('cm')}Comments only`;
     const cs=x.comments||[], all=S.open.has(key), shown=all?cs:cs.slice(-2);
     return `<article class="it" data-key="${esc(key)}" data-wltitle="${esc(title)}">
-      <div class="top"><a class="th ${x.v||''}" href="${href}" aria-label="Open the ${x.k==='m'?'marker':'scene'} details"><img loading="lazy" src="${pic}" alt="" onerror="this.style.visibility='hidden'">${x.v?`<span class="bd">${wlSvg(x.v)}</span>`:''}</a>
+      <div class="top"><a class="th ${x.v||''} ${x.k==='p'?'pf':''}" href="${href}" aria-label="Open the ${({m:'marker',s:'scene',p:'performer'})[x.k]} details"><img loading="lazy" src="${pic}" alt="" onerror="this.style.visibility='hidden'">${x.v?`<span class="bd">${wlSvg(x.v)}</span>`:''}</a>
         <div class="hd"><a href="${href}"><div class="tt">${esc(title)}</div><div class="sub">${esc(sub)}</div></a>
           <div class="st">${state}${fact?` <span class="fact">${esc(fact)}</span>`:''}</div></div>
         <button class="grip" aria-label="Drag to move" title="Drag to move">${ic('grip-vertical')}</button></div>

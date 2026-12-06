@@ -102,6 +102,12 @@ def fetch_scenes(stash: Stash):
 def cmd_scenes(args):
     t = time.time()
     scenes, has_play = fetch_scenes(Stash(args.stash_url, args.api_key))
+    old = read_json(root(args.cache_dir) / "scenes.json", {}).get("scenes", [])
+    try:   # Gone (when on): note the scenes that disappeared, from the list before this update
+        import gone
+        gone.record_scenes(args.cache_dir, old, scenes, log=log)
+    except Exception as e:
+        log(f"Gone: could not note deleted scenes ({e})")
     write_json(root(args.cache_dir) / "scenes.json", {"scenes": scenes, "has_play": has_play,
                                                       "fetched": time.strftime("%Y-%m-%d %H:%M:%S")})
     log(f"Got {len(scenes)} scenes ({time.time() - t:.1f}s)" + ("" if has_play else " Note: this Stash has no play count / last played"))
@@ -132,6 +138,14 @@ def prune_deleted(cache_dir, alive):
                 continue
             for sid in gone:
                 index.pop(sid, None)
+                try:   # Gone (when on): a few numbers of what it looked like, before the vectors go
+                    import gone as gone_mod
+                    f = d / "v" / f"{sid}.npz"
+                    if f.exists() and d.name == model_dir(cache_dir, "ViT-B-32", "laion2b_s34b_b79k").name:
+                        with np.load(f) as z:
+                            gone_mod.keep_summary(cache_dir, sid, z["v"])
+                except Exception:
+                    pass
                 try:
                     (d / "v" / f"{sid}.npz").unlink()
                 except OSError:

@@ -1356,6 +1356,29 @@ class App:
                 "sets": sets, "perf_sets": self.perf_sets_light(), "player": self.player,
                 "stash_url": public, "stream_key": self.args.api_key or ""}
 
+    def perf_img(self, pid):
+        """A performer's picture from Stash, small and kept in cache/pimg (for Feedback)."""
+        if not str(pid).isdigit():
+            return None
+        d = self.cache.root / "pimg"
+        d.mkdir(parents=True, exist_ok=True)
+        f = d / f"{pid}.jpg"
+        if f.exists() and time.time() - f.stat().st_mtime < 7 * 86400:
+            return f.read_bytes()
+        raw = Stash(self.args.stash_url, self.args.api_key).get_bytes(f"/performer/{pid}/image")
+        if not raw:
+            return f.read_bytes() if f.exists() else None
+        try:
+            from PIL import Image
+            im = Image.open(io.BytesIO(raw)).convert("RGB")
+            if im.width > 240:
+                im = im.resize((240, max(1, round(im.height * 240 / im.width))), Image.LANCZOS)
+            buf = io.BytesIO(); im.save(buf, "JPEG", quality=82); out = buf.getvalue()
+        except Exception:
+            out = raw
+        f.write_bytes(out)
+        return out
+
     def scene_shot(self, sid):
         """The scene's screenshot, shrunk to 480 px wide and kept on disk (a new file when Stash's screenshot changes)"""
         import sprites as sp
@@ -1555,9 +1578,21 @@ class App:
         similar-marker search, and hidden everywhere in Marker Clusters except Custom → Hidden"""
         return frozenset(str(x) for x in self.sets.get("hidden", []))
 
+    def gone_hide(self):
+        """With Gone on (Settings → Gone), markers deleted in Stash are kept for the Gone page only: left out of
+        clustering, search and every list here. Off: they stay in, marked Deleted, as before."""
+        import gone
+        f = gone.root(self.cache.root) / "gone.json"
+        key = (f.stat().st_mtime if f.exists() else 0, len(self.markers))
+        if getattr(self, "_gone_key", None) != key:
+            on = gone.opts(self.cache.root)["on"]
+            self._gone_hide = frozenset(m["id"] for m in self.markers if m.get("deleted")) if on else frozenset()
+            self._gone_key = key
+        return self._gone_hide
+
     def exclude(self):
         base = frozenset(self.blank) if self.params.get("exclude_blank", True) else frozenset()
-        return base | self.hidden()
+        return base | self.hidden() | self.gone_hide()
 
     def features(self):
         key = json.dumps([sorted(self.ignored), self.params, len(self.emb_ids), len(self.flips[0]),
@@ -1722,6 +1757,8 @@ class App:
         by_id = {m["id"]: m for m in self.markers}
         stitle = {str(x["id"]): x.get("title") or os.path.basename(x.get("file") or "") or "" for x in
                   read_json(sp.root(self.cache.root) / "scenes.json", {}).get("scenes", [])}
+        import performers as pf_mod
+        pname = {str(p["id"]): p for p in read_json(pf_mod.perf_root(self.cache.root) / "data.json", {}).get("performers", [])}
         mk_of = defaultdict(int)
         for m in self.markers:
             if not m.get("deleted"):
@@ -1742,6 +1779,11 @@ class App:
                              st=stitle.get(str(m["scene_id"]), ""))
                 else:
                     e["gone"] = True
+            elif it["k"] == "p":
+                pf = pname.get(it["id"])
+                e.update(t=(pf or {}).get("name") or "", dis=(pf or {}).get("dis") or "", sn=(pf or {}).get("scenes"), r=(pf or {}).get("rating"))
+                if pf is None:
+                    e["gone"] = True
             else:
                 e.update(t=stitle.get(it["id"], ""), mk=mk_of.get(it["id"], 0))
             out.append(e)
@@ -1750,12 +1792,14 @@ class App:
     def uniqueness(self, k=5):
         """{marker id: 1 - mean similarity to its k closest markers in other scenes}, in the space Auto uses (tuned
         when present). High = nothing much like it elsewhere. Blank markers and ones without vectors are left out."""
-        key = (len(self.emb_ids), self.emb_ids[-1] if self.emb_ids else None, getattr(self.tuned, "key", None), len(self.blank))
+        key = (len(self.emb_ids), self.emb_ids[-1] if self.emb_ids else None, getattr(self.tuned, "key", None), len(self.blank),
+               len(self.gone_hide()))
         if getattr(self, "_uniq_key", None) == key:
             return self._uniq
         t = time.time()
         sc_of = {m["id"]: str(m.get("scene_id")) for m in self.markers}
-        rows = [i for i, m in enumerate(self.emb_ids) if m not in self.blank]
+        gh = self.gone_hide()
+        rows = [i for i, m in enumerate(self.emb_ids) if m not in self.blank and m not in gh]
         if len(rows) <= k:
             return {"scores": {}, "k": k}
         V = np.asarray(self.emb_vecs, np.float32)[rows]
@@ -1801,7 +1845,7 @@ class App:
 
     def watch_set(self, k, iid, v):
         """👍 / 👎 / off. Taking the thumb off keeps the item while it has comments (a neutral item)."""
-        if k not in ("m", "s") or not iid or v not in ("up", "down", None):
+        if k not in ("m", "s", "p") or not iid or v not in ("up", "down", None):
             raise ValueError("bad item")
         self._watch()
         with self._wl_lock:
@@ -1814,7 +1858,7 @@ class App:
 
     def watch_comment(self, k, iid, text=None, drop=None):
         """Add a comment ({text}) or remove one ({drop: its time}); a comment alone makes a neutral item."""
-        if k not in ("m", "s") or not iid:
+        if k not in ("m", "s", "p") or not iid:
             raise ValueError("bad item")
         self._watch()
         with self._wl_lock:
@@ -2778,6 +2822,7 @@ class App:
 
     def state(self):
         emb = set(self.emb_ids)
+        gh = self.gone_hide()
         tags = sorted(tag_index(self.markers).values(), key=lambda t: (-t["count"], -t["scount"]))
         public = (self.args.stash_public_url or self.args.stash_url).rstrip("/")
         return {
@@ -2788,7 +2833,7 @@ class App:
                 **self.ui_marker_meta(m),
                 "f": os.path.basename(m["path"]),
                 **({"d": m.get("deleted_at") or 1} if m.get("deleted") else {}),
-            } for m in self.markers if m["id"] in emb},
+            } for m in self.markers if m["id"] in emb and m["id"] not in gh},
             "tags": tags,
             "ignored": sorted(self.ignored),
             "params": self.params,
@@ -3153,7 +3198,23 @@ def make_handler(app: App):
                 return devfacets.get(self, app, path)
             if path in ("/likes", "/likes.html"):   # the old name of Feedback
                 path = "/feedback"
-            for pg_ in ("feedback", "scenehunt"):   # Feedback (👍 / 👎 / comments), Scene Gem hunt
+            if path == "/api/gone/state":   # is Gone on (for the page menu)
+                import gone
+                return self.json(200, gone.opts(app.cache.root))
+            if path == "/api/gone":   # what was deleted in Stash (Gone page)
+                import gone
+                return self.json(200, gone.state(app))
+            if path.startswith("/gone/img/"):   # a deleted scene's kept still (s_<id>.jpg) or a marker's thumbnail (m_<id>.jpg)
+                import gone
+                name = os.path.basename(path)
+                if name.startswith("m_"):
+                    f = app.cache.thumbs / (name[2:])
+                else:
+                    f = gone.root(app.cache.root) / "img" / name
+                if f.suffix == ".jpg" and f.exists():
+                    return self.send(200, f.read_bytes(), "image/jpeg", cache=True)
+                return self.send(404, b"")
+            for pg_ in ("feedback", "scenehunt", "gone"):   # Feedback (👍 / 👎 / comments), Scene Gem hunt, Gone
                 if path in ("/" + pg_, f"/{pg_}.html") and (HERE / f"{pg_}.html").exists():
                     return self.send(200, (HERE / f"{pg_}.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/find", "/find.html") and (HERE / "find.html").exists():
@@ -3250,6 +3311,9 @@ def make_handler(app: App):
                 return self.json(200, app.watch_state())
             if path == "/api/scenes/hunt":   # Scene Gem hunt: when each scene was last shown, and scenes with no preview
                 return self.json(200, app.shunt())
+            if path.startswith("/pimg/"):   # performer picture, small (Feedback)
+                data = app.perf_img(os.path.basename(path).rsplit(".", 1)[0])
+                return self.send(200, data, "image/jpeg", cache=True) if data else self.send(404, b"")
             if path.startswith("/shot/"):   # scene screenshot, small
                 sid = os.path.basename(path).rsplit(".", 1)[0]
                 data = app.scene_shot(sid)
@@ -3330,6 +3394,22 @@ def make_handler(app: App):
                 import firstrun
                 code, obj = firstrun.api(app.args, None, path, data, self.local)
                 return self.json(code, obj)
+            if path.startswith("/api/gone/"):   # Gone: settings, a reason, forgetting
+                import gone
+                if path == "/api/gone/opts":
+                    return self.json(200, gone.set_opts(app.cache.root, **{k: data.get(k) for k in gone.DEFAULT}))
+                if path == "/api/gone/reason":
+                    gone.set_reason(app.cache.root, str(data.get("key")), data.get("reason"))
+                    return self.json(200, {"ok": True})
+                if path == "/api/gone/note":   # {key, text} adds, {key, drop: time} removes
+                    return self.json(200, {"notes": gone.note(app.cache.root, str(data.get("key")), data.get("text"), data.get("drop"))})
+                if path == "/api/gone/forget":
+                    if data.get("all"):
+                        gone.forget_all(app.cache.root)
+                    else:
+                        gone.forget(app.cache.root, str(data.get("key")))
+                    return self.json(200, {"ok": True})
+                return self.json(404, {"error": "not found"})
             if path == "/api/hook":   # from the Marker Clusters plugin in Stash
                 app.auto.hook(data)
                 return self.json(200, {"ok": True})

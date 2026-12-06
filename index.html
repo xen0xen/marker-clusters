@@ -536,6 +536,17 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       </details>
       <details id="bkListBox" style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Backups on the PC</summary><div id="bkList" style="margin-top:6px"></div></details>
     </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="goneBox">
+      <label class="chk" style="font-weight:600"><input type="checkbox" id="goneOn"> Gone: keep a record of what is deleted in Stash</label>
+      <p class="muted" style="margin:4px 0 6px">Scenes, markers and performers deleted in Stash are listed on the Gone page (☰ → Gone), with their details and your 👍 / 👎, comments and ratings, kept on this PC. While on, markers deleted in Stash are shown only there: they leave Auto, Wall, Custom and search. Off: nothing new is recorded, the page is hidden, and deleted markers are back in the lists, marked Deleted.</p>
+      <details id="goneMore"><summary style="cursor:pointer;font-size:14px">What to keep</summary>
+        <label class="chk" style="margin-top:8px;align-items:flex-start"><input type="checkbox" checked disabled> <span>Details and your records <span class="muted">(always: titles, performers, tags, studio, ratings, 👍 / 👎, comments, when it went; tiny)</span></span></label>
+        <label class="chk" style="margin-top:6px;align-items:flex-start"><input type="checkbox" id="goneSum"> <span>A summary of how a scene looked <span class="muted">(a few numbers from its sprite vectors, not a picture; a few KB a scene). Lets a future "what you would delete" suggestion compare looks, also for scenes without markers.</span></span></label>
+        <label class="chk" style="margin-top:6px;align-items:flex-start"><input type="checkbox" id="goneImg"> <span>One small still of a scene <span class="muted">(the screenshot already cached here; tens of KB). Shows what it was on the Gone page. A picture of deleted content stays on this PC.</span></span></label>
+        <p class="muted" style="margin:8px 0 0;font-size:12px">Sprite vectors and preview videos are never kept. Something that comes back in Stash leaves the list by itself.</p>
+        <div class="tools" style="margin:8px 0 0"><button class="btn" id="goneForget">Forget all records</button></div>
+      </details>
+    </div>
     <div class="set" style="margin-bottom:12px;padding:12px 14px" id="pwBox">
       <label style="font-weight:600">Access password</label>
       <p class="muted" style="margin:4px 0 8px" id="pwState">Loading…</p>
@@ -687,6 +698,10 @@ async function load(){
     else { const v=MEM.get('view'); if(v&&v!=='clusters'&&$('#v-'+v)) showView(v); }
     if(UP.get('m')&&S.markers[UP.get('m')]) openSheet(UP.get('m'));
   }   // when coming from another page, e.g. "this performer's markers"
+  if(UP.get('view')==='settings'&&!S._linkDone){   // a link from another page to a setting (e.g. Gone → Settings → Gone)
+    S._linkDone=S._viewRestored=1; history.replaceState(null,'','/'); showView('settings');
+    const box=UP.get('box'); if(box) setTimeout(()=>{ const el=document.getElementById(box); if(el){ el.scrollIntoView({block:'center'}); el.querySelector('details')?.setAttribute('open',''); } },300);
+  }
   if(qp!==null && !S._qApplied){ S._qApplied=true; $('#cq').value=qp; MEM.set('cq',qp); showView('clusters'); renderClusters(); history.replaceState(null,'','/'); }
   else if(!S._viewRestored){ const v=MEM.get('view'); if(v&&v!=='clusters'&&$('#v-'+v)) showView(v); }
   S._viewRestored=1;
@@ -1935,6 +1950,15 @@ let qt; const deb=fn=>()=>{clearTimeout(qt);qt=setTimeout(fn,150)};
 $('#cq').addEventListener('input',deb(renderClusters));
 $('#lq').addEventListener('input',deb(()=>renderList()));
 ['lsort','lshow','lset'].forEach(k=>$('#'+k).addEventListener('change',()=>renderList()));
+/* Settings → Gone */
+async function goneLoad(){ try{ const o=await (await fetch('/api/gone/state')).json(); $('#goneOn').checked=o.on; $('#goneSum').checked=o.keep_summary; $('#goneImg').checked=o.keep_thumb;
+  for(const k of ['goneSum','goneImg']) $('#'+k).disabled=!o.on; }catch(e){} }
+for(const [id,key] of [['goneOn','on'],['goneSum','keep_summary'],['goneImg','keep_thumb']])
+  $('#'+id).addEventListener('change',async e=>{ await fetch('/api/gone/opts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[key]:e.target.checked})}).catch(()=>{});
+    try{ sessionStorage.removeItem('mc.gone'); }catch(_){} goneLoad(); });
+$('#goneForget').addEventListener('click',async()=>{ if(!confirm('Forget every record of deleted scenes and performers? (Markers deleted in Stash stay, as before.)')) return;
+  await fetch('/api/gone/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"all":true}'}).catch(()=>{}); toast('Forgotten'); });
+goneLoad();
 try{ $('#lbig').checked=localStorage.getItem('mc.lbig')==='1'; }catch(e){}
 $('#lgrid').classList.toggle('big',$('#lbig').checked);
 $('#lbig').addEventListener('change',e=>{ try{ localStorage.setItem('mc.lbig',e.target.checked?'1':'0'); }catch(_){}

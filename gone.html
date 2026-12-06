@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gone</title>
+<link rel="stylesheet" href="/theme.css">
+<script src="/icons.js"></script>
+<script src="/nav.js"></script>
+<script src="/watch.js"></script>
+<style>
+/* Gone: scenes, markers and performers deleted in Stash, newest first, laid out like Feedback (Mantine scale:
+   8 / 12 / 16 px gaps, 30–36 px controls, 8 px radius). */
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:var(--ctl)}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line);padding:10px 16px 10px;padding-top:max(10px,env(safe-area-inset-top))}
+.bar{display:flex;align-items:center;gap:12px}
+.bar h1{font-size:16px;margin:0;flex:1}
+.bar a{color:var(--accent);text-decoration:none;font-size:14px}
+.filters{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.segc{display:flex;background:var(--raised);border-radius:8px;padding:3px;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.segc::-webkit-scrollbar{display:none}
+.segc button{flex:none}
+.segc button{border:0;background:none;height:30px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--sub);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.segc button .n{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}
+.segc button.on{background:var(--bg);color:var(--head)}
+.q{flex:1;min-width:140px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--meta);font:inherit;font-size:14px;padding:0 10px}
+main{padding:4px 16px 60px;max-width:760px;margin:0 auto}
+.it{padding:14px 0;border-bottom:1px solid var(--line)}
+.top{display:flex;gap:12px;align-items:flex-start}
+.th{flex:none;width:112px;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--raised);display:grid;place-items:center;color:var(--dim)}
+.th.p{width:56px;aspect-ratio:1;border-radius:50%}
+.th img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(.6)}
+.th svg{width:22px;height:22px}
+.hd{flex:1;min-width:0}
+.kd{font-size:11.5px;color:var(--dim)}
+.tt{color:var(--head);font-weight:600;font-size:15px;line-height:1.35;overflow-wrap:anywhere}
+.sub{color:var(--sub);font-size:12.5px;margin-top:2px;overflow-wrap:anywhere}
+.st{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:12.5px;color:var(--sub);flex-wrap:wrap}
+.st svg{width:14px;height:14px}
+.st .up{color:var(--win)} .st .down{color:var(--bad)}
+.cm{margin-top:6px;border-left:2px solid var(--line);padding-left:10px;font-size:13.5px;color:var(--meta);white-space:pre-wrap;overflow-wrap:anywhere}
+.act{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+.act .lbl{font-size:12px;color:var(--dim)}
+.rs{height:28px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--sub);font-size:12.5px;padding:0 10px;cursor:pointer}
+.rs.on{border-color:var(--accent);color:var(--head);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.nb{height:28px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ctl);font-size:12.5px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.nb svg{width:14px;height:14px}
+.notes{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.note{border-left:2px solid var(--accent);padding-left:10px;font-size:13.5px;color:var(--meta);white-space:pre-wrap;overflow-wrap:anywhere}
+.note .w{color:var(--dim);font-size:12px}
+.note .x{border:0;background:none;color:var(--dim);font-size:12px;cursor:pointer;padding:0 0 0 6px}
+.cm .w{color:var(--dim);font-size:12px}
+.nf{margin-top:8px;display:flex;gap:8px;align-items:flex-end}
+.nf textarea{flex:1;min-height:60px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--meta);font:inherit;font-size:16px;padding:8px 10px;resize:vertical}
+.nf button{height:36px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;padding:0 14px;cursor:pointer}
+.fg{margin-left:auto;height:28px;border:0;background:none;color:var(--dim);font-size:12.5px;cursor:pointer}
+.empty{color:var(--sub);padding:40px 0;text-align:center;line-height:1.6}
+.empty a{color:var(--accent)}
+.pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:16px 0}
+.pager button{height:36px;border:1px solid var(--line);border-radius:8px;padding:0 14px;background:transparent}
+.pager button[disabled]{opacity:.4}
+.muted{color:var(--sub);font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar"><a href="/" id="back">← Back</a><h1>Gone</h1><span data-navmenu></span></div>
+  <div class="filters">
+    <div class="segc" id="kind"></div>
+    <input class="q" id="q" type="search" placeholder="Filter: title, performer, tag, studio" autocomplete="off">
+  </div>
+</header>
+<main id="list"></main>
+<script>
+/* What was deleted in Stash: scenes and performers recorded since Gone was turned on, and the markers Marker Clusters
+   keeps as deleted. A reason can be set on each (it tells a future "what you would delete" suggestion which ones
+   were about taste); Forget drops a scene's or performer's record. */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KINDS=[['','All'],['s','Scenes'],['m','Markers'],['p','Performers']];
+const RS={dislike:'Not my taste',duplicate:'Duplicate',space:'Space',broken:'Broken'};
+const S={items:[],kind:'',q:'',pg:0,opts:{}};
+try{ S.kind=sessionStorage.getItem('mc.gone.kind')||''; }catch(e){}
+$('#back').addEventListener('click',e=>{ if(history.length>1&&document.referrer.startsWith(location.origin)){ e.preventDefault(); history.back(); } });
+async function load(){
+  const j=await (await fetch('/api/gone')).json(); S.items=j.items||[]; S.opts=j.opts||{}; render(); }
+function fmtT(s){ s=Math.floor(+s||0); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); }
+function hay(x){ return [x.title,x.scene,x.file,x.studio,x.code,...(x.performers||[]),...(x.tags||[]),...(x.notes||[]).map(n=>n.text)].join(' ').toLowerCase(); }
+function render(){
+  const cnt={'':S.items.length}; for(const x of S.items) cnt[x.k]=(cnt[x.k]||0)+1;
+  $('#kind').innerHTML=KINDS.map(([k,n])=>`<button data-k="${k}" class="${S.kind===k?'on':''}">${n} <span class="n">${cnt[k]||0}</span></button>`).join('');
+  const words=S.q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list=S.items.filter(x=>(!S.kind||x.k===S.kind)&&words.every(w=>hay(x).includes(w)));
+  if(!S.opts.on){ $('#list').innerHTML=`<p class="empty">Gone is off: deleted scenes and performers are not being recorded.<br>Turn it on in <a href="/?view=settings&box=goneBox">Settings → Gone</a>.</p>`+(list.length?'':''); if(!list.length) return; }
+  else if(!list.length){ $('#list').innerHTML=`<p class="empty">${S.items.length?'Nothing matches.':'Nothing deleted in Stash yet.<br>Scenes and performers are noted when their lists are updated (Sprite search prep → Update, the Performers page, or by themselves with the Stash plugin).'}</p>`; return; }
+  const PG=40, pages=Math.max(1,Math.ceil(list.length/PG)); S.pg=Math.min(S.pg,pages-1);
+  const v=S.tv||Date.now();
+  $('#list').innerHTML=(S.opts.on?'':$('#list').innerHTML)+list.slice(S.pg*PG,S.pg*PG+PG).map(x=>{
+    const kind=x.k==='s'?'Scene':x.k==='m'?'Marker':'Performer';
+    const pic=x.k==='m'?`<div class="th"><img loading="lazy" src="/gone/img/m_${encodeURIComponent(x.id)}.jpg" alt="" onerror="this.remove()"></div>`
+      :x.k==='s'?`<div class="th">${x.img?`<img loading="lazy" src="/gone/img/s_${encodeURIComponent(x.id)}.jpg" alt="" onerror="this.remove()">`:ic('movie')}</div>`
+      :`<div class="th p">${ic('user-search')}</div>`;
+    const title=x.k==='m'?`${x.title||'Marker'} · ${fmtT(x.s)}`:(x.title||x.file||kind+' '+x.id);
+    const pf=a=>(a||[]).length>6?a.slice(0,6).join(', ')+` +${a.length-6}`:(a||[]).join(', ');   // long casts stay on one or two lines
+    const sub=x.k==='m'?[x.scene,pf(x.performers)]:x.k==='s'?[pf(x.performers),x.studio,x.date]:[x.dis,x.gender&&x.gender.toLowerCase(),x.scenes!=null&&`${x.scenes} scenes`];
+    const tags=(x.tags||[]).filter(Boolean).slice(0,8).join(' · ');
+    const v=(x.mc||{}).v, c=(x.mc||{}).c;
+    const st=[x.rating!=null&&x.rating!==''&&`★${x.rating}`,v&&`<span class="${v}">${wlSvg(v)}</span>`,
+      x.k==='s'&&x.plays&&`played ${x.plays}×`,x.gone&&`gone ${esc(String(x.gone).slice(0,10))}`].filter(Boolean).join(' ');
+    const cm=Array.isArray(c)?c.map(t=>t.text||t).join('\n'):c;
+    const day=t=>new Date(t*1000).toISOString().slice(0,10);
+    const notes=(x.notes||[]).map(n=>`<div class="note">${esc(n.text)}<div class="w">${day(n.t)}<button class="x" data-dropnote="${n.t}" title="Remove this note">Remove</button></div></div>`).join('');
+    return `<article class="it" data-key="${esc(x.key)}"><div class="top">${pic}<div class="hd"><div class="kd">${kind}</div><div class="tt">${esc(title)}</div>
+      ${sub.filter(Boolean).length?`<div class="sub">${esc(sub.filter(Boolean).join(' · '))}</div>`:''}${tags?`<div class="sub">${esc(tags)}</div>`:''}
+      <div class="st">${st}</div></div></div>${cm?`<div class="cm">${esc(cm)}<div class="w">from Feedback</div></div>`:''}
+      ${notes?`<div class="notes">${notes}</div>`:''}${S.noting===x.key?`<div class="nf"><textarea id="noteText" placeholder="A note about this one (kept here only, not on Feedback)"></textarea><button data-savenote>Save</button></div>`:''}
+      <div class="act"><span class="lbl">Why:</span>${Object.entries(RS).map(([k,n])=>`<button class="rs${x.reason===k?' on':''}" data-r="${k}">${n}</button>`).join('')}
+      <button class="nb" data-note>${wlSvg('cm')}Note</button>
+      ${x.k!=='m'?`<button class="fg" data-forget title="Drop this record">Forget</button>`:''}</div></article>`; }).join('')
+    +(pages>1?`<div class="pager"><button data-pg="-1" ${S.pg?'':'disabled'}>‹ Prev</button><span class="muted">${S.pg+1} / ${pages}</span><button data-pg="1" ${S.pg<pages-1?'':'disabled'}>Next ›</button></div>`:'');
+}
+document.addEventListener('click',async e=>{
+  const k=e.target.closest('#kind button'); if(k){ S.kind=k.dataset.k; S.pg=0; try{ sessionStorage.setItem('mc.gone.kind',S.kind); }catch(_){} render(); return; }
+  const p=e.target.closest('[data-pg]'); if(p){ S.pg+=+p.dataset.pg; render(); scrollTo(0,0); return; }
+  const it=e.target.closest('.it'); if(!it) return; const key=it.dataset.key, x=S.items.find(y=>y.key===key);
+  const r=e.target.closest('[data-r]');
+  if(r){ const reason=x.reason===r.dataset.r?null:r.dataset.r; x.reason=reason; render();
+    fetch('/api/gone/reason',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,reason})}).catch(()=>{}); return; }
+  if(e.target.closest('[data-note]')){ S.noting=S.noting===key?null:key; render(); setTimeout(()=>$('#noteText')?.focus(),0); return; }
+  if(e.target.closest('[data-savenote]')){ const text=($('#noteText')?.value||'').trim(); if(!text) return;
+    const j=await (await fetch('/api/gone/note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,text})})).json();
+    x.notes=j.notes||[]; S.noting=null; render(); return; }
+  const dn=e.target.closest('[data-dropnote]'); if(dn){ if(!confirm('Remove this note?')) return;
+    const j=await (await fetch('/api/gone/note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,drop:+dn.dataset.dropnote})})).json();
+    x.notes=j.notes||[]; render(); return; }
+  if(e.target.closest('[data-forget]')){ if(!confirm('Forget this record?')) return;
+    await fetch('/api/gone/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key})}).catch(()=>{});
+    S.items=S.items.filter(y=>y.key!==key); render(); }
+});
+$('#q').addEventListener('input',e=>{ S.q=e.target.value; S.pg=0; render(); });
+load();
+</script>
+</body>
+</html>

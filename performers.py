@@ -73,6 +73,12 @@ def cmd_build(args):
                     "performers": [str(p["id"]) for p in s.get("performers") or []]} for s in scenes],
         "built": time.strftime("%Y-%m-%d %H:%M:%S"),
     }
+    try:   # Gone (when on): note the performers that disappeared
+        import gone
+        gone.record_performers(args.cache_dir, read_json(perf_root(args.cache_dir) / "data.json", {}).get("performers", []),
+                               data["performers"], log=log)
+    except Exception as e:
+        log(f"Gone: could not note deleted performers ({e})")
     write_json(perf_root(args.cache_dir) / "data.json", data)
     log(f"Got {len(perfs)} performers, {len(scenes)} scenes ({time.time() - t0:.1f}s)")
 
