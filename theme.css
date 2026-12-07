@@ -91,6 +91,12 @@ body .toast[data-kind="bad"]::before{background:var(--toast-bad)}
 .updbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:70;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;background:var(--raised);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:14px;color:var(--ctl)}
 .updbar span{flex:1;min-width:0}
 .updbar .go{color:var(--on-accent);background:var(--accent);border-radius:8px;padding:6px 12px;font-weight:600;text-decoration:none;flex:none}
+.updrun{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(10,11,16,.72)}
+.updrun>div{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--raised);border:1px solid var(--line);border-radius:12px;color:var(--ctl);font-size:15px}
+.updrun p{margin:0}
+.updrun .spin{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:updspin .8s linear infinite}
+@keyframes updspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.updrun .spin{animation:none;border-top-color:var(--line)}}
 .updbar button{background:none;border:0;color:var(--sub);font:inherit;padding:6px 4px;cursor:pointer;flex:none}
 .navbtn svg{width:18px;height:18px}
 .navbtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}

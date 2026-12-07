@@ -2157,24 +2157,7 @@ async function updLoad(){   // when checking by itself is off, nothing goes to G
   }catch(e){} }
 $('#updCheck').onclick=()=>updCheck(true);
 $('#updAuto').onchange=async e=>{ try{ await fetch('/api/update/opts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auto:e.target.checked})}); }catch(_){} };
-$('#updGo').onclick=async()=>{
-  if(!UPD||!confirm(`Update to ${UPD.latest}? The server restarts when it is done.`)) return;
-  const r=await fetch('/api/update/apply',{method:'POST'}); const j=await r.json(); if(!r.ok){ alert(j.error); return; }
-  $('#busy').classList.add('on'); $('#busyText').textContent='Updating…';
-  (async function poll(){
-    let st; try{ st=await (await fetch('/api/update/state',{cache:'no-store'})).json(); }catch(e){ return setTimeout(poll,1000); }
-    if(st.phase==='Failed'){ $('#busy').classList.remove('on'); alert('Update failed: '+st.error); return; }
-    if(st.phase!=='Done'){ $('#busyText').textContent=st.phase+'…'; return setTimeout(poll,800); }
-    const d=st.done||{}; let msg=`Updated to ${d.to}.`;
-    if(d.packages==='failed') msg+=' New Python packages could not be installed: run setup again.';
-    if(d.plugin_changed) msg+=' The Stash plugin changed too: update it in Stash (Settings → Plugins).';
-    if(d.manual_restart||!st.restartable){ $('#busy').classList.remove('on');
-      alert(msg+' Close the server window and start serve again to use the new version.'); return; }
-    $('#busyText').textContent='Restarting server…';
-    await fetch('/api/restart',{method:'POST'}).catch(()=>{});
-    setTimeout(async function wait(){ try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ try{ sessionStorage.removeItem('mc.upd'); }catch(_){} alert(msg); location.reload(); return; } }catch(e){} setTimeout(wait,1000); },2500);
-  })();
-};
+$('#updGo').onclick=()=>{ if(UPD&&window.mcUpdateNow) mcUpdateNow(UPD.latest); };
 
 load().then(()=>{ loadAuto(); loadVz(); });
 </script>
