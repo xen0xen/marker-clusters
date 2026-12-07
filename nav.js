@@ -26,7 +26,7 @@
     ['/feedback','Feedback',sv('<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/>')],
   ];
   // second group: tools and their prep pages (smaller, under a divider)
-  const TOOLS=[['/find','Sprite search'],['/sprites','Sprite search prep'],['/text','Semantic search prep'],['/pairing','Missing tags'],['/help','Help']];
+  const TOOLS=[['/?view=tags','Tags for clustering'],['/find','Sprite search'],['/sprites','Sprite search prep'],['/text','Semantic search prep'],['/pairing','Missing tags'],['/help','Help']];
   // Gone (what was deleted in Stash) is listed only when it is turned on in Settings
   let goneOn=false; try{ goneOn=sessionStorage.getItem('mc.gone')==='1'; }catch(e){}
   const GONE=['/gone','Gone',sv('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7V4h6v3"/>')];

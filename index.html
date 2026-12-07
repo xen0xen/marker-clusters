@@ -128,7 +128,8 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .chips .chip.pf{background:transparent;outline:1px solid var(--accent);color:var(--accent)}
 .addtag{margin:-2px 0 10px}
 .lctl select.on{border-color:var(--accent);color:var(--accent)}
-.lctl{display:flex;gap:6px;margin-bottom:6px}.lctl select{flex:1;min-width:0;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:14px}
+.lctl{display:flex;gap:6px;margin-bottom:6px}
+.lctl select{flex:1;min-width:0;padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:14px}
 .th .rk{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:8px}
 .local{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:4px 0 10px}
 .local .hd{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin-bottom:4px}
@@ -316,6 +317,58 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
   body.sheet-open main,body.sheet-open header{margin-right:clamp(420px,34vw,560px)}
   body.sheet-open main{padding-right:24px}
 }
+/* Divisions: a ranking of its own per saved Wall filter; title tiers come from title defenses */
+.dvh{display:flex;align-items:baseline;gap:8px;margin:4px 0 12px}.dvh h2{margin:0;font-size:18px}.dvh .muted{flex:1;font-size:13px}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:760px){.dgrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
+/* after Refract's rules: hairline rims, not bands; nested radii are concentric (14px card − 6px padding = 8px);
+   color is a small mark (the dot, the rim), and the one bright thing is the earned tier frame */
+.dcard{background:color-mix(in srgb,var(--dc) 13%,var(--card));border:1px solid color-mix(in srgb,var(--dc) 40%,var(--line));border-radius:14px;padding:6px;box-shadow:0 2px 10px rgba(0,0,0,.25);transition:transform .15s ease,border-color .15s ease}
+.dcard:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--dc) 60%,var(--line))}
+.dopen{display:block;width:100%;text-align:left;background:none;border:0;padding:0;color:var(--meta);font:inherit;cursor:pointer}
+.dfoot{display:flex;align-items:center;gap:8px}.dfoot>div{flex:1;min-width:0}
+.dbat{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:1px solid color-mix(in srgb,var(--mark) 60%,transparent);border-radius:99px;background:color-mix(in srgb,var(--mark) 16%,var(--card));color:var(--mark);font:inherit;font-weight:650;font-size:13px;cursor:pointer;flex:none;transition:background .15s ease}
+.dbat:hover{background:color-mix(in srgb,var(--mark) 26%,var(--card))}.dbat:active{transform:scale(.98)}
+.dbat:disabled{opacity:.45}
+.ddot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dc);margin-right:6px;vertical-align:1px}
+.search .x.divb{width:40px;padding:0;display:grid;place-items:center;font-size:19px;flex:none;color:var(--sub)}
+.search .x.divb.on{background:var(--raised);color:var(--mark);box-shadow:inset 0 0 0 2px var(--mark)}
+.search .x.divb:disabled{opacity:.45}
+.dedit{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid color-mix(in srgb,var(--dc) 45%,var(--line));border-radius:12px;padding:6px 6px 6px 10px;margin:0 0 8px}
+.dedit b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--head)}
+.dcard .drw{display:flex;gap:8px}.dvh[hidden]{display:none}
+.dchamp{position:relative;flex:0 0 52%;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:var(--raised)}
+.dchamp img,.dmini img,.dhero img,.drow img{width:100%;height:100%;object-fit:cover;display:block}
+.dmini{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}
+.dmini span{position:relative;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:var(--raised)}
+.dmini i,.dbadge,.dtime{position:absolute;font-style:normal;background:rgba(17,18,24,.85);border-radius:6px;font-size:11px;padding:1px 5px;color:var(--meta)}
+.dmini i{left:3px;top:3px}
+.dbadge{left:6px;top:6px;display:flex;align-items:center;gap:4px;border-radius:99px;font-weight:700;padding:2px 8px 2px 6px;color:var(--ctl)}
+.dname{font-size:15px;font-weight:600;color:var(--head);margin:8px 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dhead::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--dc);margin-right:9px;vertical-align:2px}
+.dline{font-size:12px;color:var(--sub);margin:0 2px 2px}
+.tier-b{box-shadow:0 0 0 1.5px var(--tier-b)}.tier-s{box-shadow:0 0 0 2px var(--tier-s)}
+.tier-g{box-shadow:0 0 0 2px var(--tier-g),0 0 14px color-mix(in srgb,var(--tier-g) 35%,transparent)}
+.tier-d{box-shadow:0 0 0 2px var(--tier-d),0 0 18px color-mix(in srgb,var(--tier-d) 45%,transparent)}
+.ink-b{color:var(--tier-b)!important}.ink-s{color:var(--tier-s)!important}.ink-g{color:var(--tier-g)!important}.ink-d{color:var(--tier-d)!important}
+.dnew{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;border:1.5px dashed var(--line);border-radius:var(--radius);background:none;color:var(--ctl);font:inherit;font-weight:600;cursor:pointer}
+.dnew small{font-weight:400;color:var(--sub)}
+.dhall{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:var(--radius);padding:8px;margin-bottom:8px}
+.dhall .th0{width:72px;height:45px;border-radius:6px;overflow:hidden;flex:none;background:var(--raised)}
+.dhall .th0 img{width:100%;height:100%;object-fit:cover}
+.dhall b{font-size:16px;color:var(--mark)}
+.dtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px}.dtop .sp{flex:1}.dtop .btn{white-space:nowrap;padding:7px 9px}
+.dhero{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--raised)}
+.dheroc{background:var(--card);border-radius:14px;padding:10px;margin:6px 0 18px}
+.dherol{display:flex;align-items:flex-end;gap:10px;margin:10px 2px 2px}.dherol>div{flex:1;min-width:0}
+.drow{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:0;border-radius:10px;padding:6px 8px;margin-bottom:6px;color:var(--meta);font:inherit;cursor:pointer}
+.drow .rk{width:26px;text-align:center;font-weight:700}.drow .im{width:72px;height:45px;border-radius:6px;overflow:hidden;flex:none;background:var(--raised)}
+.drow .tx{flex:1;min-width:0;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.drow .tx small{display:block;color:var(--dim);font-size:12px}
+.drow .rt{font-weight:700;font-size:15px}
+.dlin{border-left:2px solid var(--line);margin:0 0 0 12px;padding-left:14px}
+.dlin div{position:relative;padding:5px 0 9px;font-size:14px}.dlin small{display:block;color:var(--dim);font-size:12px}
+.dlin div::before{content:"";position:absolute;left:-21px;top:10px;width:12px;height:12px;border-radius:50%;background:var(--dot,var(--line))}
+.dchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.dchips span{padding:3px 9px;border-radius:99px;background:var(--raised);font-size:12px;color:var(--ctl)}
 </style>
 <script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
 </head>
@@ -331,7 +384,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <button data-v="clusters" class="on">Auto</button>
     <button data-v="explore">Custom</button>
     <button data-v="list">Wall</button>
-    <button data-v="tags">Tags <span id="ignCount" class="muted"></span></button>
+    <button data-v="div">Divisions</button>
     <button data-v="settings">Settings</button>
   </nav>
 </header>
@@ -394,6 +447,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <span class="qwrap"><input id="lq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off"><button class="qx" data-qx="lq" aria-label="Clear filter" title="Clear filter">×</button></span>
       <button class="x opt" data-clear="lq" aria-label="Filter options"></button>
       <select class="ps" id="lset" aria-label="Custom cluster"></select>
+      <button class="x divb" id="lDiv" aria-label="New division from these filters" title="New division from these filters"></button>
     </div>
     <div class="lctl">
       <select id="lsort" aria-label="Sort">
@@ -406,6 +460,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
         <option value="po">Performers edited</option></select>
       <select id="lps" aria-label="Performer group"></select>
     </div>
+    <div id="ldivEdit" class="dedit" hidden></div>
     <div id="lscene" style="margin:2px 0 4px"></div>
     <div id="lrow" style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><span class="muted" id="lsum" style="min-width:0;font-size:13px"></span><span class="sp" style="flex:1"></span>
       <label class="chk" style="font-size:13px"><input type="checkbox" id="lbig"> Large</label>
@@ -414,7 +469,18 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <div class="pager" id="lPager"></div>
   </section>
 
+  <section class="view" id="v-div">
+    <div id="divHome">
+      <div class="dvh"><h2>Title holders</h2><span class="muted" id="divSum"></span></div>
+      <div class="dgrid" id="divGrid"></div>
+      <div class="dvh" id="hallH" hidden><h2>Hall of Fame</h2><span class="muted">longest reigns</span></div>
+      <div id="divHall"></div>
+    </div>
+    <div id="divOne" hidden></div>
+  </section>
+
   <section class="view" id="v-tags">
+    <div class="dvh"><h2>Tags for clustering</h2><span id="ignCount" class="muted"></span></div>
     <div class="search">
       <input id="tq" type="text" enterkeyhint="search" placeholder="Search tags" autocomplete="off">
       <button class="x" data-clear="tq">×</button>
@@ -724,6 +790,7 @@ async function load(){
     if(set){ renderListSets(); const el=$('#lset'); if([...el.options].some(o=>o.value===set)){ el.value=set; el.classList.add('on'); renderList(); } }
     if(ps){ const el=$('#lps'); let n=0; const go=()=>{ if([...el.options].some(o=>o.value===ps)){ el.value=ps; el.dispatchEvent(new Event('change')); } else if(++n<20) setTimeout(go,300); }; go(); }
   }
+  if(UP.get('view')==='tags'&&!S._linkDone){ S._linkDone=S._viewRestored=1; history.replaceState(null,'','/'); showView('tags',true); }   // from the page menu
   if(UP.get('view')==='settings'&&!S._linkDone){   // a link from another page to a setting (e.g. Gone → Settings → Gone)
     S._linkDone=S._viewRestored=1; history.replaceState(null,'','/'); showView('settings');
     const box=UP.get('box'); if(box) setTimeout(()=>{ const el=document.getElementById(box); if(el){ el.scrollIntoView({block:'center'}); el.querySelector('details')?.setAttribute('open',''); } },300);
@@ -1055,6 +1122,7 @@ function showView(v, fresh=false){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='tags') renderTags();
+  if(v==='div') renderDivs();
   pwFields(v==='settings');
   if(v==='settings'){ loadAuth(); loadAuto(); loadMcp(); syncPlayMode(); bkPoll(); loadBk(); updLoad(); loadPl(); }
   // Only the open tab keeps its thumbnails in the page: the others are emptied and drawn again when opened
@@ -1439,6 +1507,17 @@ function renderListSets(){   // saved Custom clusters and the Auto clusters as a
   memLate(el, false);
   el.classList.toggle('on',!!el.value);
 }
+// Wall's filter: which markers pass (also how a division's members are worked out, so the two always agree)
+function wallIds({pq, sc=null, show='all', inSet=null, ps=null, scope='all'}){
+  return Object.keys(S.markers).filter(id=>{ const m=S.markers[id];
+    if(S.hidden.has(id)) return false;   // Hidden: shown only in Custom → Hidden
+    if(sc&&String(m.sc)!==sc) return false;
+    if(show==='rated'&&m.r==null) return false; if(show==='unrated'&&m.r!=null) return false; if(show==='po'&&!m.po) return false;
+    if(inSet&&!inSet.has(id)) return false;
+    if(pq.inc.length+pq.exc.length&&!matches(hayIn(m,scope),pq)) return false;
+    if(ps&&!(m.pi||[]).some(x=>ps.has(x))) return false;
+    return true; });
+}
 function renderList(keep){
   if(!keep) S.listPage=0;
   renderListSets();
@@ -1448,14 +1527,7 @@ function renderList(keep){
   const lv=$('#lset').value, ac=!sc&&lv.startsWith('a:')?(S.result?.clusters||[]).find(c=>'a:'+c.label===lv):null;
   const cs=sc||ac?null:S.sets.find(x=>String(x.id)===lv), inSet=cs?new Set(cs.pos.map(String)):ac?new Set(ac.members.map(String)):null;
   const ps=!sc&&$('#lps').value?S.listPs:null, lsc=fopt('lq','scope')||'all';
-  let ids=Object.keys(S.markers).filter(id=>{ const m=S.markers[id];
-    if(S.hidden.has(id)) return false;   // Hidden: shown only in Custom → Hidden
-    if(sc&&String(m.sc)!==sc) return false;
-    if(show==='rated'&&m.r==null) return false; if(show==='unrated'&&m.r!=null) return false; if(show==='po'&&!m.po) return false;
-    if(inSet&&!inSet.has(id)) return false;
-    if(pq.inc.length+pq.exc.length&&!matches(hayIn(m,lsc),pq)) return false;
-    if(ps&&!(m.pi||[]).some(x=>ps.has(x))) return false;
-    return true; });
+  let ids=wallIds({pq, sc, show, inSet, ps, scope:lsc});
   if(sort==='uniq'&&!S.uniq){   // scores come from the server once (a second or two), then the list is drawn again
     $('#lsum').textContent='Comparing every marker with the others…';
     if(!S.uniqLoading){ S.uniqLoading=true; fetch('/api/unique').then(r=>r.json()).then(j=>{ S.uniq=j.scores||{}; S.uniqLoading=false; renderList(true); })
@@ -1473,6 +1545,7 @@ function renderList(keep){
   const st=sc&&ids.length?(S.markers[ids[0]].st||S.markers[ids[0]].f):'';
   $('#lscene').innerHTML=sc?`<button id="unscene" title="Show all markers again">Scene: ${escapeHtml(st||sc)} ×</button>`:'';
   $('#lsum').textContent=`${ids.length} markers · ${rated} rated`;
+  divbSync();
   S.listIds=ids; S.listLabel=sc?`Wall · scene ${st||sc}`:'Wall'+([$('#lq').value.trim()&&`“${$('#lq').value.trim()}”`, ps&&$('#lps').selectedOptions[0]?.text, show!=='all'&&$('#lshow').selectedOptions[0]?.text, cs&&`Custom #${cs.id} ${cs.name}`, ac&&`Auto #${S.result.clusters.indexOf(ac)+1}`].filter(Boolean).map(x=>' · '+x).join('')||' · all');
   const ranked=sort==='r-'||sort==='r+';
   const LP=45;   // Markers: 15 rows of 3 (lighter than the other lists' 60)
@@ -2014,6 +2087,123 @@ $('#lbig').addEventListener('change',e=>{ try{ localStorage.setItem('mc.lbig',e.
 try{ $('#lplay').checked=localStorage.getItem('mc.lplay')!=='0'; }catch(e){ $('#lplay').checked=true; }
 $('#lplay').addEventListener('change',e=>{ try{ localStorage.setItem('mc.lplay',e.target.checked?'1':'0'); }catch(_){}
   watchPlay(); });
+/* ── Divisions: a saved Wall filter with a ranking of its own ──────────────────────────────────────────────────
+   Members are worked out here with Wall's own filter (wallIds), each time, so a division follows the library (a
+   performer group's new markers join it). Its rating comes only from battles fought inside it, starting from the
+   overall rating; nothing goes back to the overall rating. The champion kept with each battle gives the title
+   history (Lineage) and the title tier (title defenses: Bronze 1+, Silver 3+, Gold 5+, Diamond 10+). */
+S.divs=[]; S.psMem={};
+const TIERS=[[10,'d','Diamond'],[5,'g','Gold'],[3,'s','Silver'],[1,'b','Bronze']];
+const tierOf=n=>TIERS.find(([k])=>n>=k)||null;
+const DIVB='<svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 7l3 4.5l5 -4l-1.6 8h-11l-1.6 -8l5 4z" transform="translate(-1 1)"/><path d="M19 3v4M17 5h4"/></svg>';
+const CROWN='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 6l4 6l5 -4l-2 10h-14l-2 -10l5 4z"/></svg>';
+const mLabel=id=>{ const m=S.markers[id]; return m?`${m.t||m.p} · ${fmtTime(m.s)} · ${m.st||m.f||''}`:'(gone)'; };
+const dImg=id=>S.markers[id]?`<img loading="lazy" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">`:'';
+const dDate=t=>t?new Date(t*1000).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
+async function psMembers(id){ if(!id) return null; if(!S.psMem[id]){ try{ const j=await (await fetch('/api/perf/sets/members?id='+id)).json(); S.psMem[id]=new Set(j.members||[]); }catch(e){ return null; } } return S.psMem[id]; }
+function divSet(f, auto){   // the cluster in a division's filter now: an Auto cluster is found again by its markers
+  const lv=f.lset||''; if(!lv) return {inSet:null};
+  if(lv.startsWith('a:')){ const old=new Set(auto||[]); let best=null, bj=0;
+    for(const c of S.result?.clusters||[]){ if(c.label===-1) continue; const mem=c.members.map(String), n=mem.filter(x=>old.has(x)).length, jac=n/(old.size+mem.length-n||1); if(jac>bj){ bj=jac; best=c; } }
+    return best&&bj>=0.3?{inSet:new Set(best.members.map(String)), lset:'a:'+best.label}:{gone:true}; }
+  const cs=S.sets.find(x=>String(x.id)===lv); return cs?{inSet:new Set(cs.pos.map(String)), lset:lv}:{gone:true};
+}
+async function divMembers(b){
+  const f=b.filter||{}, st=divSet(f,b.auto); if(st.gone) return [];
+  return wallIds({pq:parseQuery(f.lq||''), show:f.lshow||'all', inSet:st.inSet, ps:await psMembers(f.lps), scope:f.scope||'all'});
+}
+async function renderDivs(){
+  if(currentView!=='div') return;
+  const [ok0,j0]=await postJSON('/api/bookmarks',{}); if(!ok0){ $('#divGrid').innerHTML=`<div class="empty">${escapeHtml(j0.error||'Restart the server after updating')}</div>`; return; }
+  S.bmAuto=Object.fromEntries((j0.bms||[]).map(b=>[b.id,b.auto]));
+  const members={}; for(const b of j0.bms||[]) members[b.id]=await divMembers(b);
+  const [ok,j]=await postJSON('/api/divisions',{members}); if(!ok) return;
+  S.divs=j.divs||[]; S.divMembers=members;
+  const open=MEM.get('divOpen'); if(open&&S.divs.some(d=>d.id===open)) return drawDiv(open);
+  drawDivs();
+}
+function drawDivs(){
+  $('#divOne').hidden=true; $('#divHome').hidden=false;
+  const bouts=S.divs.reduce((a,d)=>a+d.battles,0);
+  $('#divSum').textContent=S.divs.length?`${S.divs.length} division${S.divs.length>1?'s':''} · ${bouts} bouts`:'';
+  $('#divGrid').innerHTML=S.divs.map(d=>{ const t=d.battles?tierOf(d.defenses):null, mini=d.top.slice(1,5);
+    const label=!d.champ?'Empty':d.battles?(t?t[2]:'Champion'):'Top seed';
+    const line=!d.members?'No markers match now':!d.battles?`${d.members} markers · no bouts yet`:`${d.defenses} defense${d.defenses===1?'':'s'} · ${d.battles} bouts · ${d.members} markers`;
+    return `<div class="dcard" style="--dc:var(--dv${d.hue||0})"><button class="dopen" data-div="${d.id}"><div class="drw">
+      <span class="dchamp ${t?'tier-'+t[1]:''}">${d.champ?dImg(d.champ):''}<i class="dbadge ${t?'ink-'+t[1]:''}">${CROWN}${label}</i></span>
+      <span class="dmini">${mini.map((x,k)=>`<span>${dImg(x[0])}<i>#${k+2}</i></span>`).join('')}</span></div></button>
+      <div class="dfoot"><div><div class="dname"><span class="ddot"></span>${escapeHtml(d.name)}</div><div class="dline">${line}</div></div>
+      <button class="dbat" data-fight="${d.id}" ${d.members<2?'disabled':''}>${ic('swords')} Battle</button></div></div>`; }).join('')
+    +`<button class="dnew" id="divNew">${ic('plus')} New division<small>Wall → filter → ${DIVB}</small></button>`;
+  const hall=S.divs.flatMap(d=>d.lineage.filter(r=>r.defenses>0).map(r=>({...r,div:d.name}))).sort((a,b)=>b.defenses-a.defenses).slice(0,5);
+  $('#hallH').hidden=!hall.length;
+  $('#divHall').innerHTML=hall.map(r=>`<div class="dhall"><span class="th0">${dImg(r.id)}</span><span style="flex:1;min-width:0"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(mLabel(r.id))}</span><small class="muted">${escapeHtml(r.div)}${r.to?' · former':''}</small></span><span style="text-align:right"><b>${r.defenses}</b><small class="muted" style="display:block">defenses</small></span></div>`).join('');
+}
+function drawDiv(id, all){
+  const d=S.divs.find(x=>x.id===id); if(!d){ MEM.set('divOpen',''); return drawDivs(); }
+  MEM.set('divOpen',id); $('#divHome').hidden=true; const box=$('#divOne'); box.hidden=false;
+  const t=d.battles?tierOf(d.defenses):null, f=d.filter||{};
+  const chips=[f.lq&&`“${f.lq}”`, f.lset&&(f.lset.startsWith('a:')?'Auto cluster':(S.sets.find(x=>String(x.id)===f.lset)?.name||'Custom cluster')), f.lps&&(S.perfSets||[]).find(x=>String(x.id)===f.lps)?.name, f.lshow&&f.lshow!=='all'&&{rated:'Rated',unrated:'Unrated',po:'Performers edited'}[f.lshow]].filter(Boolean);
+  const rows=(all||d.top).slice(1);
+  box.innerHTML=`<div class="dtop"><button class="btn" id="divBack">← Divisions</button><span class="sp"></span><button class="btn" id="divRen">Rename</button><button class="btn" id="divWall">Edit filter</button><button class="btn" id="divDel">Delete</button></div>
+    <h2 class="dhead" style="--dc:var(--dv${d.hue||0});margin:4px 0 0;font-size:22px">${escapeHtml(d.name)}</h2>
+    <div class="dchips">${chips.map(c=>`<span>${escapeHtml(c)}</span>`).join('')}<small class="muted" style="align-self:center">${d.members} markers · live</small></div>
+    ${d.champ?`<div class="dheroc"><div class="dhero ${t?'tier-'+t[1]:''}" data-m="${d.champ}">${dImg(d.champ)}<i class="dbadge ${t?'ink-'+t[1]:''}">${CROWN}${!d.battles?'Top seed':'Champion'+(t?' · '+t[2]:'')}</i></div>
+      <div class="dherol"><div><div class="dname" style="margin:0">${escapeHtml(mLabel(d.champ))}</div><div class="dline">${d.battles?`${d.defenses} defense${d.defenses===1?'':'s'}${d.since?' · since '+dDate(d.since):''} · rating ${d.top[0][1]}`:'No bouts yet: the overall rating decides'}</div></div>
+      <button class="dbat" data-fight="${d.id}" ${d.members<2?'disabled':''}>${ic('swords')} Battle</button></div></div>`:'<div class="empty">No markers match this filter now.</div>'}
+    ${rows.length?`<div class="dvh"><h2>Contenders</h2></div>${rows.map((x,k)=>`<button class="drow" data-m="${x[0]}"><span class="rk">${k+2}</span><span class="im">${dImg(x[0])}</span><span class="tx">${escapeHtml(mLabel(x[0]))}<small>${x[2]} bout${x[2]===1?'':'s'}</small></span><span class="rt">${x[1]}</span></button>`).join('')}
+      ${!all&&d.members>d.top.length?`<button class="btn" id="divAll" style="display:block;margin:4px auto 16px">All ${d.members}</button>`:''}`:''}
+    ${d.lineage.length?`<div class="dvh"><h2>Lineage</h2></div><div class="dlin">${d.lineage.map(r=>{ const tt=tierOf(r.defenses); return `<div style="--dot:${tt?`var(--tier-${tt[1]})`:'var(--line)'}">${escapeHtml(mLabel(r.id))}<small>${r.to?`${dDate(r.from)} – ${dDate(r.to)}`:`Since ${dDate(r.from)}`} · ${r.defenses} defense${r.defenses===1?'':'s'}</small></div>`; }).join('')}</div>`:''}`;
+}
+async function divAll(id){ const [ok,j]=await postJSON('/api/bookmarks/rating',{id,ids:S.divMembers[id]||[]}); if(!ok) return;
+  const r=j.r||{}; drawDiv(id, Object.keys(r).sort((a,b)=>r[b][0]-r[a][0]).map(k=>[k,r[k][0],r[k][2]])); }
+async function divFight(id){ const ids=(S.divMembers[id]||[]).filter(x=>!S.markers[x]?.d); if(ids.length<2){ toast('Needs at least 2 markers'); return; }
+  const [ok,j]=await postJSON('/api/bookmarks/rating',{id,ids}); const r=ok?j.r||{}:{};
+  const fewest=Math.min(...ids.map(x=>r[x]?.[2]??0)), pick=ids.filter(x=>(r[x]?.[2]??0)===fewest);
+  try{ localStorage.setItem('mc.bm',JSON.stringify({bm:id,ids,t:Date.now()})); }catch(e){}
+  location.href=`/battle?bm=${encodeURIComponent(id)}&m=${encodeURIComponent(pick[Math.floor(Math.random()*pick.length)])}`; }
+async function divToWall(d){   // the division's filter on Wall (Wall shows the overall rating)
+  const f=d.filter||{}, st=divSet(f,(S.bmAuto||{})[d.id]); renderListSets();
+  S.listScene=null; $('#lq').value=f.lq||''; MEM.set('lq',f.lq||''); MEM.set('lq_scope',f.scope&&f.scope!=='all'?f.scope:''); fbtnSync();
+  $('#lshow').value=f.lshow||'all'; MEM.set('lshow',$('#lshow').value);
+  const lv=st.lset&&[...$('#lset').options].some(o=>o.value===st.lset)?st.lset:''; $('#lset').value=lv; MEM.set('lset',lv); $('#lset').classList.toggle('on',!!lv);
+  $('#lps').value=[...$('#lps').options].some(o=>o.value===f.lps)?f.lps:''; MEM.set('lps',$('#lps').value);
+  showView('list',true); await $('#lps').onchange({target:$('#lps')});
+  if(st.gone) toast('This division’s cluster is gone (re-clustered too differently)'); }
+document.addEventListener('click',async e=>{
+  const fb=e.target.closest('[data-fight]'); if(fb){ divFight(fb.dataset.fight); return; }
+  const c=e.target.closest('[data-div]'); if(c){ drawDiv(c.dataset.div); scrollTo(0,0); return; }
+  if(!e.target.closest('#v-div')) return;
+  const id=MEM.get('divOpen'), d=S.divs.find(x=>x.id===id);
+  if(e.target.closest('#divNew')){ showView('list',true); toast('Set the filter, then ＋ Division'); return; }
+  if(e.target.closest('#divBack')){ MEM.set('divOpen',''); drawDivs(); return; }
+  if(!d) return;
+  if(e.target.closest('#divAll')) return divAll(d.id);
+  if(e.target.closest('#divWall')){ S.editDiv={id:d.id,name:d.name,hue:d.hue||0}; return divToWall(d); }
+  if(e.target.closest('#divRen')){ const name=prompt('Rename the division (its battles and title history stay)',d.name); if(!name||name.trim()===d.name) return;
+    const [ok,j]=await postJSON('/api/bookmarks/rename',{id:d.id,name}); if(!ok){ toast(j.error||'Not renamed'); return; } d.name=j.bm.name; drawDiv(d.id); toast('Renamed'); return; }
+  if(e.target.closest('#divDel')){ if(!confirm(`Delete the division “${d.name}”? It leaves this tab; its battles are kept.`)) return;
+    const [ok]=await postJSON('/api/bookmarks/delete',{id:d.id}); if(ok){ MEM.set('divOpen',''); toast('Division deleted'); renderDivs(); } return; }
+});
+const wallFilterOn=()=>!!($('#lq').value.trim()||$('#lset').value||$('#lps').value||$('#lshow').value!=='all');
+function divbSync(){ const b=$('#lDiv'); if(!b) return; const on=wallFilterOn()&&!S.listScene; b.innerHTML=DIVB; b.disabled=!on; b.classList.toggle('on',on);
+  const ed=$('#ldivEdit'); ed.hidden=!S.editDiv;
+  if(S.editDiv){ ed.style.setProperty('--dc',`var(--dv${S.editDiv.hue})`);
+    ed.innerHTML=`<b><span class="ddot"></span>${escapeHtml(S.editDiv.name)}</b><button class="btn primary" id="divSaveF" ${on?'':'disabled'}>Save filter</button><button class="btn" id="divCancelF" aria-label="Stop editing">×</button>`; } }
+async function divSaveFilter(id, name){
+  const lset=$('#lset').value, ac=lset.startsWith('a:')?(S.result?.clusters||[]).find(c=>'a:'+c.label===lset):null;
+  return postJSON('/api/bookmarks/save',{...(id?{id}:{}),...(name?{name}:{}),filter:{lq:$('#lq').value.trim(),scope:fopt('lq','scope')||'all',lset,lps:$('#lps').value,lshow:$('#lshow').value},auto:ac?ac.members:null}); }
+$('#lDiv').onclick=async()=>{
+  if(S.editDiv) return $('#divSaveF').click();
+  let name=prompt('New division from these filters. Name:',''), ok, j;
+  while(name){ [ok,j]=await divSaveFilter(null,name.trim()); if(ok||!j.suggest) break; name=prompt(`“${name}” is taken. New division from these filters. Name:`,j.suggest); }
+  if(!name) return; if(!ok){ toast(j.error||'Not saved'); return; }
+  MEM.set('divOpen',j.bm.id); toast(`Division saved: ${j.bm.name}`); showView('div',true); };
+document.addEventListener('click',async e=>{
+  if(e.target.closest('#divCancelF')){ S.editDiv=null; divbSync(); return; }
+  if(e.target.closest('#divSaveF')&&S.editDiv){ const ed=S.editDiv; const [ok,j]=await divSaveFilter(ed.id);
+    if(!ok){ toast(j.error||'Not saved'); return; } S.editDiv=null; divbSync(); MEM.set('divOpen',ed.id); S.psMem={}; toast('Filter saved'); showView('div',true); } });
+addEventListener('pageshow',()=>{ if(currentView==='div') renderDivs(); });   // back from a division's battle: its new standings
 $('#lps').onchange=async e=>{ e.target.classList.toggle('on',!!e.target.value);
   if(e.target.value){ const r=await fetch('/api/perf/sets/members?id='+e.target.value); const j=await r.json(); S.listPs=new Set(j.members||[]); }
   else S.listPs=null;

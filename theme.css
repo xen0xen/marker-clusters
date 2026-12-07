@@ -18,6 +18,10 @@
   --panel:var(--card); --chip:var(--raised); --ink:var(--meta); --acc:var(--accent); --acc-ink:var(--on-accent);
   --off:var(--sub); --ok:var(--win); --hl:var(--mark);
   --radius:12px;
+  /* division title tiers (data, earned by title defenses: the one place colors other than the roles above may glow) */
+  --tier-b:#D7945C; --tier-s:#C0C4CC; --tier-g:#E6B94E; --tier-d:#A5DFDB;
+  /* each division's own color (assigned in turn when it is made) */
+  --dv0:#F08A7E; --dv1:#5CC8C0; --dv2:#B38BFF; --dv3:#6FB3F2; --dv4:#F27BB0; --dv5:#9BD46A; --dv6:#E8A65A; --dv7:#7FD4A8;
 }
 h1,h2,h3{color:var(--head)}
 

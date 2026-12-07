@@ -13,6 +13,7 @@ A separate UI for Stash (not a plugin), read-only by default. Made with AI assis
 - **Unlike any other**: Wall can list markers by how little else in your library looks like them, so rare shots
   (and the hidden finds among them) come to the top instead of being buried under many alike.
 - **Ratings per marker**, by hand or through head-to-head rating battles, and rankings within one kind of shot.
+- **Divisions**: save a Wall filter as a division with a ranking of its own from battles inside it, a champion, title defenses and a Hall of Fame.
 - **Scenes and performers**: scene details with every sprite frame, performer groups, face identification through Visage.
 - **Feedback**: 👍 / 👎 and comments on markers, scenes and performers, to come back to or clear out later.
 - **Gone** (optional, off by default): look back at what was deleted in Stash. The details of deleted scenes, markers

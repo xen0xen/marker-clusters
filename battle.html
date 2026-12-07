@@ -351,7 +351,11 @@ function endPlacement(){
   const B=mates.length?any(mates):free.length?any(free):null;
   S.king=A; S.ch=B; S.cluster11=!!(B&&shares(A,B)); S.random11=true;
 }
+// A Wall bookmark's battle (?bm=<id>): its members come from the Wall page (live filter), results go to the
+// bookmark's own rating and never to the overall one
+const BM=new URLSearchParams(location.search).get('bm');
 async function post(url,body){   // → the PC's new ratings for everyone (or null on failure)
+  if(BM) body={...body,bm:BM};
   try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     if(!r.ok) throw 0; return await r.json();
   }catch(e){ toast('Could not save: restart the server after updating?'); return null; }
@@ -366,10 +370,11 @@ function applyRatings(j){   // r: {id: [rating, sd, battles]}; markers not in it
 function syncLoss(j){ if(j&&j.L&&S.byId) for(const m of Object.values(S.byId)){ if(j.L[m.id]) m.L=j.L[m.id]; else delete m.L; } }
 function noteLoss(j){   // losses that count, for the main page (greyed-out duds, sorting by losses)
   syncLoss(j);
-  if(j&&j.L) try{ localStorage.setItem('mc.battleLoss',JSON.stringify(j.L)); }catch(e){}
+  if(j&&j.L&&!BM) try{ localStorage.setItem('mc.battleLoss',JSON.stringify(j.L)); }catch(e){}   // a bookmark's battles touch no losses
 }
 function syncPool(){ S.pool=Object.values(S.byId).filter(m=>m.r!=null); }
 function note(id,v){   // tells the main page (when it comes back) which ratings changed
+  if(BM){ try{ localStorage.setItem('mc.bmChanged',BM); }catch(e){} return; }   // a bookmark's rating, not the overall one
   try{ const k='mc.battleSaved', o=JSON.parse(localStorage.getItem(k)||'{}'); o[id]=v; localStorage.setItem(k,JSON.stringify(o)); }catch(e){}
 }
 let busy=false;
@@ -462,7 +467,8 @@ $('#rulesBtn').onclick=()=>{ const r=$('#rules'); r.hidden=!r.hidden; $('#rulesB
   const id=new URLSearchParams(location.search).get('m');
   const pf=new URLSearchParams(location.search).get('pf');   // a performer's battle: their markers first
   const mode=new URLSearchParams(location.search).get('mode');
-  const r=await fetch('/api/battle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pf,mode})});
+  let members=null; if(BM){ try{ const o=JSON.parse(localStorage.getItem('mc.bm')||'null'); if(o&&String(o.bm)===BM) members=o.ids; }catch(e){} }
+  const r=await fetch('/api/battle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,pf,mode,...(BM?{bm:BM,members}:{})})});
   const j=await r.json().catch(()=>({error:'Restart the server after updating'}));
   if(!r.ok){ $('#arena').innerHTML=`<div class="empty">${esc(j.error||'Could not load')}</div>`; return; }
   S.anchor=j.anchor; S.kind=j.preview_kind; S.tv=j.tv; S.rested=new Set(j.recent||[]); S.gsize=j.group_size||{}; S.met=j.met||{};
@@ -480,6 +486,7 @@ $('#rulesBtn').onclick=()=>{ const r=$('#rules'); r.hidden=!r.hidden; $('#rulesB
   { const rs=j.pool.map(m=>m.r).sort((a,b)=>a-b); S.mid=rs.length?rs[Math.floor(rs.length/2)]:50; }   // an unrated start meets the middle first
   syncPool();
   if(j.version&&j.version.running!==j.version.files) toast(`Restart the server: it still runs ${j.version.running}`);
+  if(j.bm){ $('#kind').textContent=`★ ${j.bm.name}`; $('#gist').textContent='· its own rating'; }
   nextChallenger();
 })();
 </script>

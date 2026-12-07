@@ -2261,7 +2261,151 @@ class App:
                 self.meta.pop(e["promote"], None)
         return e, self.battle_fit()
 
-    def battle_data(self, mid, pf=None, mode=None):
+    # Bookmarks (cache/bookmarks.json): a Wall filter saved under a name, with its own rating from battles fought
+    # inside it. Members are worked out by the Wall page each time (the filter is live); the server keeps the
+    # filter, the battles, and the members last sent (for the battle page). The overall rating is the starting
+    # point of a bookmark's rating; a bookmark's battles never reach the overall rating, losses or anything else.
+    def bm_store(self):
+        if not hasattr(self, "_bm"):
+            self._bm = read_json(self.cache.root / "bookmarks.json", {"bms": [], "log": {}})
+            self._bm.setdefault("bms", []); self._bm.setdefault("log", {})
+            self._bm_members = {}
+        return self._bm
+
+    def bm_save_store(self):
+        write_json(self.cache.root / "bookmarks.json", self._bm)
+
+    def bm_get(self, bid, deleted=False):
+        return next((b for b in self.bm_store()["bms"] if b["id"] == str(bid) and (deleted or not b.get("deleted"))), None)
+
+    def bm_list(self):
+        st = self.bm_store()
+        return [{**b, "battles": len(st["log"].get(b["id"], []))} for b in st["bms"] if not b.get("deleted")]
+
+    def bm_name_taken(self, name, bid=None):
+        """Another division (not deleted) already has this name (case and width ignored): a suggestion, else None"""
+        names = {norm_text(b["name"]) for b in self.bm_list() if b["id"] != str(bid or "")}
+        if norm_text(name) not in names:
+            return None
+        k = 2
+        while norm_text(f"{name} {k}") in names:
+            k += 1
+        return f"{name} {k}"
+
+    def bm_rename(self, bid, name):
+        b = self.bm_get(bid)
+        name = str(name or "").strip()[:60]
+        if not b or not name or self.bm_name_taken(name, bid):
+            return None
+        b["name"] = name   # the id stays, so its battles and title history stay with it
+        self.bm_save_store()
+        return b
+
+    def bm_save(self, name, flt, auto=None, bid=None):
+        """New bookmark (or bid: replace that one's filter). flt: the Wall controls; auto: the members of the Auto
+        cluster in the filter, so it can be found again after a re-cluster"""
+        st = self.bm_store()
+        name = str(name or "").strip()[:60] or "Bookmark"
+        keep = ("lset", "lps", "lshow", "lq", "scope")
+        flt = {k: str(flt.get(k) or "") for k in keep}
+        auto = [str(x) for x in (auto or [])][:20000] or None
+        b = self.bm_get(bid) if bid else None
+        if b:   # a new filter for the same division (its battles stay)
+            b.update(name=name, filter=flt, auto=auto)
+        else:
+            nid = max([int(x["id"]) for x in st["bms"]] or [0]) + 1
+            b = {"id": str(nid), "name": name, "filter": flt, "auto": auto, "hue": (nid - 1) % 8,   # its own color (the page's palette)
+                 "created": time.strftime("%Y-%m-%d %H:%M")}
+            st["bms"].append(b)
+        self.bm_save_store()
+        return b
+
+    def bm_delete(self, bid):
+        """Gone from the list; its battles are kept (each is a choice made in that context, for later analysis)"""
+        b = self.bm_get(bid)
+        if b:
+            b["deleted"] = time.strftime("%Y-%m-%d %H:%M")
+            self._bm_members.pop(str(bid), None)
+            self.bm_save_store()
+
+    def bm_members(self, bid, ids=None):
+        """The members as the Wall page last worked them out (ids given: remember them). Without any: everyone
+        who has fought in the bookmark"""
+        bid = str(bid)
+        self.bm_store()
+        if ids is not None:
+            alive = {m["id"] for m in self.markers if not m.get("deleted")}
+            self._bm_members[bid] = [str(x) for x in ids if str(x) in alive]
+        got = self._bm_members.get(bid)
+        if got is None:
+            got = sorted({x for e in self.bm_store()["log"].get(bid, []) for x in (e["a"], e["b"])})
+        return got
+
+    def bm_fit(self, bid, ids=None):
+        """The bookmark's rating of its members: Bradley-Terry on its own battles, starting from the overall rating
+        (unrated ones from the middle). Returns {id: (rating, strength, sd, battles)}"""
+        import ranking
+        ids = self.bm_members(bid, ids)
+        log = self.bm_store()["log"].get(str(bid), [])
+        return ranking.fit(ids, {k: self.meta.get(k, {}).get("rating") for k in ids},
+                           [(e["a"], e["b"], e["w"]) for e in log])
+
+    def bm_result(self, bid, a, b, w):
+        log = self.bm_store()["log"].setdefault(str(bid), [])
+        e = {"t": round(time.time()), "a": str(a), "b": str(b), "w": float(w)}
+        log.append(e)
+        del log[:-20000]
+        res = self.bm_fit(bid)
+        e["champ"] = self.bm_top(res)   # the title holder right after this battle, kept as it was (the title history)
+        self.bm_save_store()
+        return res
+
+    @staticmethod
+    def bm_top(res):
+        return max(res, key=lambda k: (res[k][0], res[k][1])) if res else None
+
+    def bm_reigns(self, bid):
+        """The title history from the champion kept with each battle: [{id, from, to, defenses}], oldest first.
+        A defense: a battle the champion fought and was still champion after it."""
+        out = []
+        for e in self.bm_store()["log"].get(str(bid), []):
+            c = e.get("champ")
+            if not c:
+                continue
+            if not out or out[-1]["id"] != c:
+                if out:
+                    out[-1]["to"] = e["t"]
+                out.append({"id": c, "from": e["t"], "to": None, "defenses": 0})
+            elif c in (e["a"], e["b"]):
+                out[-1]["defenses"] += 1
+        return out
+
+    def bm_summary(self, members):
+        """Divisions tab: per division, its top five by its own rating, the champion's reign and the title history.
+        members: {division id: [marker ids as the page worked them out]}"""
+        out = []
+        for b in self.bm_list():
+            ids = members.get(b["id"]) if isinstance(members, dict) else None
+            res = self.bm_fit(b["id"], ids if isinstance(ids, list) else None)
+            top = sorted(res, key=lambda k: (-res[k][0], -res[k][1]))
+            reigns = self.bm_reigns(b["id"])
+            cur = top[0] if top else None
+            reign = reigns[-1] if reigns and reigns[-1]["id"] == cur and reigns[-1]["to"] is None else None
+            out.append({"id": b["id"], "name": b["name"], "filter": b["filter"], "members": len(res), "battles": b["battles"],
+                        "hue": b.get("hue", (int(b["id"]) - 1) % 8),
+                        "top": [[k, res[k][0], res[k][3]] for k in top[:10]],
+                        "champ": cur, "defenses": reign["defenses"] if reign else 0, "since": reign["from"] if reign else None,
+                        "lineage": reigns[::-1][:30]})
+        return out
+
+    def bm_undo(self, bid):
+        log = self.bm_store()["log"].get(str(bid), [])
+        e = log.pop() if log else None
+        if e:
+            self.bm_save_store()
+        return e, self.bm_fit(bid)
+
+    def battle_data(self, mid, pf=None, mode=None, bm=None):
         """The marker to place and every rated marker it can be compared with (ratings are Marker Clusters' own).
         pf: a performer's battle instead: its markers (rated or not) go first, starting from one of them at random"""
         if pf:
@@ -2292,7 +2436,17 @@ class App:
                      and m["id"] not in hid and m["id"] not in self.blank and self.meta.get(m["id"], {}).get("rating") is None]
             mates.sort(key=lambda m: m["seconds"])
             return 200, {"mates": [{**ui(m), "g": []} for m in mates]}
-        fitted = self.battle_fit(save=False)
+        if bm:
+            fitted = self.bm_fit(bm)
+            if mid not in fitted:
+                return 404, {"error": "That marker is not in this bookmark (any more)."}
+            ui0 = ui
+            def ui(m):   # the bookmark's rating in place of the overall one; losses are the overall rating's, not shown
+                d = ui0(m); d.pop("L", None)
+                if m["id"] in fitted: d["r"] = fitted[m["id"]][0]
+                return d
+        else:
+            fitted = self.battle_fit(save=False)
         # groups for preferring similar opponents: the Auto cluster ("a<label>", not Unclustered) and Custom clusters ("c<id>")
         groups = {}
         for c in (self.result or {}).get("clusters", []):
@@ -2308,11 +2462,12 @@ class App:
                 size[g] = size.get(g, 0) + 1
         pool = [{**ui(m), "sd": round(fitted[m["id"]][2], 3), "n": fitted[m["id"]][3], "g": groups.get(m["id"], [])}
                 for m in self.markers if m["id"] != mid and m["id"] in fitted]
+        blog = self.bm_store()["log"].get(str(bm), []) if bm else self.battle_log()["log"]
         met = {}   # how often each pair has met (all time), so a small group doesn't bring the same opponents back again and again
-        for e in self.battle_log()["log"]:
+        for e in blog:
             k = ":".join(sorted([e["a"], e["b"]])); met[k] = met.get(k, 0) + 1
         now = time.time()
-        recent = sorted({":".join(sorted([e["a"], e["b"]])) for e in self.battle_log()["log"] if now - e.get("t", 0) < PAIR_REST})
+        recent = sorted({":".join(sorted([e["a"], e["b"]])) for e in blog if now - e.get("t", 0) < PAIR_REST})
         hid = self.hidden()
         sc = str(byid[mid]["scene_id"])
         same = (lambda m: any(str(x.get("id")) == str(pf) for x in self.eff_perfs(m))) if pf else (lambda m: str(m["scene_id"]) == sc)
@@ -2336,6 +2491,7 @@ class App:
         return 200, {"anchor": {**ui(byid[mid]), "g": groups.get(mid, [])}, "pool": pool,
                      "tagnames": names, "ignored": sorted(ign), "allow_write": self.allow_write, "scene": scene, "unrated": unrated, "group_size": size, "met": met, "preview_kind": self.preview_kind, "tv": self.thumb_ver(),
                      "recent": recent, "pair_rest_h": PAIR_REST / 3600,
+                     **({"bm": {"id": str(bm), "name": (self.bm_get(bm) or {}).get("name", "")}} if bm else {}),
                      "version": {"running": VERSION, "files": disk_version()}}
 
     def ui_marker_meta(self, m):
@@ -4010,8 +4166,51 @@ def make_handler(app: App):
                 log("Page crash note: " + line[20:300])
                 return self.json(200, {"ok": True})
             if path == "/api/battle":   # rating battles: one marker against rated ones
+                bm = str(data.get("bm") or "") or None
+                if bm:
+                    if not app.bm_get(bm):
+                        return self.json(404, {"error": "That bookmark is gone."})
+                    if isinstance(data.get("members"), list):
+                        app.bm_members(bm, data["members"])
                 return self.json(*app.battle_data(str(data.get("id") or ""), str(data.get("pf") or "") or None,
-                                                  str(data.get("mode") or "") or None))
+                                                  str(data.get("mode") or "") or None, bm))
+            if path in ("/api/battle/result", "/api/battle/undo") and data.get("bm"):   # inside a bookmark: its own rating only
+                bm = str(data["bm"])
+                if path == "/api/battle/result":
+                    if not data.get("a") or not data.get("b") or data.get("w") not in (0, 0.5, 1):
+                        return self.json(400, {"error": "bad result"})
+                    res, undone = app.bm_result(bm, data["a"], data["b"], data["w"]), None
+                else:
+                    undone, res = app.bm_undo(bm)
+                return self.json(200, {"ok": True, "undone": undone, "L": {}, "tq": app.tagq_state(),
+                                       "r": {k: [v[0], round(v[2], 3), v[3]] for k, v in res.items()}})
+            if path == "/api/bookmarks":   # Wall bookmarks: list / save / delete; rating = the bookmark's rating of ids
+                return self.json(200, {"bms": app.bm_list()})
+            if path == "/api/divisions":   # the Divisions tab: {members: {id: [ids]}}
+                return self.json(200, {"divs": app.bm_summary(data.get("members") or {})})
+            if path in ("/api/bookmarks/save", "/api/bookmarks/delete", "/api/bookmarks/rating", "/api/bookmarks/rename"):
+                if path in ("/api/bookmarks/rename", "/api/bookmarks/save") and data.get("name"):
+                    sug = app.bm_name_taken(str(data["name"]).strip()[:60], data.get("id"))
+                    if sug:
+                        return self.json(409, {"error": "Another division has that name", "suggest": sug})
+                if path == "/api/bookmarks/rename":
+                    b = app.bm_rename(data.get("id"), data.get("name"))
+                    return self.json(200 if b else 400, {"bm": b} if b else {"error": "Not renamed"})
+                if path == "/api/bookmarks/save" and data.get("id") and not data.get("name"):   # a new filter for a division
+                    b0 = app.bm_get(data["id"])
+                    if not b0:
+                        return self.json(404, {"error": "That division is gone."})
+                    data["name"] = b0["name"]
+                if path == "/api/bookmarks/save":
+                    b = app.bm_save(data.get("name"), data.get("filter") or {}, data.get("auto"), data.get("id"))
+                    return self.json(200, {"bm": b, "bms": app.bm_list()})
+                if path == "/api/bookmarks/delete":
+                    app.bm_delete(data.get("id"))
+                    return self.json(200, {"bms": app.bm_list()})
+                if not app.bm_get(data.get("id")):
+                    return self.json(404, {"error": "That bookmark is gone."})
+                res = app.bm_fit(data.get("id"), data.get("ids") if isinstance(data.get("ids"), list) else None)
+                return self.json(200, {"r": {k: [v[0], round(v[2], 3), v[3]] for k, v in res.items()}})
             if path in ("/api/battle/result", "/api/battle/undo"):   # one pick (or taking the last one back): all ratings again
                 if path == "/api/battle/result":
                     if not data.get("a") or not data.get("b") or data.get("w") not in (0, 0.5, 1):
