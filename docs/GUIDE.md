@@ -62,7 +62,7 @@ The address and key are kept in `cache/connection.json`. Installs from before 1.
 1. Double-click **serve.bat** (or start it from Stash, section 4). The window shows:
    ```
    Open on this PC:  http://127.0.0.1:8766
-   Open on iPhone:   http://192.168.x.x:8766
+   Open on phone:    http://192.168.x.x:8766
    ```
 2. On the first run, Windows may show a security alert. Tick **Private networks** and press "Allow access".
 3. Open the phone address in the browser. With Tailscale, use the PC's Tailscale name or IP instead. Adding it to the Home Screen is handy.

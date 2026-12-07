@@ -139,6 +139,7 @@ async function load(){
   for(const sc of S.scenes) sc._q=[sc.title,sc.studio,sc.file,...sc.performers].join(' ').normalize('NFKC').toLowerCase();
   document.querySelectorAll('.play').forEach(e=>e.style.display=S.hasPlay?'':'none');  // hide play-count items on older Stash
   const done=Object.values(S.status).filter(x=>x==='done').length;
+  if(!done&&!S.firstN){ S.firstN=1; $('#n').value=20; }   // nothing vectorized yet: a short first batch shows the speed (README says the same)
   $('#stat').textContent = S.scenes.length
     ? `${S.scenes.length} scenes · ${done} vectorized · model ${j.model} · list fetched ${j.fetched||'-'}`
     : 'No scene list yet. Tap Update.';

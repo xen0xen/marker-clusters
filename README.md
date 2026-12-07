@@ -4,6 +4,8 @@ Narrow a big [Stash](https://github.com/stashapp/stash) library down before you 
 scene markers by what is actually on screen, finds similar moments in videos that have no markers yet, and plays from the
 right second. It runs on your Windows PC or Mac, next to Stash, and is made to be used from a phone browser.
 
+A separate UI for Stash (not a plugin), read-only by default. Made with AI assistance (Claude); tested by hand.
+
 ## What it does
 
 - **Groups markers by look** (CLIP image vectors in a space tuned on hand-sorted examples, optionally mixed with tags), plus your own groups built from examples.

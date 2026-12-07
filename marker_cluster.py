@@ -312,8 +312,16 @@ class Embedder:
                 device = "cpu"
         self.device = device
         log(f"[CLIP] loading {model} / {pretrained} (device={device})…")
-        self.model, _, self.preprocess = open_clip.create_model_and_transforms(
-            model, pretrained=pretrained, device=device)
+        try:
+            self.model, _, self.preprocess = open_clip.create_model_and_transforms(
+                model, pretrained=pretrained, device=device)
+        except RuntimeError as e:
+            if "download" not in str(e).lower():
+                raise
+            # the first run downloads the weights from huggingface.co: say so plainly, before the traceback
+            log("[ERROR] Could not download the image model. Check the internet connection, and that a firewall, proxy or"
+                " security software lets this PC reach huggingface.co.")
+            raise
         self.model.eval()
 
     def embed(self, images, timing=None):
@@ -1154,7 +1162,8 @@ class FetchJob:
         self.ended = time.strftime("%H:%M:%S")
 
     def status(self):
-        return {"running": self.running(), "lines": self.lines[-14:], "progress": self.progress,
+        err = next((l.split("[ERROR]", 1)[1].strip() for l in reversed(self.lines) if "[ERROR]" in l), None)
+        return {"running": self.running(), "lines": self.lines[-14:], "progress": self.progress, "error": err,
                 "code": self.code, "started": self.started, "ended": self.ended, "opts": self.opts}
 
 
@@ -3695,7 +3704,7 @@ def make_handler(app: App):
                         N, NF = app.member_vectors(neg, flip)
                     idx = app.sprite_idx()
                     if not len(idx.V):
-                        return self.json(400, {"error": "No sprite vectors for this image model yet. Vectorize some scenes on the Sprites page."})
+                        return self.json(400, {"error": "No sprite vectors for this image model yet. Vectorize some scenes first: ☰ → Sprite search prep."})
                     # Look: words matched against the pictures (CLIP text tower). "a -b -c": b and c are pushed away.
                     look = " ".join(str(data.get("look") or "").split())[:300]
                     LV = None
@@ -4413,7 +4422,7 @@ def cmd_serve(args):
             time.sleep(2)
     log(f"Open on this PC:  http://127.0.0.1:{args.port}")
     if ip:
-        log(f"Open on iPhone:   http://{ip}:{args.port}   (same network / Tailscale, in Safari)")
+        log(f"Open on phone:    http://{ip}:{args.port}   (same network or Tailscale, in the phone browser)")
     log("Press Ctrl+C in this window to stop")
     try:
         srv.serve_forever()

@@ -769,6 +769,10 @@ async function runCluster(){
     const r=await fetch('/api/cluster',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ignored:[...S.ignored],params:S.params})});
     const j=await r.json();
+    if(r.status===409){   // started from another page or device (e.g. the first open): wait for its result
+      for(let i=0;i<120&&!S.result;i++){ await new Promise(ok=>setTimeout(ok,5000)); try{ await load(); }catch(_){} }
+      if(S.result){ renderAll(); return; }
+    }
     if(!r.ok) throw new Error(j.error||r.status);
     if(j.reloaded){ await load(); }   // show new markers after a fetch
     S.result=j; S.dirty=false; S.expanded.clear();

@@ -117,7 +117,8 @@ function drawFetch(f){
   const lg=$('#log'); if(f.lines&&f.lines.length){ lg.style.display='block'; lg.textContent=f.lines.join('\n'); lg.scrollTop=lg.scrollHeight; }
   if(run) msg($('#m2'),pr?`Importing: ${pr[0].toLocaleString()} / ${pr[1].toLocaleString()} markers`:'Starting… (the first run downloads the image model)');
   else if(f.code===0){ msg($('#m2'),'Import finished. Opening Marker Clusters…','good'); $('#ok2').textContent='done'; waitFull(); }
-  else if(f.code!=null) msg($('#m2'),'Import stopped'+(f.code?` (code ${f.code}). See the lines above; Import markers continues where it stopped.`:'.'),'bad');
+  else if(f.code!=null){   // a plain [ERROR] line from the import (f.error), if any, says more than a traceback
+    msg($('#m2'),f.code?(f.error?f.error+' ':`Import stopped (code ${f.code}). The log below says why. `)+'Import markers continues where it stopped.':'Import stopped.','bad'); }
   if(run&&!polling) poll();
 }
 async function poll(){ polling=true;

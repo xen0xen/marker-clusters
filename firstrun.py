@@ -175,11 +175,16 @@ def write_location(port):
 # ───────────── setup server (before the first import) ─────────────
 
 def needs_setup(cache_dir):
+    """True until an import has made image vectors. The marker list is written before the image model loads, so a
+    first import that stopped there (model download blocked, closed window) still leads back to the setup page."""
     p = Path(cache_dir) / "markers.json"
     try:
-        return not p.exists() or not json.loads(p.read_text(encoding="utf-8"))
+        if not p.exists() or not json.loads(p.read_text(encoding="utf-8")):
+            return True
     except Exception:
         return True
+    root = Path(cache_dir)
+    return not ((root / "embeddings.npz").exists() or any((root / "models").glob("*/embeddings.npz")))
 
 
 def state(args, job):
