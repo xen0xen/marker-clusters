@@ -149,13 +149,16 @@ def text_filter(q: str):
     return lambda hay: all(t in hay for t in inc) and not any(t in hay for t in exc)
 
 
-def marker_hay(m, perfs=None, scope="all", sinfo=None):
+def marker_hay(m, perfs=None, scope="all", sinfo=None, aliases=None):
     """The text a filter box searches. scope (the filter box's option): all, mtag (marker tags), stag (scene tags),
-    scene (scene title, file, studio, code), perf (performers). sinfo: (studio, code) of the scene, when known"""
+    scene (scene title, file, studio, code), perf (performers). sinfo: (studio, code) of the scene, when known.
+    aliases: {performer name: [aliases]}, so a performer is found by an alias too (as in the pages' filter boxes)"""
     mt = [m.get("primary_tag")] + [x["name"] for x in m.get("tags") or []]
     st = [x["name"] for x in m.get("scene_tags") or []]
     sc = [m.get("scene_title"), os.path.basename(m.get("path") or "")] + list(sinfo or ())
     pf = [x["name"] for x in (m.get("performers") or [] if perfs is None else perfs)]
+    if aliases:
+        pf += [a for n in pf for a in aliases.get(n) or ()]
     parts = {"mtag": mt, "stag": st, "scene": sc, "perf": pf}.get(scope) or [m.get("title")] + sc + mt + st + pf
     return norm_text(" ".join(p for p in parts if p))
 
@@ -3749,10 +3752,12 @@ def make_handler(app: App):
                     if scenes:   # scenes deleted in Stash (gone from the scene list): their vectors stay on disk, but not in results
                         exclude |= {sid for sid in idx.scene_ids if sid not in scenes}
                     fl = text_filter(data.get("filter", ""))
-                    if fl:   # filter by performer, title, studio, file name, then take the top
+                    if fl:   # filter by performer (and their aliases), title, studio, file name, then take the top
+                        pal = app.perf_aliases()
                         exclude |= {sid for sid in idx.scene_ids
                                     if not fl(norm_text(" ".join([scenes.get(sid, {}).get("title", ""), scenes.get(sid, {}).get("studio", ""),
-                                                                   scenes.get(sid, {}).get("file", "")] + scenes.get(sid, {}).get("performers", []))))}
+                                                                   scenes.get(sid, {}).get("file", "")] + [a for n in scenes.get(sid, {}).get("performers", [])
+                                                                                                         for a in [n, *(pal.get(n) or ())]])))}
                     ps = app.perf_set_members(data.get("perf_set"))
                     if ps is not None:   # performer set: only scenes with any member
                         import performers as pf
@@ -4125,12 +4130,13 @@ def make_handler(app: App):
                 ps = app.perf_set_members(data.get("perf_set"))
                 scope = str(data.get("scope") or "all")
                 sinfo = app.scene_info() if fl else {}
+                pal = app.perf_aliases() if fl else {}
                 hid = app.hidden()
                 ratings = {k: v["rating"] for k, v in app.meta.items()
                            if v.get("rating") is not None and k in by_id and not by_id[k].get("deleted") and k not in hid}
                 perfs_of = lambda mid: [str(x.get("id")) for x in app.eff_perfs(by_id[mid])] if mid in by_id else []
                 cands = [m["id"] for m in app.markers if not m.get("deleted") and m["id"] not in hid and m["id"] not in ratings
-                         and (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])))))
+                         and (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])), pal)))
                          and (ps is None or any(x["id"] in ps for x in app.eff_perfs(m)))]
                 names = {m["id"]: (m.get("title") or m.get("primary_tag") or "") for m in app.markers}
                 try:
@@ -4185,11 +4191,12 @@ def make_handler(app: App):
                     allowed = None
                     scope = str(data.get("scope") or "all")
                     sinfo = app.scene_info() if fl else {}
+                    pal = app.perf_aliases() if fl else {}
                     rated_only = bool(data.get("rated_only"))
                     unrated_only = bool(data.get("unrated_only"))
                     if fl or ps is not None or rated_only or unrated_only:   # text filter AND performer set AND rated / unrated only
                         allowed = {m["id"] for m in app.markers
-                                   if (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])))))
+                                   if (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])), pal)))
                                    and (ps is None or any(x["id"] in ps for x in app.eff_perfs(m)))
                                    and (not rated_only or app.meta.get(m["id"], {}).get("rating") is not None)
                                    and (not unrated_only or app.meta.get(m["id"], {}).get("rating") is None)}

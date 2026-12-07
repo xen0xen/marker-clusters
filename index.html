@@ -650,16 +650,15 @@ function parseQuery(q){
 function matches(hay, pq){
   return pq.inc.every(t=>hay.includes(t)) && !pq.exc.some(t=>hay.includes(t));
 }
+const COLL=new Intl.Collator();   // one collator for sorting by name (much faster than localeCompare per comparison)
 function hl(text, pq){
-  const esc = escapeHtml(text);
-  if(!pq || !pq.inc.length) return esc;
-  // NFKC can change string length, so highlight only on a plain match
-  let out = esc;
-  for(const t of pq.inc){
-    const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'ig');
-    out = out.replace(re, m=>`<mark>${m}</mark>`);
-  }
-  return out;
+  if(!pq || !pq.inc.length) return escapeHtml(text);
+  // Matched on the raw text, then escaped piece by piece: a term never lands inside an entity (&amp;) or another <mark>.
+  // NFKC can change string length, so highlight only on a plain (case-insensitive) match
+  const re=new RegExp([...pq.inc].sort((a,b)=>b.length-a.length).map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'ig');
+  let out='', i=0; const s=String(text);
+  for(const m of s.matchAll(re)){ if(!m[0]) continue; out+=escapeHtml(s.slice(i,m.index))+`<mark>${escapeHtml(m[0])}</mark>`; i=m.index+m[0].length; }
+  return out+escapeHtml(s.slice(i));
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fmtTime(s){s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
@@ -823,13 +822,13 @@ function renderClusters(){
   const psSel=$('#cps').value, psIds=psSel?S.perfSetMembers:null;
   if(!S.result){ box.innerHTML='<div class="empty">Not clustered yet</div>'; return; }
   const rf=+fopt('cq','rated')||0;   // 1 rated only, 2 unrated only
-  const active = pq.inc.length || pq.exc.length || !!psIds || !!rf;
+  const active = pq.inc.length || pq.exc.length || !!psIds || !!rf, csc=fopt('cq','scope')||'all';
   const html=[];
   let shown=0;
   S.result.clusters.forEach((c,i)=>{
     let mem=c.members.filter(id=>S.markers[id]&&!S.hidden.has(id)&&(!rf||(rf===1)===(S.markers[id].r!=null)));
     if(active){
-      mem = mem.filter(id=>matches(hayOf(S.markers[id],'cq'),pq) && (!psIds || (S.markers[id].pi||[]).some(x=>psIds.has(x))));
+      mem = mem.filter(id=>matches(hayIn(S.markers[id],csc),pq) && (!psIds || (S.markers[id].pi||[]).some(x=>psIds.has(x))));
       if(!mem.length) return;
     }
     shown++;
@@ -868,7 +867,7 @@ function mhay(m){
 const SCOPES=[['all','All'],['mtag','Marker tags'],['stag','Scene tags'],['scene','Scene: title, file, studio, code'],['perf','Performers']];
 const SCOPE_SHORT={mtag:'M.tags',stag:'S.tags',scene:'Scene',perf:'Perf.'};
 const fopt=(id,k)=>MEM.get(id+'_'+k);
-const hayOf=(m,id)=>{ const sc=fopt(id,'scope')||'all'; return (m._hs&&m._hs[sc])??m._hay; };
+const hayIn=(m,sc)=>(m._hs&&m._hs[sc])??m._hay;   // sc: the box's scope, read once per render (fopt parses the saved settings)
 function fbtnSync(){
   for(const id of ['cq','exq','lq']){ const b=document.querySelector(`[data-clear="${id}"]`); if(!b) continue;
     const sc=fopt(id,'scope'), rv=id!=='lq'?+fopt(id,'rated')||0:0, rated=!!rv;
@@ -1452,13 +1451,13 @@ function renderList(keep){
   const pq=parseQuery(sc?'':$('#lq').value), sort=$('#lsort').value, show=sc?'all':$('#lshow').value;
   const lv=$('#lset').value, ac=!sc&&lv.startsWith('a:')?(S.result?.clusters||[]).find(c=>'a:'+c.label===lv):null;
   const cs=sc||ac?null:S.sets.find(x=>String(x.id)===lv), inSet=cs?new Set(cs.pos.map(String)):ac?new Set(ac.members.map(String)):null;
-  const ps=!sc&&$('#lps').value?S.listPs:null;
+  const ps=!sc&&$('#lps').value?S.listPs:null, lsc=fopt('lq','scope')||'all';
   let ids=Object.keys(S.markers).filter(id=>{ const m=S.markers[id];
     if(S.hidden.has(id)) return false;   // Hidden: shown only in Custom → Hidden
     if(sc&&String(m.sc)!==sc) return false;
     if(show==='rated'&&m.r==null) return false; if(show==='unrated'&&m.r!=null) return false; if(show==='po'&&!m.po) return false;
     if(inSet&&!inSet.has(id)) return false;
-    if(pq.inc.length+pq.exc.length&&!matches(hayOf(m,'lq'),pq)) return false;
+    if(pq.inc.length+pq.exc.length&&!matches(hayIn(m,lsc),pq)) return false;
     if(ps&&!(m.pi||[]).some(x=>ps.has(x))) return false;
     return true; });
   if(sort==='uniq'&&!S.uniq){   // scores come from the server once (a second or two), then the list is drawn again
@@ -1470,7 +1469,7 @@ function renderList(keep){
   const M=S.markers, rv=id=>M[id].r, uq=id=>S.uniq?.[id];
   const cmp={'r-':(a,b)=>(rv(b)??-1)-(rv(a)??-1)||(+b)-(+a), 'r+':(a,b)=>(rv(a)??101)-(rv(b)??101)||(+b)-(+a),
     'new':(a,b)=>(+b)-(+a), 'old':(a,b)=>(+a)-(+b),
-    'scene':(a,b)=>(M[a].st||M[a].f).localeCompare(M[b].st||M[b].f)||M[a].s-M[b].s, 'time':(a,b)=>M[a].s-M[b].s,
+    'scene':(a,b)=>COLL.compare(M[a].st||M[a].f,M[b].st||M[b].f)||M[a].s-M[b].s, 'time':(a,b)=>M[a].s-M[b].s,
     'loss':(a,b)=>(M[b].L||0)-(M[a].L||0)||(rv(a)??101)-(rv(b)??101)||(+b)-(+a),
     'uniq':(a,b)=>(uq(b)??-9)-(uq(a)??-9)||(+b)-(+a)}[sort];
   ids.sort(cmp);
