@@ -2143,7 +2143,7 @@ let UPD=null;
 async function updCheck(force){
   $('#updTxt').textContent='Checking…'; $('#updGo').hidden=true; $('#updNotes').hidden=true;
   try{ const r=await fetch('/api/update/check'+(force?'?force=1':''),{cache:'no-store'}); const j=await r.json(); if(!r.ok) throw new Error(j.error);
-    UPD=j; if('auto' in j) $('#updAuto').checked=!!j.auto; try{ sessionStorage.setItem('mc.upd',JSON.stringify({latest:j.latest,newer:j.newer,current:j.current,auto:j.auto})); }catch(_){}
+    UPD=j; if('auto' in j) $('#updAuto').checked=!!j.auto; if(window.mcNavUpdate) mcNavUpdate({latest:j.latest,newer:j.newer,current:j.current,auto:j.auto});
     const cur=`This copy: ${j.current}${j.test_build?' (a test build)':''}.`;
     if(j.newer){ $('#updTxt').textContent=`${cur} ${j.latest} is available.`+(j.asset?'':' (no update file for this system yet)'); $('#updGo').hidden=!j.asset; $('#updGo').textContent=`Update to ${j.latest}`; }
     else $('#updTxt').textContent=`${cur} Up to date (newest release: ${j.latest}).`;

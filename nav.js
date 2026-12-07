@@ -25,7 +25,7 @@
       el.classList.add('navm');
       const nu=upd&&upd.newer;
       el.innerHTML=`<button class="navbtn" aria-label="Go to${nu?' (an update is available)':''}" aria-haspopup="true" aria-expanded="false" title="Go to another page">${sv('<path d="M4 6h16M4 12h16M4 18h16"/>')}${nu?'<span class="navdot"></span>':''}</button>
-        <div class="navpop" hidden>${nu?`<a href="${UPDURL}" class="upd">${sv('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>')}<span>Update to ${upd.latest}</span></a><div class="navdiv"></div>`:''}${(goneOn?[...PAGES,GONE]:PAGES).map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
+        <div class="navpop" hidden>${nu?`<a href="${UPDURL}" class="navupd">${sv('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>')}<span>Update to ${upd.latest}</span></a><div class="navdiv"></div>`:''}${(goneOn?[...PAGES,GONE]:PAGES).map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
           <div class="navdiv"></div>${TOOLS.map(([u,n])=>`<a href="${u}" class="tool ${u===here?'cur':''}"><span>${n}</span></a>`).join('')}</div>`;
       const b=el.querySelector('.navbtn'), pop=el.querySelector('.navpop');
       b.addEventListener('click',e=>{ e.stopPropagation(); pop.hidden=!pop.hidden; b.setAttribute('aria-expanded',String(!pop.hidden)); });
@@ -45,6 +45,8 @@
   }
   function remount(){ document.querySelectorAll('[data-navmenu]').forEach(el=>{ el.dataset.done=''; }); mount(); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>{ mount(); bar(); }); else { mount(); bar(); }
+  // the Updates box in Settings tells the menu right away what its own check found
+  window.mcNavUpdate=o=>{ if(!o) return; upd=o; try{ sessionStorage.setItem('mc.upd',JSON.stringify(o)); }catch(e){} remount(); };
   fetch('/api/update/flag',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{ if(!o) return;
     const was=JSON.stringify(upd); upd=o; try{ sessionStorage.setItem('mc.upd',JSON.stringify(o)); }catch(e){}
     if(JSON.stringify(o)!==was){ remount(); bar(); } }).catch(()=>{});
