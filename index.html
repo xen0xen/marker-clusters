@@ -601,7 +601,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <label style="font-weight:600">Updates</label>
       <p class="muted" id="updTxt" style="margin:6px 0 0"></p>
       <label class="muted" style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-weight:400"><input type="checkbox" id="updAuto"> Check by itself once a day</label>
-      <div class="tools" style="margin:8px 0 0"><button class="btn" id="updCheck">Check for updates</button><button class="btn pri" id="updGo" hidden>Update</button><a class="muted" id="updNotes" target="_blank" rel="noopener" hidden>What's new</a></div>
+      <div class="tools" style="margin:8px 0 0"><button class="btn" id="updCheck">Check for updates</button><button class="btn pri" id="updGo" style="position:relative" hidden>Update</button><a class="muted" id="updNotes" target="_blank" rel="noopener" hidden>What's new</a></div>
       <p class="muted" style="margin:8px 0 0;font-size:12px">Updates come from the releases on GitHub. Your settings, cache and tools stay as they are; the old program files are kept in backups/. The Stash plugin updates in Stash: Settings → Plugins → Available Plugins → Add Source, with the address <span style="user-select:all;word-break:break-all">https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml</span>.</p>
     </div>
   </section>
@@ -2145,7 +2145,7 @@ async function updCheck(force){
   try{ const r=await fetch('/api/update/check'+(force?'?force=1':''),{cache:'no-store'}); const j=await r.json(); if(!r.ok) throw new Error(j.error);
     UPD=j; if('auto' in j) $('#updAuto').checked=!!j.auto; if(window.mcNavUpdate) mcNavUpdate({latest:j.latest,newer:j.newer,current:j.current,auto:j.auto});
     const cur=`This copy: ${j.current}${j.test_build?' (a test build)':''}.`;
-    if(j.newer){ $('#updTxt').textContent=`${cur} ${j.latest} is available.`+(j.asset?'':' (no update file for this system yet)'); $('#updGo').hidden=!j.asset; $('#updGo').textContent=`Update to ${j.latest}`; }
+    if(j.newer){ $('#updTxt').textContent=`${cur} ${j.latest} is available.`+(j.asset?'':' (no update file for this system yet)'); $('#updGo').hidden=!j.asset; $('#updGo').innerHTML=`Update to ${escapeHtml(j.latest)}<span class="navdot"></span>`; }
     else $('#updTxt').textContent=`${cur} Up to date (newest release: ${j.latest}).`;
     if(j.url){ $('#updNotes').href=j.url; $('#updNotes').hidden=false; }
   }catch(e){ $('#updTxt').textContent='Could not check: '+e.message; }
