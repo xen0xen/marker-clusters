@@ -2382,6 +2382,53 @@ class App:
                                        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")]
         return next((str(c) for c in cands if c.is_file()), None)
 
+    def watermark_vf(self, m, txt, start, before=""):
+        """ffmpeg -vf burning "<studio code>  <running time>" in at the bottom right. txt: a file for the text;
+        start: the marker time, so the clock shows the time in the original video. Returns (vf, error)"""
+        font = self.watermark_font()
+        if not font:
+            return None, "No font found for the watermark."
+        code, title = self.scene_code(m.get("scene_id"))
+        head = "".join(c for c in (code or title or m.get("scene_title") or "") if c not in "%\\")[:60]
+        # %{pts:gmtime:<start>:...} prints the time in the original video, counting up as the clip plays
+        txt.write_text(f"{head}  %{{pts:gmtime:{start:.3f}:%H\\:%M\\:%S}}", encoding="utf-8")
+        esc = lambda pth: "'" + str(pth).replace("\\", "/").replace(":", "\\:").replace("'", "\\'") + "'"
+        return (before + f"drawtext=fontfile={esc(font)}:textfile={esc(txt)}:expansion=normal:fontsize=max(12\\,h*0.035):"
+                "fontcolor=white@0.75:shadowcolor=black@0.55:shadowx=2:shadowy=2:x=w-tw-h*0.03:y=h-th-h*0.03"), None
+
+    def watermark_preview(self, m, src):
+        """Stash's small preview video with the same watermark as the original-quality one (its size kept; quick,
+        the preview is small). Kept in clips/ like the other cuts. Returns (path, error)"""
+        out = self.cache.root / "clips" / f"{m['id']}.pwm.mp4"
+        if out.exists() and out.stat().st_mtime >= src.stat().st_mtime:
+            return out, None
+        ff = self.find_ffmpeg()
+        if not ff:
+            return None, "ffmpeg not found. Install ffmpeg, or set FFMPEG in settings to the ffmpeg Stash uses."
+        out.parent.mkdir(exist_ok=True)
+        vf, err = self.watermark_vf(m, out.with_suffix(".txt"), float(m.get("seconds") or 0))   # Stash's previews start at the marker
+        if err:
+            return None, err
+        tmp = out.with_suffix(".part.mp4")
+        import subprocess
+        cmd = [ff, "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-map", "0:v:0", "-map", "0:a:0?",
+               "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+               "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(tmp)]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        except Exception as e:
+            return None, f"ffmpeg could not make the watermarked preview: {e}"
+        if p.returncode == 0 and tmp.exists() and tmp.stat().st_size > 1000:
+            os.replace(tmp, out)
+            self.trim_previews()
+            return out, None
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        err = ((p.stderr or "").strip().splitlines()[-1:] or [f"exit {p.returncode}"])[0]
+        return None, f"ffmpeg could not make the watermarked preview: {err[:200]}"
+
     def cut_clip(self, m, wm=False):
         """Cut the marker's stretch from the original video.
         wm=False: no re-encoding (seconds; the start may move back a little to the previous keyframe).
@@ -2408,18 +2455,10 @@ class App:
                 "-map", "0:v:0", "-map", "0:a:0?", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"]
         tries = [["-c", "copy"], ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k"]]   # retry with AAC audio if mp4 refuses it
         if wm:
-            font = self.watermark_font()
-            if not font:
-                return None, "No font found for the watermark."
-            code, title = self.scene_code(m.get("scene_id"))
-            head = "".join(c for c in (code or title or m.get("scene_title") or "") if c not in "%\\")[:60]
-            txt = out.with_suffix(".txt")
-            # %{pts:gmtime:<start>:...} prints the time in the original video, counting up as the clip plays
-            txt.write_text(f"{head}  %{{pts:gmtime:{start:.3f}:%H\\:%M\\:%S}}", encoding="utf-8")
-            esc = lambda pth: "'" + str(pth).replace("\\", "/").replace(":", "\\:").replace("'", "\\'") + "'"
-            vf = ("scale='if(gt(iw,ih),-2,min(1080,iw))':'if(gt(iw,ih),min(1080,ih),-2)',"   # shorter side at most 1080
-                  f"drawtext=fontfile={esc(font)}:textfile={esc(txt)}:expansion=normal:fontsize=max(14\\,h*0.035):"
-                  "fontcolor=white@0.75:shadowcolor=black@0.55:shadowx=2:shadowy=2:x=w-tw-h*0.03:y=h-th-h*0.03")
+            vf, err = self.watermark_vf(m, out.with_suffix(".txt"), start,
+                                        "scale='if(gt(iw,ih),-2,min(1080,iw))':'if(gt(iw,ih),min(1080,ih),-2)',")   # shorter side at most 1080
+            if err:
+                return None, err
             tries = [["-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
                       "-c:a", "aac", "-b:a", "192k"]]
         err = ""
@@ -3321,9 +3360,17 @@ def make_handler(app: App):
                     app.trim_previews()
                 if ext == "mp4":
                     fname = None
-                    if "dl=1" in (urlparse(self.path).query or ""):
+                    qy = urlparse(self.path).query or ""
+                    if "dl=1" in qy:
                         m = next((x for x in app.markers if x["id"] == mid), None)
                         fname = app.download_name(m, " preview") if m else f"m{mid} preview.mp4"
+                        if "wm=1" in qy and m:   # the small preview with the watermark
+                            with app.__dict__.setdefault("_clip_lock", threading.Lock()):
+                                g, err = app.watermark_preview(m, f)
+                            if err:
+                                log(f"Preview m{mid}: {err}")
+                                return self.send(500, err.encode(), "text/plain; charset=utf-8")
+                            return self.send_ranged(g, "video/mp4", app.download_name(m, " preview wm"))
                     return self.send_ranged(f, "video/mp4", fname)
                 return self.send(200, f.read_bytes(), "image/webp", cache=True)
             if path in ("/battle", "/battle.html") and (HERE / "battle.html").exists():

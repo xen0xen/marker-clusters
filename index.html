@@ -1573,7 +1573,8 @@ function dlButton(id){   // see-through download button with a choice of quality
     <div class="pvmenu" id="pvmenu" style="display:none">
       <a href="/clip/${id}.mp4" download data-clipdl="1"><b>Original quality</b><small>cut from the video · a few seconds</small></a>
       <a href="/clip/${id}.mp4?wm=1" download data-clipdl="wm"><b>Original + watermark</b><small>studio code and time burned in · up to 1080p · slower</small></a>
-      <a href="/preview/${id}.mp4?dl=1${S.markers[id]?.pk?'&k='+S.markers[id].pk:''}" download><b>Preview video</b><small>Stash's small preview</small></a></div>`;
+      <a href="/preview/${id}.mp4?dl=1${S.markers[id]?.pk?'&k='+S.markers[id].pk:''}" download><b>Preview video</b><small>Stash's small preview</small></a>
+      <a href="/preview/${id}.mp4?dl=1&wm=1${S.markers[id]?.pk?'&k='+S.markers[id].pk:''}" download data-clipdl="pwm"><b>Preview + watermark</b><small>studio code and time burned in · small · quick</small></a></div>`;
 }
 function videoControls(v,id){   // see-through seek bar and download button on the preview video
   const box=$('#pvbox'); if(!box) return;
@@ -1973,7 +1974,7 @@ document.addEventListener('click',e=>{
     postJSON('/api/settings/preview',{kind:S.previewKind}); return; }
   if(e.target.closest('[data-dlmenu]')){ const mm=$('#pvmenu'); mm.style.display=mm.style.display==='none'?'':'none'; return; }
   const cd=e.target.closest('[data-clipdl]'); if(cd){ $('#pvmenu').style.display='none';
-    toast(cd.dataset.clipdl==='wm'?'Making the watermarked clip… this can take up to a minute':'Cutting from the original video… the download starts in a few seconds'); return; }
+    toast(cd.dataset.clipdl==='wm'?'Making the watermarked clip… this can take up to a minute':cd.dataset.clipdl==='pwm'?'Adding the watermark to the preview… the download starts in a few seconds':'Cutting from the original video… the download starts in a few seconds'); return; }
   if(e.target.closest('.pvmenu a')){ $('#pvmenu').style.display='none'; return; }
   const sp=e.target.closest('#spk'); if(sp){ const pv=document.querySelector('#sheet video.pv'); if(!pv){ toast('No video yet'); return; }
     pv.muted=!pv.muted; if(pv.paused) pv.play().catch(()=>{}); sp.innerHTML=ic(pv.muted?'volume-off':'volume'); sp.classList.toggle('on',!pv.muted); return; }
