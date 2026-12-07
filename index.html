@@ -152,6 +152,7 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .th{position:relative;border:0;padding:0;background:var(--raised);border-radius:8px;overflow:hidden;aspect-ratio:16/10;cursor:pointer}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
 .th.dud img{filter:grayscale(1);opacity:.45}
+.th.out::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 2px var(--bad);pointer-events:none}
 /* Wall tab, Large: one column on a phone (a few on a wide screen) */
 #lrow .chk,#lrow .btn{white-space:nowrap;flex:none}
 #lgrid.big{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
@@ -289,6 +290,10 @@ a.btn.simbtn{display:flex;justify-content:center;text-align:center;width:100%;te
 .acts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .acts .btn[disabled]{opacity:.4}
 .acts .btn{padding:12px 6px;font-size:14px}
+.acts select{width:100%;min-width:0;padding:12px 6px;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);text-overflow:ellipsis}
+.acts .btn.rmc{border-color:var(--bad);color:var(--bad);line-height:1.15}
+#cacts{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(74px,.8fr)}
+#cacts select{padding-left:8px;padding-right:4px}
 table.nc{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 table.nc th,table.nc td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
 table.nc th:first-child,table.nc td:first-child{text-align:left}
@@ -705,6 +710,12 @@ async function load(){
     else { const v=MEM.get('view'); if(v&&v!=='clusters'&&$('#v-'+v)) showView(v); }
     if(UP.get('m')&&S.markers[UP.get('m')]) openSheet(UP.get('m'));
   }   // when coming from another page, e.g. "this performer's markers"
+  if(UP.get('view')==='list'&&!S._linkDone){   // a ranking from another page: Wall filtered by a custom cluster (set) or a performer group (ps)
+    S._linkDone=S._viewRestored=1; history.replaceState(null,'','/');
+    const set=UP.get('set'), ps=UP.get('ps'); showView('list',true);
+    if(set){ renderListSets(); const el=$('#lset'); if([...el.options].some(o=>o.value===set)){ el.value=set; el.classList.add('on'); renderList(); } }
+    if(ps){ const el=$('#lps'); let n=0; const go=()=>{ if([...el.options].some(o=>o.value===ps)){ el.value=ps; el.dispatchEvent(new Event('change')); } else if(++n<20) setTimeout(go,300); }; go(); }
+  }
   if(UP.get('view')==='settings'&&!S._linkDone){   // a link from another page to a setting (e.g. Gone → Settings → Gone)
     S._linkDone=S._viewRestored=1; history.replaceState(null,'','/'); showView('settings');
     const box=UP.get('box'); if(box) setTimeout(()=>{ const el=document.getElementById(box); if(el){ el.scrollIntoView({block:'center'}); el.querySelector('details')?.setAttribute('open',''); } },300);
@@ -893,9 +904,11 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-rated]');
   MEM.set(id+'_rated',fopt(id,'rated')?0:1); fapply(id); });
 // A dud: rated 5 or less and lost 3+ times since (greyed out, its video doesn't play)
 const isDud=m=>!!m&&m.r!=null&&m.r<=5&&(m.L||0)>=3;
+// 10 losses that count: it no longer comes up in battles (each loss takes 10% off): a red frame
+const isOut=m=>!!m&&(m.L||0)>=10;
 function thumb(id, extra, badge){
   const m=S.markers[id]; if(!m) return '';
-  return `<button class="th${isDud(m)?' dud':''}" data-m="${id}">${badge?`<i class="rk">${badge}</i>`:''}<img loading="lazy" src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><span>${m.d?'Deleted · ':''}${extra?extra+' · ':''}${escapeHtml(m.p)} ${fmtTime(m.s)}</span></button>`;
+  return `<button class="th${isDud(m)?' dud':''}${isOut(m)?' out':''}" data-m="${id}">${badge?`<i class="rk">${badge}</i>`:''}<img loading="lazy" src="/thumbs/${id}.jpg?v=${S.tv}" alt=""><span>${m.d?'Deleted · ':''}${extra?extra+' · ':''}${escapeHtml(m.p)} ${fmtTime(m.s)}</span></button>`;
 }
 
 /* ── Explore (find similar, sets) ── */
@@ -907,16 +920,16 @@ function syncExploreControls(){
   $('#exFlipLab').title=S.flips?'Treat mirrored / upside-down frames as the same':'Tick Flip vectors in Settings and fetch first';
   $('#exFlipLab').style.opacity=S.flips?1:.45;
   const sel=$('#setSel');
-  sel.innerHTML=`<option value="rec" ${S.recView?'selected':''}>Recommended</option><option value="hidden" ${S.hidView?'selected':''}>Ignored · ${S.hidden.size}</option><option value="" ${!S.hidView&&!S.recView&&!S.setId?'selected':''}>Unsaved${draftN()?` · ${draftN()}`:''}</option>`+S.sets.map(x=>
+  sel.innerHTML=`<option value="rec" ${S.recView?'selected':''}>Recommended</option><option value="hidden" ${S.hidView?'selected':''}>Ignored · ${S.hidden.size}</option><option value="" ${!S.hidView&&!S.recView&&!S.setId?'selected':''}>New custom${draftN()?` · ${draftN()}`:''}</option>`+S.sets.map(x=>
     `<option value="${x.id}" ${!S.hidView&&!S.recView&&x.id===S.setId?'selected':''}>#${x.id} ${escapeHtml(x.name)} · ${x.pos.filter(i=>!S.hidden.has(String(i))).length}</option>`).join('');
   const special=S.hidView||S.recView;   // built in: no name, save or delete (Recommended has no members either)
-  const c=special?null:curSet(); $('#setName').value=S.hidView?'Ignored':S.recView?'Recommended':c?c.name:''; $('#setName').disabled=!!special; if($('#setSave')) $('#setSave').disabled=!!special; $('#setDel').disabled=!c;
+  const c=special?null:curSet(); $('#setName').value=S.hidView?'Ignored':S.recView?'Recommended':c?c.name:(S.typedName||'New custom'); $('#setName').disabled=!!special; if($('#setSave')) $('#setSave').disabled=!!special; $('#setDel').disabled=!c;
   if($('#setReset')) $('#setReset').disabled=!!S.recView;
   const fb=$('#setFind'), can=!special&&S.seeds.pos.length>0;
   fb.href = can ? `/find?custom=${c?c.id:''}&match=${S.exMatch}${S.exFlip?'&flip=1':''}` : '#';
   fb.style.opacity = can ? 1 : .4; fb.style.pointerEvents = can ? '' : 'none';
   $('#setTag').style.display = (S.allowWrite && can) ? '' : 'none';
-  $('#setInfo').textContent = S.recView ? 'Built in · tap a marker to rate it; ratings change the predictions' : S.hidView ? 'Built in · members are left out of clustering and hidden everywhere else; saved as you tap' : c ? `Saved · changes save automatically` : (S.seeds.pos.length ? 'Unsaved · name it and tap Save to keep it' : '');
+  $('#setInfo').textContent = S.recView ? 'Built in · tap a marker to rate it; ratings change the predictions' : S.hidView ? 'Built in · members are left out of clustering and hidden everywhere else; saved as you tap' : c ? `Saved · changes save automatically` : (S.seeds.pos.length ? 'Not saved yet · name it and tap Save to keep it' : '');
   if(S.hidView||S.recView){ fb.style.opacity=.4; fb.style.pointerEvents='none'; $('#setTag').style.display='none'; }
 }
 function renderSeeds(){
@@ -1067,11 +1080,9 @@ function seedAction(act,id){
   syncExploreControls(); saveExplore();
   if(act==='only'){ S.recView=false; S.hidView=false; closeSheet(); if(currentView==='explore') runExplore(); else showView('explore',true); }
   else {
-    const target=$('#sheet .target'); if(target)target.innerHTML=customLabel();
-    const btns=$('#sheet .target')?.nextElementSibling?.querySelectorAll('[data-seed]');
-    if(btns?.length===2){btns[1].dataset.seed=S.seeds.pos.includes(id)?'rm':'pos';btns[1].textContent=S.seeds.pos.includes(id)?'Remove':'Add to custom';}
+    refreshCustomActs();
     if(currentView==='explore'&&!S.recView&&!S.hidView){renderSeeds();document.querySelectorAll(`#exgrid [data-m="${CSS.escape(id)}"]`).forEach(e=>e.classList.toggle('sel',S.seeds.pos.includes(id)));}
-    toast(act==='pos'?'Added to custom':act==='neg'?'Excluded':'Removed');
+    toast(act==='pos'?`Added to ${curSet()?curSet().name:'New custom'}`:act==='neg'?'Excluded':`Removed from ${curSet()?curSet().name:'New custom'}`);
   }
 
 }
@@ -1081,18 +1092,19 @@ async function saveSet(){
   const body={id:S.setId,name,pos:S.seeds.pos,neg:S.seeds.neg,seen:S.seen,mode:S.exMode,match:S.exMatch,flip:S.exFlip};
   if(!body.pos.length){ toast('Add at least one member first'); return; }
   const r=await fetch('/api/sets/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const wasDraft=!S.setId; const j=await r.json(); S.sets=j.sets; S.setId=j.set.id; if(wasDraft) S.draft=null; syncExploreControls(); saveExplore(); toast(`Saved #${j.set.id} ${j.set.name}`);
+  const wasDraft=!S.setId; const j=await r.json(); S.sets=j.sets; S.setId=j.set.id; if(wasDraft){ S.draft=null; S.typedName=''; } syncExploreControls(); saveExplore(); toast(`Saved #${j.set.id} ${j.set.name}`);
 }
 function draftN(){ return S.setId?(S.draft?.pos.length||0):S.seeds.pos.length; }
 function keepDraft(){ if(!S.setId) S.draft={pos:[...S.seeds.pos],neg:[...S.seeds.neg],seen:[...S.seen]}; }   // leaving Unsaved: keep it aside
-function loadSet(id){
+function loadSet(id, run=true){
   flushExplore();
   const c=S.sets.find(x=>x.id===id);
   if(c) keepDraft();
   else if(S.setId){ const d=S.draft; S.seeds={pos:d?d.pos:[],neg:d?d.neg:[]}; S.seen=d?d.seen:[]; S.draft=null; }   // back to Unsaved: its own members
   if(c){ S.setId=id; S.seeds={pos:[...c.pos],neg:[...c.neg]}; S.seen=[...(c.seen||[])]; S.exMode=c.mode||'image'; S.exMatch=c.match||'mean'; S.exFlip=!!c.flip&&S.flips>0; }
   else { S.setId=null; }
-  S.exPage=0; syncExploreControls(); runExplore();
+  S.exPage=0; syncExploreControls();
+  if(run) runExplore(); else { S.exResults=[]; ++exSeq; }   // shown later: the Custom tab finds them when opened
 }
 function computeTagRows(){
   const pq=parseQuery($('#tq').value);
@@ -1215,11 +1227,7 @@ function openSheet(id){
       :`<button class="chip addt" id="atOpen" data-mid="${escapeHtml(id)}">${ic('plus')} Tags</button>`):''}
     ${(m.sg||[]).length?`<div class="chips sc"><span class="lab">Scene</span>${m.sg.map(g=>{const t=S.tagById[g];return t?`<span class="chip ${S.ignored.has(g)?'off':''}" data-itag="${escapeHtml(g)}">${escapeHtml(t.name)}</span>`:''}).join('')}</div>`:''}
     ${S.blank.has(id)?'<div class="muted" style="margin-top:8px">Blank preview — not used in clusters</div>':`
-    <div class="target">${customLabel()}</div>
-    <div class="acts">
-      <button class="btn" data-seed="only" data-id="${id}">New custom</button>
-      ${S.seeds.pos.includes(id)?`<button class="btn" data-seed="rm" data-id="${id}">Remove</button>`:`<button class="btn" data-seed="pos" data-id="${id}">Add to custom</button>`}
-    </div>
+    ${customActs(id)}
     ${m.d?'':`<a class="btn simbtn" href="/find?marker=${encodeURIComponent(id)}" title="Sprite search with this marker as the example">Similar moments</a>`}`}
     ${sameScene(id)}`;
   $('#sheet').scrollTop=0;
@@ -1832,10 +1840,30 @@ async function loadTagLog(){
       ${e.undone?`<span class="muted">undone</span>`:(S.allowWrite?`<button class="btn less" data-undolog="${e.id}">Undo</button>`:'')}</div>`; }).join('')
     :'<span class="muted">No edits yet</span>';
 }
+// Marker details: which custom cluster Add puts it in (New custom = the unsaved one, or a saved one; Recommended
+// and Ignored don't take members), Add / Remove from custom, and View: its suggestions (Custom tab) or its
+// ranking (Wall filtered by it; saved ones only)
+function customActs(id){
+  const n=x=>x.pos.filter(i=>!S.hidden.has(String(i))).length, inIt=S.seeds.pos.includes(id);
+  return `<div class="acts" id="cacts" data-id="${escapeHtml(id)}">
+    <select data-cpick aria-label="Custom cluster"><option value="" ${!S.setId?'selected':''}>New custom${draftN()?` · ${draftN()}`:''}</option>${S.sets.map(x=>`<option value="${x.id}" ${x.id===S.setId?'selected':''}>${escapeHtml(x.name)} · ${n(x)}</option>`).join('')}</select>
+    ${inIt?`<button class="btn rmc" data-seed="rm" data-id="${escapeHtml(id)}">Remove from custom</button>`:`<button class="btn" data-seed="pos" data-id="${escapeHtml(id)}">Add to custom</button>`}
+    <select data-cview aria-label="View this custom cluster"><option value="" selected>View</option><option value="sug">Suggestions</option><option value="rank" ${S.setId?'':'disabled'}>Ranking${S.setId?'':' (save first)'}</option></select></div>`;
+}
+function refreshCustomActs(){ const a=$('#cacts'); if(a) a.outerHTML=customActs(a.dataset.id); }
+document.addEventListener('change',e=>{
+  const pk=e.target.closest('[data-cpick]');
+  if(pk){ const v=pk.value; S.recView=false; S.hidView=false; loadSet(v?Number(v):null,currentView==='explore'); refreshCustomActs(); toast(v?`Custom: ${curSet()?.name||''}`:'Custom: New custom'); return; }
+  const cv=e.target.closest('[data-cview]'); if(!cv||!cv.value) return;
+  const what=cv.value; cv.value='';
+  closeSheet();
+  if(what==='sug'){ if(S.recView||S.hidView){ S.recView=false; S.hidView=false; S.exResults=[]; } syncExploreControls(); showView('explore',true); return; }
+  if(what==='rank'&&S.setId){ renderListSets(); const el=$('#lset'); el.value=String(S.setId); el.classList.add('on'); showView('list',true); }
+});
 function customLabel(){   // which custom cluster "Add to custom" goes to
   const c=curSet(), n=S.seeds.pos.length;
   if(!n) return 'Custom cluster: none open';
-  return `Custom cluster: ${c?`#${c.id} ${escapeHtml(c.name)}`:'Unsaved'} · ${n} member${n>1?'s':''}`;
+  return `Custom cluster: ${c?`#${c.id} ${escapeHtml(c.name)}`:'New custom'} · ${n} member${n>1?'s':''}`;
 }
 function playBtn(m,id){
   if(S.player.mode==='choose') return `<button class="ibtn" id="playChoose" title="Choose a player">${ib('player-play','Player')}</button>`;
@@ -1935,7 +1963,7 @@ document.addEventListener('click',e=>{
     pv.muted=!pv.muted; if(pv.paused) pv.play().catch(()=>{}); sp.innerHTML=ic(pv.muted?'volume-off':'volume'); sp.classList.toggle('on',!pv.muted); return; }
   const bk=e.target.closest('[data-bulk]'); if(bk){
     if(bk.dataset.bulk==='list'){ openBulk(S.listIds||[], S.listLabel||'Wall'); return; }
-    if(bk.dataset.bulk==='custom'){ const c=curSet(); openBulk(S.seeds.pos.filter(id=>!S.hidden.has(id)), c?`Custom #${c.id} ${c.name} · members`:'Unsaved custom cluster · members'); }
+    if(bk.dataset.bulk==='custom'){ const c=curSet(); openBulk(S.seeds.pos.filter(id=>!S.hidden.has(id)), c?`Custom #${c.id} ${c.name} · members`:'New custom · members'); }
     else { const k=bk.dataset.bulk.slice(3); openBulk(S.clMem[k]||[], `Auto ${bk.dataset.name}${$('#cq').value.trim()||$('#cps').value?' · filtered':''}`); }
     return; }
   const bt=e.target.closest('[data-bulktag]'); if(bt){ bulkConfirm(bt.dataset.bulktag); return; }
@@ -2032,13 +2060,14 @@ $('#buildRun').onclick=async()=>{
 };
 $('#exFlip').onchange=e=>{ S.exFlip=e.target.checked; runExplore(); };
 $('#setNew').onclick=()=>{ if(draftN()>1&&!confirm(`Discard the unsaved custom cluster (${draftN()} members) and start a new one?`)) return;
-  S.draft=null; S.hidView=false; S.recView=false; S.setId=null; S.seeds={pos:[],neg:[]}; S.seen=[]; syncExploreControls(); runExplore(); };
+  S.draft=null; S.typedName=''; S.hidView=false; S.recView=false; S.setId=null; S.seeds={pos:[],neg:[]}; S.seen=[]; syncExploreControls(); runExplore(); };
 $('#setSel').onchange=e=>{ const v=e.target.value;
   if(v==='rec'){ S.recView=true; S.hidView=false; S.recCheck=null; S.exPage=0; syncExploreControls(); runExplore(); return; }
   S.recView=false;
   if(v==='hidden'){ S.hidView=true; S.exPage=0; syncExploreControls(); runExplore(); return; }
   S.hidView=false; loadSet(v?Number(v):null); };
 $('#setSave').onclick=saveSet;
+$('#setName').addEventListener('input',e=>{ if(!S.setId&&!S.hidView&&!S.recView) S.typedName=e.target.value; });   // kept while New custom stays unsaved
 // Snapshot examples directly into the search session, rather than race the autosave.
 $('#setFind').addEventListener('click',e=>{
   if(!S.seeds.pos.length||S.hidView||S.recView){e.preventDefault();return;}

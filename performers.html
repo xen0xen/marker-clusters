@@ -33,6 +33,10 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
 select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 12px;font-size:14px}
 .btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.gacts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(74px,.8fr);gap:8px;margin:14px 0 12px}
+.gacts select,.gacts .btn{width:100%;min-width:0;padding:10px 6px;font-size:14px;border-radius:10px;text-overflow:ellipsis}
+.gacts select{padding-left:8px;padding-right:4px}
+.gacts .btn.rmc{border-color:var(--bad);color:var(--bad);line-height:1.15}
 .muted{color:var(--sub);font-size:13px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
 .pc{border:0;padding:0;background:var(--card);border-radius:10px;overflow:hidden;text-align:left;cursor:pointer;border:1px solid var(--line)}
@@ -342,11 +346,7 @@ async function openPerf(id, push=true){
       <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}</h2>
       <div class="muted">${esc(meta(p))}</div>
       <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div></div></div>
-    <div class="target">${cLabel()}</div>
-    <div class="tools" style="margin-bottom:12px">
-      <button class="btn" data-cg="new" data-id="${id}">New custom</button>
-      ${S.cg.members.includes(id)?`<button class="btn" data-cg="rm" data-id="${id}">Remove</button>`:`<button class="btn" data-cg="add" data-id="${id}" ${S.cg.members.length?'':'disabled'}>Add to custom</button>`}
-    </div>
+    ${groupActs(id)}
     <div class="tools"><b style="font-size:14px">Similar · ${VIEW_NAMES[S.by]}</b><span style="flex:1"></span>
       <label class="chk"><input type="checkbox" id="uo" ${S.unratedOnly?'checked':''}> Unrated only</label></div>
     <div class="grid" id="simg"><div class="empty">…</div></div>`;
@@ -426,16 +426,16 @@ async function runGroups(){
 /* ── Custom (groups started from one performer) ── */
 const curSet=()=>S.sets.find(x=>x.id===S.cg.setId)||null;
 function cLabel(){ const c=curSet(), n=S.cg.members.length;
-  return n ? `Custom group: ${c?`#${c.id} ${esc(c.name)}`:'Unsaved'} · ${n} member${n>1?'s':''}` : 'Custom group: none open'; }
+  return n ? `Custom group: ${c?`#${c.id} ${esc(c.name)}`:'New group'} · ${n} member${n>1?'s':''}` : 'Custom group: none open'; }
 function avatars(ids,neg){ return ids.map(id=>`<button class="av ${neg?'neg':''}" data-p="${id}"><img src="${img(id)}" alt=""><i data-unc="${id}">×</i></button>`).join(''); }
 function renderCustomHead(){
   const c=curSet();
-  $('#pSel').innerHTML=`<option value="">Unsaved${!c&&S.cg.members.length?` · ${S.cg.members.length}`:''}</option>`+
+  $('#pSel').innerHTML=`<option value="">New group${!c&&S.cg.members.length?` · ${S.cg.members.length}`:c&&S.cgDraft?.members.length?` · ${S.cgDraft.members.length}`:''}</option>`+
     S.sets.map(x=>`<option value="${x.id}" ${x.id===S.cg.setId?'selected':''}>#${x.id} ${esc(x.name)} · ${x.members.length}</option>`).join('');
-  $('#pName').value=c?c.name:''; $('#pDel').disabled=!c;
+  $('#pName').value=c?c.name:(S.typedName||'New group'); $('#pDel').disabled=!c;
   $('#pInfo').textContent = c ? 'Saved · changes save automatically · usable as a performer filter in Markers and Sprite search'
-    : (S.cg.members.length?'Unsaved · name it and tap Save to use it as a filter':'');
-  $('#pMem').innerHTML=`<span class="lab">Members ${S.cg.members.length||''}</span>`+(S.cg.members.length?avatars(S.cg.members,false):'<span class="muted">Open a performer and tap “New custom”</span>');
+    : (S.cg.members.length?'Not saved yet · name it and tap Save to use it as a filter':'');
+  $('#pMem').innerHTML=`<span class="lab">Members ${S.cg.members.length||''}</span>`+(S.cg.members.length?avatars(S.cg.members,false):'<span class="muted">Open a performer and tap “Add to group”</span>');
   $('#pExc').innerHTML=S.cg.excluded.length?`<span class="lab">Excluded ${S.cg.excluded.length}</span>`+avatars(S.cg.excluded,true):'';   // only old ones, to take them out
 }
 function renderPicked(){ const n=S.picked.size, b=$('#pUpd'); b.classList.toggle('on',n>0); b.textContent=`${n} selected · Update suggestions`; }
@@ -504,6 +504,31 @@ function togglePick(id){
   renderCustomHead(); renderPicked(); autosave();
   const M2=new Set(S.cg.members); $('#pAll').textContent=`Select all (${(S.cRes||[]).filter(r=>!M2.has(r.id)).length})`; $('#pClear').disabled=!S.cg.members.length;
 }
+// Performer details, as in marker details: which custom group Add puts them in (New group = the unsaved one, or a
+// saved one), Add / Remove from group, and View: its suggestions (Custom tab) or its markers' ranking (Wall)
+function groupActs(id){
+  const draftN=S.cg.setId?(S.cgDraft?.members.length||0):S.cg.members.length, inIt=S.cg.members.includes(id);
+  return `<div class="gacts" id="gacts" data-id="${esc(id)}">
+    <select data-gpick aria-label="Custom group"><option value="" ${!S.cg.setId?'selected':''}>New group${draftN?` · ${draftN}`:''}</option>${S.sets.map(x=>`<option value="${x.id}" ${x.id===S.cg.setId?'selected':''}>${esc(x.name)} · ${x.members.length}</option>`).join('')}</select>
+    ${inIt?`<button class="btn rmc" data-cg="rm" data-id="${esc(id)}">Remove from group</button>`:`<button class="btn" data-cg="add" data-id="${esc(id)}">Add to group</button>`}
+    <select data-gview aria-label="View this custom group"><option value="" selected>View</option><option value="sug">Suggestions</option><option value="rank" ${S.cg.setId?'':'disabled'}>Marker ranking${S.cg.setId?'':' (save first)'}</option></select></div>`;
+}
+function refreshGroupActs(){ const a=$('#gacts'); if(a) a.outerHTML=groupActs(a.dataset.id); }
+function pickGroup(id){   // switch the open custom group; the unsaved one is kept aside meanwhile
+  if(!S.cg.setId) S.cgDraft={...S.cg,members:[...S.cg.members],excluded:[...S.cg.excluded],seen:[...S.cg.seen]};
+  const c=S.sets.find(x=>x.id===id);
+  if(c) S.cg={members:[...c.members],excluded:[...(c.excluded||[])],seen:[...(c.seen||[])],setId:id};
+  else { S.cg=S.cgDraft||{members:[],excluded:[],seen:[],setId:null}; S.cgDraft=null; }
+  S.cDirty=true; renderCustomHead();
+}
+document.addEventListener('change',e=>{
+  const gp=e.target.closest('[data-gpick]');
+  if(gp){ pickGroup(gp.value?Number(gp.value):null); refreshGroupActs(); toast(gp.value?`Group: ${curSet()?.name||''}`:'Group: New group'); return; }
+  const gv=e.target.closest('[data-gview]'); if(!gv||!gv.value) return;
+  const what=gv.value; gv.value='';
+  if(what==='sug'){ closeSheet(); showTab('custom'); runCustom(); S.cDirty=false; return; }
+  if(what==='rank'&&S.cg.setId) location.href=`/?view=list&ps=${S.cg.setId}`;
+});
 function cgAction(act,id){
   if(act==='new' && !S.cg.setId && S.cg.members.length>1 && !confirm(`Discard the unsaved custom group (${S.cg.members.length} members)?`)) return;
   const M=S.cg.members, X=S.cg.excluded, rm=a=>{const i=a.indexOf(id); if(i>=0) a.splice(i,1);};
@@ -511,13 +536,16 @@ function cgAction(act,id){
   if(act==='add'){ rm(X); if(!M.includes(id)) M.push(id); }
   if(act==='exc'){ rm(M); if(!X.includes(id)) X.push(id); }
   if(act==='rm'){ rm(M); rm(X); }
+  if(act==='add'||act==='rm'){   // from performer details: stay there
+    autosave(); renderCustomHead(); refreshGroupActs(); S.cDirty=true;
+    const nm=curSet()?curSet().name:'New group'; toast(act==='add'?`Added to ${nm}`:`Removed from ${nm}`); return; }
   markSeen(); closeSheet(); showTab('custom'); runCustom();
 }
 async function saveCustom(){
   if(!S.cg.members.length){ toast('Add at least one member first'); return; }
   const c=curSet();
   const j=await api('/api/perf/sets/save',{id:S.cg.setId,name:$('#pName').value,members:S.cg.members,excluded:S.cg.excluded,seen:S.cg.seen,source:c?c.source:'custom'});
-  S.sets=j.sets; S.cg.setId=j.set.id; renderCustomHead(); toast(`Saved #${j.set.id} ${j.set.name}`);
+  S.sets=j.sets; if(!S.cg.setId) S.typedName=''; S.cg.setId=j.set.id; renderCustomHead(); toast(`Saved #${j.set.id} ${j.set.name}`);
 }
 function loadCustom(id){
   const c=S.sets.find(x=>x.id===id);
@@ -529,7 +557,7 @@ function showTab(v){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='discover' && !$('#disc').children.length) runDiscover();
-  if(v==='custom'){ if(!S.cg.members.length) runCustom(); else renderCustomHead(); }   // nothing open: list everyone
+  if(v==='custom'){ if(!S.cg.members.length||S.cDirty){ S.cDirty=false; runCustom(); } else renderCustomHead(); }   // nothing open: list everyone
   window.scrollTo(0,0);
 }
 function curView(){ return document.querySelector('nav button.on').dataset.v; }
@@ -555,8 +583,9 @@ document.addEventListener('click',e=>{
   const f=e.target.closest('#filt button'); if(f){ S.filt=f.dataset.f; MEM.set('filt',S.filt); document.querySelectorAll('#filt button').forEach(b=>b.classList.toggle('on',b===f)); renderList(); return; }
 });
 $('#sbg').onclick=closeSheet;
-$('#pNew').onclick=()=>{ S.cg={members:[],excluded:[],seen:[],setId:null}; runCustom(); };
-$('#pSel').onchange=e=>loadCustom(e.target.value?Number(e.target.value):null);
+$('#pNew').onclick=()=>{ S.cg={members:[],excluded:[],seen:[],setId:null}; S.cgDraft=null; S.typedName=''; runCustom(); };
+$('#pSel').onchange=e=>{ pickGroup(e.target.value?Number(e.target.value):null); S.cDirty=false; runCustom(); };
+$('#pName').addEventListener('input',e=>{ if(!S.cg.setId) S.typedName=e.target.value; });   // kept while New group stays unsaved
 $('#pSave').onclick=saveCustom;
 $('#pName').addEventListener('change',()=>{ if(curSet()) saveCustom(); });
 $('#pDel').onclick=async()=>{ const c=curSet(); if(!c || !confirm(`Delete #${c.id} ${c.name}? It will no longer be available as a filter.`)) return;

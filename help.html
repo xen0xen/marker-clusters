@@ -114,7 +114,7 @@ ol.steps>li{margin:8px 0}
 
 <h3>C. Find shots that aren't markers yet</h3>
 <ol>
-<li>In a marker's details, press <span class="b">New custom</span> to start a <b>Custom</b> cluster from it. Add similar suggestions with ○ to build a set of examples of the shot you're after.</li>
+<li>In a marker's details, press <span class="b">Add to custom</span> (with <b>New custom</b> picked beside it) to start a <b>Custom</b> cluster from it, then <span class="b">View → Suggestions</span>. Add similar suggestions with ○ to build a set of examples of the shot you're after.</li>
 <li>Press <span class="b">Search sprites</span> in Custom (Auto clusters have the same button). Every frame of the sprites Stash generated (thumbnail grids covering whole videos) is compared with your examples.</li>
 <li>Tap a result and press <span class="b">Stash ↗</span> or a player button to play from that frame. If it's a keeper, add a marker in Stash; after the next Fetch it can serve as an example too.</li>
 </ol>
@@ -236,7 +236,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Marker tags</b>: the number is how many markers have the tag; struck-through tags are ignored (changed on the Tags tab). With Tag editing on, tap a tag to remove it from this marker in Stash: it gets a red frame for a few seconds before it goes (a tag you add gets a green one). Tap it again, or Undo in the toast, to take it back. The primary tag can only be changed in Stash.</li>
 <li><b>Add tag</b> (only with Tag editing on): type to narrow Stash's tags (names and aliases), tap one to add it to this marker in Stash.</li>
 <li><b>Scene</b>: the scene's tags, used as a secondary signal.</li>
-<li><span class="b">New custom</span> / <span class="b">Add to custom</span>: start a Custom cluster from this marker, or add it to the open one. Add keeps you here (the button turns into Remove); New custom opens Custom.</li>
+<li><b>Custom row</b>: pick the Custom cluster on the left (<b>New custom</b> = the one not saved yet, or a saved one), then <span class="b">Add to custom</span>. You stay here; the button turns into a red <span class="b">Remove from custom</span>. <span class="b">View</span> opens that cluster's <b>Suggestions</b> (Custom tab) or its <b>Ranking</b> (Wall filtered by it; saved clusters only).</li>
 <li><b>Gone</b> (Settings → Gone, off by default): when on, markers deleted in Stash leave Auto, Wall, Custom and search and are shown only on the Gone page; scenes and performers deleted in Stash are noted when their lists are updated, and listed with the markers deleted in Stash on ☰ → Gone, with their details and your 👍 / 👎, comments and ratings. Tap a reason on each (Not my taste, Duplicate, Space, Broken) to tell which deletions were about taste, and write notes with Note (kept on the Gone page only, not on Feedback). "What to keep" chooses whether a summary of a scene's look (numbers, not a picture) and one small still are kept. Sprite vectors and previews are never kept.</li>
 <li><span class="b">Similar moments</span>: Sprite search with just this marker as the example, without making a Custom cluster. This is the shortest way to other videos with moments like the one you are watching, including videos with no markers yet. For several markers together, <span class="b">Add to custom</span> each one, then <span class="b">Search sprites</span> in Custom.</li>
 <li><b>Same scene</b>: the scene's other markers in time order, with their rating.</li>
@@ -259,7 +259,7 @@ ol.steps>li{margin:8px 0}
 <li><b>From a marker</b> (Battle → Rating battle): that marker stays on top for 7 battles whatever the results, each against a rated marker near its rating, so it gets placed. Then winner stays on: the winner keeps playing, mostly against markers near its rating, sometimes a "check match" further away, preferring the same cluster.</li>
 <li><b>Scene battle</b> (Battle → Scene battle) and <b>performer battle</b> (Performers → a performer → Battle): first a quick qualifier among that scene's or performer's markers (winner stays on, rated or not), then the winner goes on to the normal battles.</li>
 <li><b>Gem hunt</b> (Battle → Gem hunt): the marker takes on 10 random unrated markers, one by one. If one of them wins, it's a gem: that battle counts (the starting marker's rating drops, and a very low-rated one counts a loss), and the gem gets rated with the usual 7 battles. If none wins, no ratings are saved. Markers from scenes that already have a rated marker come up less often. When a challenger loses, the other unrated markers of its scene come next, once each, so a weak scene shows up as a run of losses; then the random picks go on.</li>
-<li><b>Losses</b>: unrated and very low-rated markers keep count of the battles they lose (draws don't count). The count goes back to 0 once the marker's rating rises, so losses between well-rated markers don't count. Markers with losses come up less in Gem hunt and in the rating battle (not in the scene battle). A low-rated marker that keeps losing is greyed out on Wall: its thumbnail video doesn't play and is deleted. Sort Wall, Scenes or Performers by losses to find what you might delete in Stash to free up space. <span class="b">Clear</span> in the marker details resets the count.</li>
+<li><b>Losses</b>: unrated and very low-rated markers keep count of the battles they lose (draws don't count). The count goes back to 0 once the marker's rating rises, so losses between well-rated markers don't count. Markers with losses come up less in Gem hunt and in the rating battle (not in the scene battle). A low-rated marker that keeps losing is greyed out on Wall: its thumbnail video doesn't play and is deleted. One that has lost so often that it no longer comes up in battles gets a red frame. Sort Wall, Scenes or Performers by losses to find what you might delete in Stash to free up space. <span class="b">Clear</span> in the marker details resets the count.</li>
 <li>After each pick the ratings are worked out again from every battle so far, starting from the ratings you gave by hand, and spread over 0–100 by order. Each marker gets a limited number of battles per visit, and the same two don't meet again for a while.</li>
 <li><b>Copy tags</b> (needs Settings → Tag editing): scroll down below the buttons. The tags of the bottom marker and of its scene that the top marker lacks are listed. Tap the ones that fit the top marker (its frame turns gold), then press <span class="b">Save</span>: the tags are added to the <b>top</b> marker in Stash in the background (Undo in the toast for a few seconds). Tapping a video only picks the winner; tags picked but not saved are dropped.</li>
 <li>Each card's title line ends with a speaker (sound for that card only) and <b>↗</b> to its details; neither is a vote. Labels on the top card say its part: <b>Placing · 3/7</b>, <b>Defender</b>, <b>Scene champ</b>, <b>Champion · 3</b>. If the phone holds the videos back (Low Power Mode), the VS mark says <b>Tap</b>: the first tap starts them and is not a vote. Playback pauses when the page is in the background.</li>
@@ -292,9 +292,9 @@ ol.steps>li{margin:8px 0}
   <ul>
   <li><b>Recommended</b>: unrated markers the tool expects you to rate highly (from your ratings: similar-looking markers, performers and tags). Each says why ("like X ★90", "performer", "tags"); "check ·" ones are deliberate tries outside your usual taste. The "Fit check" ρ says how well the prediction matches your own ratings; it is measured on the same ratings it learned from, so it is optimistic.</li>
   <li><b>Ignored</b>: markers to leave out (for example black screens an ignored tag can't keep out). Tap ○ on suggestions there to ignore them; ignored markers are left out of clustering and everywhere else, and × on one brings it back.</li>
-  <li><b>Unsaved</b>: a cluster not saved yet ("Unsaved · 3" = 3 members). It keeps its own members while you look at saved clusters.</li>
+  <li><b>New custom</b>: the cluster not saved yet ("New custom · 3" = 3 members). It keeps its own members while you look at saved clusters; saving it without a name keeps the name New custom.</li>
   </ul></li>
-<li><span class="b">New</span>: start an empty Custom cluster (asks first if Unsaved has members).</li>
+<li><span class="b">New</span>: start an empty Custom cluster (asks first if New custom has members).</li>
 <li><span class="b">Search sprites</span>: Sprite search with the Members as examples. <span class="b">Tag all</span> (with Tag editing on): one tag to every Member, with Undo.</li>
 <li><b>Name</b>, <span class="b">Save</span>, <span class="b">Reset</span> (back to the saved state, with Undo), <span class="b">Delete</span>.</li>
 <li><b>Members</b>: the examples (× removes one).</li>
@@ -490,7 +490,7 @@ ol.steps>li{margin:8px 0}
 <ul>
 <li><b>Performer details</b>: tap a card. "Data:" lists the views available for this performer.</li>
 <li><span class="b">Stash ↗</span>: the performer's Stash page. <span class="b">Markers (n)</span>: their markers in Auto. <span class="b">Scenes (n)</span>: their scenes in Scenes. <span class="b">Battle</span>: a performer battle between their markers (see <a href="#s-battle">Rating battle</a>).</li>
-<li><span class="b">New custom</span> / <span class="b">Add to custom</span>: start or add to a Custom performer group.</li>
+<li><b>Group row</b>, as in marker details: pick the custom group (<b>New group</b> or a saved one), <span class="b">Add to group</span> / red <span class="b">Remove from group</span>, and <span class="b">View</span> → <b>Suggestions</b> (Custom tab) or <b>Marker ranking</b> (Wall filtered by the group; saved groups only).</li>
 <li><b>Similar</b>: similar performers, closest first, with per-view scores (Tg = tags, St = studios, Tx = text). <b>Unrated only</b> searches unrated performers only.</li>
 </ul></div>
 <div class="shot"><img src="/help_img/perf_groups.jpg" alt="Groups" loading="lazy">
@@ -501,7 +501,7 @@ ol.steps>li{margin:8px 0}
 </ul></div>
 <div class="shot"><img src="/help_img/perf_custom.jpg" alt="Performer custom" loading="lazy">
 <ul>
-<li><b>Custom</b>: build your own performer group, the same way as Custom for markers (open a performer and tap New custom, then add suggestions with ○). Saved groups work as performer filters right away.</li>
+<li><b>Custom</b>: build your own performer group, the same way as Custom for markers (open a performer and tap Add to group, then View → Suggestions and add more with ○). Saved groups work as performer filters right away.</li>
 </ul></div>
 
 <h3 id="s-text">Semantic search prep (text vectors)</h3>
