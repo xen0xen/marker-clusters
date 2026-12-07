@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
 <script src="/nav.js"></script>
+<script src="/psearch.js"></script>
 <script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -343,7 +344,7 @@ async function openPerf(id, push=true){
       <span class="sp"></span><button class="xbtn" id="close" aria-label="Close" title="Close">×</button></div>
     <div class="shead"><img src="${img(id)}" alt=""><div style="flex:1;min-width:0">
       <div class="actrow" data-wltitle="${esc(p.name)}" style="margin:0 0 4px"><span class="pill">${wlButtons('p',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('p',id)}</span></div>
-      <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}</h2>
+      <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}${window.mcPSearch?' '+mcPSearch.btn([p.name]):''}</h2>
       <div class="muted">${esc(meta(p))}</div>
       <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div></div></div>
     ${groupActs(id)}

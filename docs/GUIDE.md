@@ -396,6 +396,10 @@ Tags tab → **Missing tags ↗**: choose the tags to add first (up to 3), then 
 - Ignored tags are never used as evidence (they are shown last and dimmed in the tag list, and can still be added).
 - Scenes need the scene list (Scenes → Update from Stash); a list from before 1.16.0 needs one more update (for the tag ids).
 
+## Look performers up on the web
+
+Settings → **Web search**: add sites to look things up on, for example to read about works you don't have. Each site is a name, an address with `{name}` where the words go (the field turns red without it, and it isn't saved), and an encoding: UTF-8 suits nearly every site; an older site that finds nothing or shows garbled text may want another one (EUC-JP or Shift_JIS for some Japanese sites; GBK, Big5, EUC-KR, Windows-1251 and Latin-1 are also there). Then a 🔍 shows by performer names in marker details (by the performers from Stash), scene details and performer details. Its menu first asks what to look up: Performer, Title (the scene's), Studio code or Studio, whichever the details have (performer details: the performer only), then the performer if there are several (‹ goes back), then the site. Steps with only one choice are skipped, so one performer, nothing else and one site opens the site at once. Marker Clusters puts the name into the address in that encoding and sends the window on to the site; it opens in a window of its own on a computer, a new tab on a phone. The sites are kept in `cache/plinks.json`; nothing is sent anywhere until you tap one.
+
 ## Identify performers by face (Visage)
 
 Settings → **Face recognition (Visage)**: LocalVisage (this PC), Visage's own server, or the Visage cloud on Hugging Face (frames are sent there; matches are StashDB ids, linked to your performers by their StashDB id). "Test connection" checks the backend has `multiple_image_search`.

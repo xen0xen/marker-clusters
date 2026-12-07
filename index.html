@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
 <script src="/nav.js"></script>
+<script src="/psearch.js"></script>
 <script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -291,6 +292,12 @@ a.btn.simbtn{display:flex;justify-content:center;text-align:center;width:100%;te
 .acts .btn[disabled]{opacity:.4}
 .acts .btn{padding:12px 6px;font-size:14px}
 .acts select{width:100%;min-width:0;padding:12px 6px;font-size:14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);text-overflow:ellipsis}
+.plrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin:0 0 10px}
+.plrow .plu{grid-column:1/-1}
+.plrow select{padding:8px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--meta);font-size:14px}
+.plreq{color:var(--bad)}
+.plrow input.bad,.plrow input.bad:focus{border-color:var(--bad);outline-color:var(--bad)}
+.plrow input{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--meta);font-size:16px}
 .acts .btn.rmc{border-color:var(--bad);color:var(--bad);line-height:1.15}
 #cacts{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(74px,.8fr)}
 #cacts select{padding-left:8px;padding-right:4px}
@@ -594,6 +601,15 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       </div>
       <p class="muted" id="vzNote" style="margin:6px 0 0;font-size:12px"></p>
       <div class="tools" style="margin:8px 0 0"><button class="btn" id="vzSave">Save</button><button class="btn" id="vzTest">Test connection</button><span class="muted" id="vzTestRes"></span></div>
+    </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="plBox">
+      <label style="font-weight:600">Web search</label>
+      <p class="muted" style="margin:4px 0 8px;font-size:13px">Sites to look things up on, e.g. works you don't have. The 🔍 by performer names (marker, scene and performer details) asks what to look up (performer, title, studio code or studio) and on which site. Each address needs <b class="plreq">{name}</b> where the words go; it doesn't work without it.</p>
+      <details id="plMore"><summary style="cursor:pointer;font-size:14px" id="plSum">Sites</summary>
+        <div id="plRows" style="margin-top:8px"></div>
+        <p class="muted" style="margin:2px 0 6px;font-size:12px">Encoding: UTF-8 suits nearly every site. If a search finds nothing or shows garbled text, the site is an older one: try EUC-JP or Shift_JIS for Japanese sites.</p>
+        <div class="tools" style="margin:6px 0 0"><button class="btn" id="plAdd">Add a site</button><button class="btn" id="plSave">Save</button><span class="muted" id="plRes"></span></div>
+      </details>
     </div>
     <div class="set" style="margin-bottom:12px;padding:12px 14px">
       <label style="font-weight:600">Server</label>
@@ -1045,7 +1061,7 @@ function showView(v, fresh=false){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='tags') renderTags();
   pwFields(v==='settings');
-  if(v==='settings'){ loadAuth(); loadAuto(); loadMcp(); syncPlayMode(); bkPoll(); loadBk(); updLoad(); }
+  if(v==='settings'){ loadAuth(); loadAuto(); loadMcp(); syncPlayMode(); bkPoll(); loadBk(); updLoad(); loadPl(); }
   // Only the open tab keeps its thumbnails in the page: the others are emptied and drawn again when opened
   // (a hidden tab's pictures still take memory, and iPhones reload the page when it uses too much)
   if(v!=='clusters') $('#clusters').innerHTML='';
@@ -1216,7 +1232,7 @@ function openSheet(id){
     return `<div class="plist" id="blist" style="display:none"><a href="/battle?m=${encodeURIComponent(id)}" title="7 battles to place this marker, then winner stays on">Rating battle</a>${n?`<a href="/battle?m=${encodeURIComponent(id)}&mode=scene" title="Winner stays on against the other ${n} marker${n>1?'s':''} of this scene (rated or not); the winner goes on to the 10 battles">Scene battle · ${n+1}</a>`:''}<a href="/battle?m=${encodeURIComponent(id)}&mode=challenge" title="Gem hunt: up to 10 unrated markers try to beat this one">Gem hunt</a></div>`; })()}<div class="pvbox" id="pvbox"><img id="sheetImg" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">${m.d?'':dlButton(id)}${stepNav(id)}</div>
     ${(()=>{ const [main,rest]=bigCap(m); return `<div class="mhead"><div class="cap1"><h3>${escapeHtml(main)} <span class="tm">· ${fmtTime(m.s)}</span></h3></div><div class="actrow" data-wltitle="${escapeHtml(main)}">${S.previewKind==='video'&&!m.d?`<span class="pill"><button class="spk" id="spk" aria-label="Sound" title="Sound on / off">${ic('volume-off')}</button></span>`:''}<span class="pill">${wlButtons('m',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('m',id)}</span></div></div>
     <div class="cap2" style="margin-bottom:${(m.pf||[]).length?4:10}px">${escapeHtml(rest.join(' · '))}${m.sc&&!m.d?` <a class="sclink" href="/scenes?open=${encodeURIComponent(m.sc)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab)" aria-label="Scene details">↗</a>`:''}</div>`; })()}
-    ${(m.pf||[]).length?`<div class="chips pfs">${m.pf.map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}</div>`:''}
+    ${(m.pf||[]).length?`<div class="chips pfs">${m.pf.map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}${window.mcPSearch?mcPSearch.btn({performer:m.pf,title:m.st,code:(S.scn[m.sc]||[])[1],studio:(S.scn[m.sc]||[])[0]}):''}</div>`:''}
     ${localBox(id)}
     <div class="muted" style="margin-bottom:6px">${S.allowWrite?'Tap a tag to remove it':'Struck-through tags are ignored (change that on the Tags tab)'}</div>
     <div class="chips">${(()=>{ const H=S.heldT[id]||{}, gl=[...m.g,...Object.keys(H).filter(t=>H[t].op==='remove'&&!m.g.includes(t))];
@@ -2168,6 +2184,22 @@ $('#restartBtn').onclick=async()=>{
   },2000);
 };
 
+/* Settings → Performer search: the sites the 🔍 next to performer names opens (psearch.js) */
+let PL_ENC={'utf-8':'UTF-8'};
+function plRow(l){ const e=l.enc||'utf-8'; return `<div class="plrow"><input type="text" class="pln" placeholder="Name" value="${escapeHtml(l.name||'')}" autocomplete="off"><select class="ple" aria-label="Encoding">${Object.entries(PL_ENC).map(([k,v])=>`<option value="${k}" ${k===e?'selected':''}>${v}</option>`).join('')}</select><button class="btn less" data-plx aria-label="Remove this site">×</button><input type="url" class="plu" placeholder="https://…{name}…" value="${escapeHtml(l.url||'')}" autocomplete="off"></div>`; }
+function plCheck(inp){ inp.classList.toggle('bad',!!inp.value.trim()&&!inp.value.replace(/%7Bname%7D/gi,'{name}').includes('{name}')); }
+async function loadPl(){ try{ const j=await (await fetch('/api/plinks',{cache:'no-store'})).json(); if(j.encodings) PL_ENC=j.encodings; $('#plRows').innerHTML=(j.links.length?j.links:[{}]).map(plRow).join('');
+  $('#plSum').textContent=j.links.length?`Sites · ${j.links.length}`:'Sites'; if(!j.links.length) $('#plMore').open=true;
+  document.querySelectorAll('#plRows .plu').forEach(plCheck); }catch(e){} }
+$('#plRows').addEventListener('input',e=>{ if(e.target.classList.contains('plu')) plCheck(e.target); });
+$('#plAdd').onclick=()=>$('#plRows').insertAdjacentHTML('beforeend',plRow({}));
+$('#plRows').addEventListener('click',e=>{ const x=e.target.closest('[data-plx]'); if(x) x.closest('.plrow').remove(); });
+$('#plSave').onclick=async()=>{
+  const links=[...document.querySelectorAll('#plRows .plrow')].map(r=>({name:r.querySelector('.pln').value,url:r.querySelector('.plu').value,enc:r.querySelector('.ple').value}));
+  const r=await fetch('/api/plinks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({links})}); const j=await r.json();
+  if(!r.ok){ $('#plRes').textContent=j.error; return; }
+  $('#plRes').textContent=j.links.length?`Saved · ${j.links.length} site${j.links.length>1?'s':''}`:'Saved · none';
+  if(window.mcPSearch) mcPSearch.reload(); loadPl(); };
 let UPD=null;
 async function updCheck(force){
   $('#updTxt').textContent='Checking…'; $('#updGo').hidden=true; $('#updNotes').hidden=true;

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/theme.css">
 <script src="/icons.js"></script>
 <script src="/nav.js"></script>
+<script src="/psearch.js"></script>
 <script src="/watch.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -279,7 +280,7 @@ function openSheet(id){
     <div class="herowrap"><div class="herobox" id="hero" data-s="${id}" title="Tap to play the preview"><img class="hero" src="${shot(s)}" alt=""><span class="play">${ic('player-play')}</span></div>${stepNav(id)}</div>
     <div class="actrow sact" data-wltitle="${esc(s.title||s.file||'Scene '+id)}"><span class="acts"><span class="pill"><button class="spk" id="spk" aria-label="Sound" title="Sound of the preview on / off">${ic('volume-off')}</button></span><span class="pill">${wlButtons('s',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('s',id)}</span></span><h3>${esc(s.title||s.file||'Scene '+id)}</h3></div>
     <div class="muted">${esc([s.code,s.studio,s.date].filter(Boolean).join(' · '))}</div>
-    ${(s.performers||[]).length?`<div class="chips"><span class="lab">Performers</span>${s.performers.map(n=>`<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
+    ${(s.performers||[]).length?`<div class="chips"><span class="lab">Performers</span>${s.performers.map(n=>`<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('')}${window.mcPSearch?mcPSearch.btn({performer:s.performers,title:s.title,code:s.code,studio:s.studio}):''}</div>`:''}
     ${(s.tags||[]).length?`<div class="chips tg"><span class="lab">Tags</span>${s.tags.map(n=>`<button class="chip" data-q="${esc(n)}">${esc(n)}</button>`).join('')}</div>`:''}
     <div class="kv">${kv.map(([k,v])=>`<span>${k}</span><span>${esc(v)}</span>`).join('')}</div>
     <div class="sech"><span class="muted">${s._mk.length?`Markers · ${s._mk.length}`:'No markers in Marker Clusters'}</span>

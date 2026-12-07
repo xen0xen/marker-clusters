@@ -11,6 +11,8 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import codecs
+import re
 import hashlib
 import io
 import json
@@ -87,6 +89,17 @@ def replace_file(tmp: Path, dst: Path, tries: int = 25):
             if i == tries - 1:
                 raise
             time.sleep(0.2)
+
+
+# Web search links (Settings → Web search): an address with {name} where the name goes, and the encoding the site
+# wants for it (UTF-8 for nearly every site; older ones may want EUC-JP, Shift_JIS, GBK …)
+PLINK_ENC = {"utf-8": "UTF-8", "euc_jp": "EUC-JP", "cp932": "Shift_JIS", "gbk": "GBK", "big5": "Big5",
+             "euc_kr": "EUC-KR", "cp1251": "Windows-1251", "cp1252": "Latin-1"}
+
+
+def plink_fill(url, name, enc="utf-8"):
+    from urllib.parse import quote
+    return url.replace("{name}", quote(name, safe="", encoding=enc if enc in PLINK_ENC else "utf-8", errors="replace"))
 
 
 def write_json(path: Path, obj):
@@ -2892,7 +2905,7 @@ def make_handler(app: App):
 
         def send(self, code, body: bytes, ctype="application/json; charset=utf-8", cache=False):
             if ctype.startswith("text/html"):   # a new theme / icons file → browsers fetch it again
-                for name, attr in (("theme.css", b'href="/theme.css"'), ("icons.js", b'src="/icons.js"'), ("watch.js", b'src="/watch.js"'), ("nav.js", b'src="/nav.js"')):
+                for name, attr in (("theme.css", b'href="/theme.css"'), ("icons.js", b'src="/icons.js"'), ("watch.js", b'src="/watch.js"'), ("nav.js", b'src="/nav.js"'), ("psearch.js", b'src="/psearch.js"')):
                     if attr in body:
                         tf = HERE / name
                         body = body.replace(attr, attr[:-1] + b'?v=%d"' % (int(tf.stat().st_mtime) if tf.exists() else 0), 1)
@@ -3226,6 +3239,21 @@ def make_handler(app: App):
                     return f"/help_img/{mo.group(1)}?v={int(f.stat().st_mtime) if f.exists() else 0}\""
                 page = _re.sub(r'/help_img/([A-Za-z0-9_.-]+\.jpg)"', _ver, (HERE / "help.html").read_text(encoding="utf-8"))
                 return self.send(200, page.encode("utf-8"), "text/html; charset=utf-8")
+            if path == "/psearch.js" and (HERE / "psearch.js").exists():   # the 🔍 next to performer names (search links)
+                return self.send(200, (HERE / "psearch.js").read_bytes(), "text/javascript; charset=utf-8")
+            if path == "/api/plinks":   # web search links (Settings → Web search)
+                return self.json(200, {"links": read_json(app.cache.root / "plinks.json", []), "encodings": PLINK_ENC})
+            if path == "/api/plinks/go":   # one link with a name put in, encoded as that site wants; then off to the site
+                qs = parse_qs(urlparse(self.path).query)
+                links = read_json(app.cache.root / "plinks.json", [])
+                try:
+                    link = links[int(qs.get("i", ["-1"])[0])]
+                except (ValueError, IndexError):
+                    return self.json(404, {"error": "No such search link"})
+                url = plink_fill(link["url"], qs.get("name", [""])[0], link.get("enc") or "utf-8")
+                self.send_response(302); self.send_header("Location", url); self.send_header("Content-Length", "0")
+                self.send_header("Referrer-Policy", "no-referrer"); self.end_headers()
+                return
             if path == "/nav.js" and (HERE / "nav.js").exists():   # the page menu every page shares
                 return self.send(200, (HERE / "nav.js").read_bytes(), "text/javascript; charset=utf-8")
             if path == "/watch.js" and (HERE / "watch.js").exists():   # the 👍 / 👎 (Liked / Disliked) buttons every page shares
@@ -4145,6 +4173,21 @@ def make_handler(app: App):
                 if app.fetch.running():
                     app.fetch.proc.terminate()
                 return self.json(200, {"ok": True})
+            if path == "/api/plinks":
+                out = []
+                for x in (data.get("links") or [])[:20]:
+                    name, url = str(x.get("name") or "").strip()[:40], str(x.get("url") or "").strip()[:2000]
+                    url = re.sub(r"%7Bname%7D", "{name}", url, flags=re.I)   # a browser may have encoded the braces
+                    enc = str(x.get("enc") or "utf-8")
+                    if not name and not url:
+                        continue
+                    if not url.startswith(("http://", "https://")) or "{name}" not in url:
+                        return self.json(400, {"error": f"“{name or url[:30]}”: the address must start with http:// or https:// and contain {{name}} where the name goes"})
+                    if enc not in PLINK_ENC:
+                        enc = "utf-8"
+                    out.append({"name": name or url.split("/")[2], "url": url, "enc": enc})
+                write_json(app.cache.root / "plinks.json", out)
+                return self.json(200, {"links": out, "encodings": PLINK_ENC})
             if path == "/api/update/opts":
                 import updater
                 return self.json(200, updater.set_opts(app.cache.root, auto=data.get("auto")))
