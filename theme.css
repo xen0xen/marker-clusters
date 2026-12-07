@@ -85,7 +85,13 @@ body .toast[data-kind="bad"]::before{background:var(--toast-bad)}
 
 /* Page menu (nav.js): one round button, the same on every page */
 .navm{position:relative;flex:none;display:inline-block}
-.navbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer}
+.navbtn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer;position:relative}
+.navdot{position:absolute;top:2px;right:2px;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--bg)}
+.navpop a.upd{color:var(--accent);font-weight:600}
+.updbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:70;max-width:520px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 14px;background:var(--raised);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:14px;color:var(--ctl)}
+.updbar span{flex:1;min-width:0}
+.updbar .go{color:var(--on-accent);background:var(--accent);border-radius:8px;padding:6px 12px;font-weight:600;text-decoration:none;flex:none}
+.updbar button{background:none;border:0;color:var(--sub);font:inherit;padding:6px 4px;cursor:pointer;flex:none}
 .navbtn svg{width:18px;height:18px}
 .navbtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
 .navpop{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:190px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}

@@ -80,7 +80,7 @@ With the small plugin in `stash-plugin/marker-clusters`:
 - **Start Marker Clusters** from Stash: Stash → Settings → Tasks → Plugin Tasks → Marker Clusters → **Start Marker Clusters** opens the serve window, unless it is already running. It works once serve has been started on this PC at least once (serve notes where its folder is), and only when Stash runs on the same PC as a normal program (not as a Windows service or in Docker, which can't open a window there).
 - **Notices**: Stash tells Marker Clusters when markers or scenes are added, changed or deleted, so new markers come in without pressing Fetch.
 
-To add it, press **Add to Stash** on the setup page (Settings → Stash connection). That works when Stash runs on this PC. Otherwise, or if it reports a problem:
+To add it, press **Add to Stash** on the setup page (Settings → Stash connection). That works when Stash runs on this PC. Or add it as a plugin source, so Stash also keeps it up to date: Stash → Settings → Plugins → Available Plugins → **Add Source** with `https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml`, then install "Marker Clusters"; later Check for updates offers new versions. Otherwise, or if either reports a problem:
 
 1. Copy the folder `stash-plugin/marker-clusters` into Stash's `plugins` folder (next to Stash's `config.yml`, e.g. `C:\Users\you\.stash\plugins`).
 2. Stash → Settings → Plugins → **Reload plugins**. "Marker Clusters" appears.
@@ -137,6 +137,10 @@ Notes:
 - `common.sh` holds shared script code; don't run it on its own.
 
 ## Updating
+
+**From Settings (recommended)**: Settings → **Updates** shows this copy's version and the newest release on GitHub; **Update** downloads that release's update zip for this system, checks it against the SHA-256 GitHub keeps for it (a mismatch changes nothing), copies the program files it replaces to `backups/update-<old version>-<time>/`, puts the new ones in place, installs new Python packages if `requirements.txt` changed, and restarts. Your files are never touched: `settings.bat` / `settings.sh`, `cache/`, `tools/`, `backups/`, and anything not in the update zip. If `serve.bat` / `serve.command` itself changed, close the server window and start serve again. **Check by itself once a day** (on by default) asks GitHub's release list a minute after start and then daily; when there is something new, a dot shows on the ☰ button on every page, the menu starts with "Update to …", and a note at the bottom appears once per release (Later hides it for that release). Turn it off and nothing goes to GitHub until you press Check for updates. Test builds (`-test`) are not on GitHub; a public release with the same number counts as newer.
+
+**By hand**:
 
 Each release comes as zips per system, with the version in the name:
 
@@ -275,7 +279,8 @@ Prepares searching your videos for scenes like a cluster. Each frame of the spri
 - To redo one scene, tap its row and press "Redo this scene" ("Vectorize this scene" if not done).
 - "No sprite" scenes had no sprite. Generate sprites in Stash and include them again.
 - Scenes deleted in Stash drop out of Sprite search once the scene list is updated (Update from Stash here, or by itself with the Stash plugin), and their sprite vectors are deleted then: the video is gone, so they are of no use. Not while vectorizing runs (next time), and not when more than a third of the vectorized scenes would go at once (e.g. a library Stash can't reach for a while): those are only left out of search.
-- The time estimate starts from a guess (35 frames per second) and is updated from real runs. At the end of a run the log shows where the time went (download, decode + crop, preprocess, model, save), so you can see whether the network, the CPU or the graphics card is the slow part.
+- When Stash runs on the same PC, the sprite images are read straight from Stash's generated folder (Stash tells where it is), not downloaded; only the small VTT files go over the network. A file that isn't there is downloaded as before, and the end of the log says how many came from each. Stash in Docker or on another path: set `STASH_GENERATED` in settings.bat / settings.sh to the generated folder as this PC sees it (`off` to always download).
+- The time estimate starts from a guess (35 frames per second) and is updated from real runs. At the end of a run the log shows where the time went (download, read from Stash's folder, decode + crop, preprocess, model, save), so you can see whether the network, the CPU or the graphics card is the slow part.
 - A scene that already has vectors keeps them when Stash doesn't answer (network error, sprites being regenerated); only scenes without vectors are marked as having no sprite. If the graphics card runs out of memory, the batch is halved and the scene tried again.
 - Stored in `cache/sprites/<model>/v/`, about 10 MB per 10,000 frames. For searching, the same vectors are also kept in one file (`pack_v.bin`, `pack_t.bin`, `pack.json` next to `v/`), so search reads one file instead of one per scene: the same size again on disk. It is made on the first search after updating, added to as scenes are vectorized, written anew when a scene is redone, and rebuilt from `v/` by itself if it goes missing or doesn't match. Backups leave it out.
 - Play count and last played need a fairly recent Stash; if unavailable, those items are hidden.

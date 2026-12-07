@@ -597,6 +597,13 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
         <span class="muted" id="restartNote">Only needed after replacing the program files.</span>
       </div>
     </div>
+    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="updBox">
+      <label style="font-weight:600">Updates</label>
+      <p class="muted" id="updTxt" style="margin:6px 0 0"></p>
+      <label class="muted" style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-weight:400"><input type="checkbox" id="updAuto"> Check by itself once a day</label>
+      <div class="tools" style="margin:8px 0 0"><button class="btn" id="updCheck">Check for updates</button><button class="btn pri" id="updGo" hidden>Update</button><a class="muted" id="updNotes" target="_blank" rel="noopener" hidden>What's new</a></div>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">Updates come from the releases on GitHub. Your settings, cache and tools stay as they are; the old program files are kept in backups/. The Stash plugin updates in Stash: Settings → Plugins → Available Plugins → Add Source, with the address <span style="user-select:all;word-break:break-all">https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml</span>.</p>
+    </div>
   </section>
 </main>
 
@@ -1025,7 +1032,7 @@ function showView(v, fresh=false){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='tags') renderTags();
   pwFields(v==='settings');
-  if(v==='settings'){ loadAuth(); loadAuto(); loadMcp(); syncPlayMode(); bkPoll(); loadBk(); }
+  if(v==='settings'){ loadAuth(); loadAuto(); loadMcp(); syncPlayMode(); bkPoll(); loadBk(); updLoad(); }
   // Only the open tab keeps its thumbnails in the page: the others are emptied and drawn again when opened
   // (a hidden tab's pictures still take memory, and iPhones reload the page when it uses too much)
   if(v!=='clusters') $('#clusters').innerHTML='';
@@ -2130,6 +2137,43 @@ $('#restartBtn').onclick=async()=>{
     try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ location.reload(); return; } }catch(e){}
     setTimeout(wait,1000);
   },2000);
+};
+
+let UPD=null;
+async function updCheck(force){
+  $('#updTxt').textContent='Checking…'; $('#updGo').hidden=true; $('#updNotes').hidden=true;
+  try{ const r=await fetch('/api/update/check'+(force?'?force=1':''),{cache:'no-store'}); const j=await r.json(); if(!r.ok) throw new Error(j.error);
+    UPD=j; if('auto' in j) $('#updAuto').checked=!!j.auto; try{ sessionStorage.setItem('mc.upd',JSON.stringify({latest:j.latest,newer:j.newer,current:j.current,auto:j.auto})); }catch(_){}
+    const cur=`This copy: ${j.current}${j.test_build?' (a test build)':''}.`;
+    if(j.newer){ $('#updTxt').textContent=`${cur} ${j.latest} is available.`+(j.asset?'':' (no update file for this system yet)'); $('#updGo').hidden=!j.asset; $('#updGo').textContent=`Update to ${j.latest}`; }
+    else $('#updTxt').textContent=`${cur} Up to date (newest release: ${j.latest}).`;
+    if(j.url){ $('#updNotes').href=j.url; $('#updNotes').hidden=false; }
+  }catch(e){ $('#updTxt').textContent='Could not check: '+e.message; }
+}
+async function updLoad(){   // when checking by itself is off, nothing goes to GitHub until Check is pressed
+  try{ const f=await (await fetch('/api/update/flag',{cache:'no-store'})).json(); $('#updAuto').checked=!!f.auto;
+    if(f.auto) return updCheck(false);
+    $('#updTxt').textContent=`This copy: ${f.current}.`+(f.newer?` ${f.latest} is available.`:''); $('#updGo').hidden=true;
+  }catch(e){} }
+$('#updCheck').onclick=()=>updCheck(true);
+$('#updAuto').onchange=async e=>{ try{ await fetch('/api/update/opts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({auto:e.target.checked})}); }catch(_){} };
+$('#updGo').onclick=async()=>{
+  if(!UPD||!confirm(`Update to ${UPD.latest}? The server restarts when it is done.`)) return;
+  const r=await fetch('/api/update/apply',{method:'POST'}); const j=await r.json(); if(!r.ok){ alert(j.error); return; }
+  $('#busy').classList.add('on'); $('#busyText').textContent='Updating…';
+  (async function poll(){
+    let st; try{ st=await (await fetch('/api/update/state',{cache:'no-store'})).json(); }catch(e){ return setTimeout(poll,1000); }
+    if(st.phase==='Failed'){ $('#busy').classList.remove('on'); alert('Update failed: '+st.error); return; }
+    if(st.phase!=='Done'){ $('#busyText').textContent=st.phase+'…'; return setTimeout(poll,800); }
+    const d=st.done||{}; let msg=`Updated to ${d.to}.`;
+    if(d.packages==='failed') msg+=' New Python packages could not be installed: run setup again.';
+    if(d.plugin_changed) msg+=' The Stash plugin changed too: update it in Stash (Settings → Plugins).';
+    if(d.manual_restart||!st.restartable){ $('#busy').classList.remove('on');
+      alert(msg+' Close the server window and start serve again to use the new version.'); return; }
+    $('#busyText').textContent='Restarting server…';
+    await fetch('/api/restart',{method:'POST'}).catch(()=>{});
+    setTimeout(async function wait(){ try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ alert(msg); location.reload(); return; } }catch(e){} setTimeout(wait,1000); },2500);
+  })();
 };
 
 load().then(()=>{ loadAuto(); loadVz(); });

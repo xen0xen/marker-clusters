@@ -181,7 +181,7 @@ ol.steps>li{margin:8px 0}
 <h3>3-5. Optional: search preparation</h3>
 <p>Not needed for clusters, ratings or battles. Both are slow on a large library, so they run only when you start them, and can be stopped and continued later.</p>
 <ul>
-<li><b>Sprite search prep</b> (for Search sprites): Stash must have generated sprites (Stash → Settings → Tasks → Generate, with Sprites ticked). Open ☰ → Sprite search prep (or Settings → Search preparation), press <span class="b">Update</span>, set "Vectorize the top" to about <code>20</code> and press <span class="b">Start</span> to see the speed, then do the rest (overnight is a good time). Then ☰ → <b>Sprite search</b>: type what should be in the picture in <b>Look</b>, or start from examples (<span class="b">Search sprites</span> on an Auto group or in Custom, or Similar moments in a marker's details).</li>
+<li><b>Sprite search prep</b> (for Search sprites): Stash must have generated sprites (Stash → Settings → Tasks → Generate, with Sprites ticked). Open ☰ → Sprite search prep (or Settings → Search preparation), press <span class="b">Update</span>, set "Vectorize the top" to about <code>20</code> and press <span class="b">Start</span> to see the speed, then do the rest (overnight is a good time). With Stash on the same PC, the sprite images are read straight from Stash's folder, not downloaded (Stash in Docker: see the guide). Then ☰ → <b>Sprite search</b>: type what should be in the picture in <b>Look</b>, or start from examples (<span class="b">Search sprites</span> on an Auto group or in Custom, or Similar moments in a marker's details).</li>
 <li><b>Semantic search prep</b> (search by meaning): run <b>setup_text</b> once, then choose a model for your titles' language and press <span class="b">Build</span>. Without setup_text, the <b>TF-IDF</b> option (word overlap, any language) still works.</li>
 <li><b>Performers</b>: press <span class="b">Update from Stash</span> on the Performers page to import performers.</li>
 </ul>
@@ -192,7 +192,9 @@ ol.steps>li{margin:8px 0}
 <li><code>…-dist.zip</code>: for a new install or for sharing. Includes a blank settings file.</li>
 <li><code>…-update.zip</code>: for updating. No settings file, so your settings stay.</li>
 </ul>
-<p>Copy the files from the update zip's <code>marker-cluster</code> folder over your folder, then press Settings → <span class="b">Restart server</span> (or restart the serve script), and reload the page. The serve window shows the running version.</p>
+<p>The easy way: Settings → <span class="b">Updates</span> → <span class="b">Update</span>. Marker Clusters downloads the newest release from GitHub, checks it against GitHub's checksum, replaces its program files (settings, cache and tools stay; the old files go to <code>backups/</code>) and restarts. It checks by itself once a day (a dot on the ☰ button and a note at the bottom when there is something new; Later hides the note for that release); turn this off under Updates if you prefer.</p>
+<p>By hand: copy the files from the update zip's <code>marker-cluster</code> folder over your folder, then press Settings → <span class="b">Restart server</span> (or restart the serve script), and reload the page. The serve window shows the running version.</p>
+<p>The Stash plugin updates in Stash: Settings → Plugins → Available Plugins → Add Source, with the address <code>https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml</code>. Stash then offers updates of the plugin with Check for updates.</p>
 
 <!-- ============================================================ -->
 <h2 id="screens">4. Screens, item by item</h2>
@@ -369,7 +371,7 @@ ol.steps>li{margin:8px 0}
   <li><b>Access password</b>: off by default. When set, a device that opens Marker Clusters first gets a sign-in page; after entering the password once it stays signed in (about 400 days, or until signed out). Devices are listed with their last visit and can be renamed or signed out. This PC (127.0.0.1) never needs the password, so a forgotten one can be changed there.</li>
   </ul></li>
 <li><b>Clustering</b> (folded, advanced): the values below, leaving out blank previews (with <span class="b">Fetch blank previews again</span> once they are generated in Stash), Flip-invariant (with <span class="b">Make flip vectors</span> the first time), the <b>Image model</b> (vectors are kept per model; a new model also needs Sprite search prep again), the <b>Image neighbor check</b>, and the last run's timings. They take effect on <span class="b">Re-cluster</span>.</li>
-<li><b>Other</b>: Face recognition (Visage) and <span class="b">Restart server</span> (after updating the program files).</li>
+<li><b>Other</b>: Face recognition (Visage), <span class="b">Restart server</span> (after updating the program files by hand) and <span class="b">Updates</span> (check for and install a new release; see 3-6).</li>
 </ul></div>
 <div class="shot"><img src="/help_img/settings2.jpg" alt="Settings 2" loading="lazy">
 <table>

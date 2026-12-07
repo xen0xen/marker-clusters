@@ -3246,6 +3246,20 @@ def make_handler(app: App):
             if path == "/api/state":
                 app.reload_if_changed()
                 return self.json(200, app.state())
+            if path == "/api/update/check":
+                import updater
+                try:
+                    info = updater.check(disk_version(), force=parse_qs(urlparse(self.path).query).get("force", [""])[0] == "1")
+                    updater.set_opts(app.cache.root, checked=time.time(), latest=info["latest"])
+                    return self.json(200, dict(info, auto=updater.opts(app.cache.root)["auto"]))
+                except Exception as e:
+                    return self.json(502, {"error": f"Could not reach GitHub: {e}"})
+            if path == "/api/update/flag":
+                import updater
+                return self.json(200, updater.flag(app.cache.root, disk_version()))
+            if path == "/api/update/state":
+                import updater
+                return self.json(200, dict(updater.state, restartable=os.environ.get("MC_LOOP") == "1"))
             if path == "/api/fetch/status":
                 return self.json(200, app.fetch.status())
             if path.startswith("/preview/") or path.startswith("/tpreview/"):   # the marker's preview from Stash (webp animation or mp4 video), kept on disk;
@@ -4131,6 +4145,27 @@ def make_handler(app: App):
                 if app.fetch.running():
                     app.fetch.proc.terminate()
                 return self.json(200, {"ok": True})
+            if path == "/api/update/opts":
+                import updater
+                return self.json(200, updater.set_opts(app.cache.root, auto=data.get("auto")))
+            if path == "/api/update/apply":
+                import updater
+                if str(updater.state.get("phase", "")).startswith(("Checking", "Downloading", "Installing")):
+                    return self.json(409, {"error": "An update is already running"})
+                def busy():
+                    if app.fetch.running():
+                        return "Wait for Update from Stash to finish first"
+                    if app.sprite_job.running():
+                        return "Wait for the sprite search preparation to finish first"
+                    return None
+                def run():
+                    try:
+                        updater.apply(HERE, disk_version(), log=log, busy=busy)
+                    except Exception as e:
+                        log(f"[update] failed: {e}")
+                updater.state.update(phase="Checking", error="", done=None)
+                threading.Thread(target=run, daemon=True).start()
+                return self.json(200, {"ok": True})
             if path == "/api/restart":
                 if os.environ.get("MC_LOOP") != "1":
                     return self.json(400, {"error": "Start the server with serve (.bat on Windows, .command on Mac) to use restart"})
@@ -4186,6 +4221,8 @@ def cmd_serve(args):
         if p.hostname in ("localhost", "127.0.0.1"):
             args.stash_public_url = f"{p.scheme}://{ip}:{p.port or 9999}"
     app = App(args)
+    import updater
+    updater.start_auto(app.cache.root, disk_version, log=log)   # a minute after start, then daily (Settings -> Updates)
     from automate import Auto
     app.auto = Auto(app)
     from visage import Visage

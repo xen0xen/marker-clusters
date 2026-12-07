@@ -12,3 +12,6 @@ set FFMPEG=
 rem Optional: the port Marker Clusters listens on (default 8766; use another if a different program has it). If you change it, also set the
 rem address in the Marker Clusters plugin in Stash.
 set MC_PORT=
+rem Optional: Stash's generated folder as this PC sees it, when Stash runs in Docker or elsewhere (sprite images are
+rem then read from its vtt folder instead of downloaded). Empty = ask Stash. off = always download.
+set STASH_GENERATED=

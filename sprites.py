@@ -181,6 +181,44 @@ def parse_vtt(text):
     return cues
 
 
+def sprite_file_name(vtt_text):
+    """The sprite image's file name as the VTT names it (Stash writes "<hash>_sprite.jpg#xywh=..."), or None."""
+    for l in vtt_text.splitlines():
+        if "#xywh=" in l:
+            name = l.strip().split("#", 1)[0].replace("\\", "/").rsplit("/", 1)[-1]
+            return name if re.fullmatch(r"[A-Za-z0-9_.-]+\.(jpg|jpeg|png|webp)", name, re.I) else None
+    return None
+
+
+def url_file_name(url):
+    """Older Stash serves the sprite at /scene/<hash>_sprite.jpg: the same name as the file"""
+    name = (url or "").split("?", 1)[0].rsplit("/", 1)[-1]
+    return name if re.fullmatch(r"[A-Za-z0-9_.-]+_sprite\.jpg", name) else None
+
+
+def generated_dir(stash, setting=None):
+    """Stash's generated folder when this PC can read it (Stash on the same machine), else None.
+    setting: a folder (Stash in Docker: the host side of the mapping), "off", or empty = ask Stash."""
+    setting = (setting or "").strip()
+    if setting.lower() == "off":
+        return None
+    path, base = setting, ""
+    if not path:
+        try:
+            g = stash.gql("query { configuration { general { generatedPath configFilePath } } }") \
+                .get("configuration", {}).get("general", {})
+            path, base = g.get("generatedPath") or "", g.get("configFilePath") or ""
+        except Exception:
+            return None
+    if not path:
+        return None
+    p = Path(path).expanduser()
+    if not p.is_absolute() and base:   # a relative setting is relative to Stash's config folder
+        p = Path(base).expanduser().parent / p
+    p = p / "vtt"
+    return p if p.is_absolute() and p.is_dir() else None
+
+
 # ───────────────────────────── Vectorizing ─────────────────────────────
 
 def cmd_build(args):
@@ -201,8 +239,30 @@ def cmd_build(args):
     embedder = None  # load CLIP only if a scene actually needs new vectors
     t_all, frames_total, t_embed = time.time(), 0, 0.0
     skipped = missing = kept = 0
-    st = {"download": 0.0, "decode": 0.0, "preprocess": 0.0, "model": 0.0, "save": 0.0, "load_model": 0.0}   # seconds by stage
+    st = {"download": 0.0, "read": 0.0, "decode": 0.0, "preprocess": 0.0, "model": 0.0, "save": 0.0, "load_model": 0.0}   # seconds by stage
     mb = 0.0
+    gen = generated_dir(stash, getattr(args, "generated", None))
+    n_local = n_http = 0
+    if gen:
+        log(f"Sprite images are read from Stash's folder {gen} (Stash on this PC); over the network only when a file is not there")
+
+    def sprite_bytes(s, vtt_text):
+        """The sprite image: from Stash's generated folder when it is there, else over HTTP"""
+        nonlocal mb, n_local, n_http
+        name = (sprite_file_name(vtt_text) or url_file_name(s.get("sprite"))) if gen else None
+        if name:
+            f = gen / name
+            t0 = time.time()
+            try:
+                data = f.read_bytes() if f.is_file() else None
+            except OSError:
+                data = None
+            st["read"] += time.time() - t0
+            if data:
+                n_local += 1; mb += len(data) / 1e6
+                return data, None
+        n_http += 1
+        return fetch(s["sprite"])
     batch = args.batch
     dirty = False
 
@@ -270,7 +330,7 @@ def cmd_build(args):
                     if not cues:
                         no_sprite(sid, "absent", "VTT has no frames")
                         continue
-                    data, why = fetch(s["sprite"])
+                    data, why = sprite_bytes(s, vtt.decode("utf-8", "replace"))
                     if data is None:
                         no_sprite(sid, why, "no answer from Stash (try again later)" if why == "error" else "sprite image missing")
                         continue
@@ -314,12 +374,13 @@ def cmd_build(args):
         write_json(d / "speed.json", sp)
         log(f"Speed: {speed:.1f} frames per second (including downloads)")
         other = max(0.0, wall - sum(st.values()))
-        parts = [("download", st["download"]), ("decode + crop", st["decode"]), ("preprocess", st["preprocess"]),
+        parts = [("download", st["download"]), ("read from Stash's folder", st["read"]), ("decode + crop", st["decode"]), ("preprocess", st["preprocess"]),
                  ("model", st["model"]), ("save", st["save"]), ("loading the model", st["load_model"]), ("other", other)]
         log("Time by stage: " + " · ".join(f"{k} {v:.0f}s ({100 * v / wall:.0f}%)" for k, v in parts if v >= 0.05)
             + f" · {mb:.0f} MB downloaded · batch {batch} on {getattr(embedder, 'device', '?')}")
     log(f"Done: {len(ids)} scenes (skipped as done {skipped}, no sprite / failed {missing}"
-        + (f", kept old vectors {kept}" if kept else "") + f", {frames_total} new frames) {wall:.0f}s")
+        + (f", kept old vectors {kept}" if kept else "") + f", {frames_total} new frames) {wall:.0f}s"
+        + (f" · sprite images from Stash's folder {n_local}, over the network {n_http}" if gen else ""))
 
 
 # ───────────────────────────── Search ─────────────────────────────
@@ -610,6 +671,8 @@ def main():
     b.add_argument("--device", default="auto")
     b.add_argument("--batch", type=int, default=64)
     b.add_argument("--force", action="store_true", help="re-process even if done and unchanged")
+    b.add_argument("--generated", default=os.environ.get("STASH_GENERATED", ""),
+                   help="Stash's generated folder if Stash does not report one this PC can read (Docker), or off")
     b.set_defaults(func=cmd_build)
     args = ap.parse_args()
     args.func(args)

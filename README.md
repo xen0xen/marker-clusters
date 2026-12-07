@@ -54,7 +54,8 @@ Stash must have generated sprites (Stash → Settings → Tasks → Generate, wi
 3. Vectorize the rest in batches. It takes a long time (with thousands of scenes, many hours on a CPU), so do it
    a few hundred scenes at a time: raise **Vectorize the top**, Start, and let each batch finish (overnight is a good
    time for a big one). Finished scenes are skipped by the next batch, and stopping keeps what is done, so the next
-   Start continues where it left off. Search works on the scenes done so far.
+   Start continues where it left off. Search works on the scenes done so far. When Stash runs on the same PC,
+   the sprite images are read straight from Stash's folder instead of being downloaded.
 4. Open ☰ → **Sprite search** and either type what should be in the picture in **Look**, in English
    (e.g. `a person wearing lingerie`), or start from examples: **Sprite search ↗** on an Auto group, or
    **Similar moments** in a marker's details.
@@ -77,8 +78,14 @@ Add it with **Add to Stash** on the setup page (☰ → Settings → Stash conne
 
 ## Update
 
-Copy the files from the `-update.zip` over your `marker-cluster` folder (your settings are not in it), then press
-Settings → **Restart server** and reload the page.
+Settings → **Updates** → **Update**: Marker Clusters downloads the newest release from GitHub, checks it, replaces its
+program files (your settings, cache and tools stay; the old files go to `backups/`) and restarts. It checks by itself
+once a day and shows a dot on the ☰ button when there is something new; turn that off under Updates if you prefer.
+By hand: copy the files from the `-update.zip` over your `marker-cluster` folder, then Settings → **Restart server**.
+
+The Stash plugin updates in Stash: Settings → Plugins → Available Plugins → **Add Source**, with
+`https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml`. Stash then lists
+"Marker Clusters" and offers updates with Check for updates.
 
 ## More
 

@@ -11,3 +11,6 @@ export FFMPEG=
 # Optional: the port Marker Clusters listens on (default 8766; use another if a different program has it). If you change it, also set the
 # address in the Marker Clusters plugin in Stash.
 export MC_PORT=
+# Optional: Stash's generated folder as this Mac sees it, when Stash runs in Docker or elsewhere (sprite images are
+# then read from its vtt folder instead of downloaded). Empty = ask Stash. off = always download.
+export STASH_GENERATED=
