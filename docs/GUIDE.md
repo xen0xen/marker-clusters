@@ -327,6 +327,8 @@ A grid of whole scenes. Open it from the page menu (☰, at the top of every pag
 
 A separate page to sort performers, find similar ones and group them. Open it from the page menu (☰), or `http://PC:8766/performers`. First press "Update from Stash" (top right) to import performers and their scenes from Stash (seconds).
 
+Performer **aliases** set in Stash are read with the performer list (Update from Stash on this page) and count in every filter box: a performer's alias finds their markers on Wall / Auto / Custom, their scenes on the Scenes page and the performer on this page; performer details list them under "Aliases · n" (folded; tap to open).
+
 No height/weight profile data is used; performers are compared in views built from their scenes and markers.
 
 | View | Contents |

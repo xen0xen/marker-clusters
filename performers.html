@@ -34,6 +34,7 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
 select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:16px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 12px;font-size:14px}
 .btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
+.als{margin:2px 0}.als summary{cursor:pointer;font-size:14px}.als div{margin:2px 0 0;word-break:break-word}
 .gacts{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(74px,.8fr);gap:8px;margin:14px 0 12px}
 .gacts select,.gacts .btn{width:100%;min-width:0;padding:10px 6px;font-size:14px;border-radius:10px;text-overflow:ellipsis}
 .gacts select{padding-left:8px;padding-right:4px}
@@ -281,7 +282,7 @@ async function load(){
   if(j.error){ $('#stat').textContent=j.error; $('#list').innerHTML='<div class="empty">Tap Update from Stash to load the performers.</div>'; return; }
   S.perfs=j.performers; S.byId=Object.fromEntries(S.perfs.map(p=>[p.id,p]));
   { const op=new URLSearchParams(location.search).get('open'); if(op&&!S._opened){ S._opened=1; setTimeout(()=>{ if(S.byId[op]) openPerf(op); },0); } }   // from Feedback S.views=j.views; S.weights=j.weights;
-  for(const p of S.perfs) p._n=(p.name+' '+p.dis).normalize('NFKC').toLowerCase();
+  for(const p of S.perfs) p._n=[p.name,p.dis,...(p.aliases||[])].join(' ').normalize('NFKC').toLowerCase();   // aliases in Stash too
   const rated=S.perfs.filter(p=>p.rating!=null).length;
   $('#stat').textContent=`${S.perfs.length} performers · ${rated} rated · views: ${S.views.join(', ')||'none'}${j.text_model?` (text: ${j.text_model})`:''} · image: ${j.image_model}`;
   S.defaults=j.default_weights; S.lookParts=j.look_parts||[]; S.sets=j.sets||[];
@@ -345,7 +346,7 @@ async function openPerf(id, push=true){
     <div class="shead"><img src="${img(id)}" alt=""><div style="flex:1;min-width:0">
       <div class="actrow" data-wltitle="${esc(p.name)}" style="margin:0 0 4px"><span class="pill">${wlButtons('p',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('p',id)}</span></div>
       <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}${window.mcPSearch?' '+mcPSearch.btn([p.name]):''}</h2>
-      <div class="muted">${esc(meta(p))}</div>
+      <div class="muted">${esc(meta(p))}</div>${(p.aliases||[]).length?`<details class="als"><summary class="muted">Aliases · ${p.aliases.length}</summary><div class="muted">${esc(p.aliases.join(', '))}</div></details>`:''}
       <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div></div></div>
     ${groupActs(id)}
     <div class="tools"><b style="font-size:14px">Similar · ${VIEW_NAMES[S.by]}</b><span style="flex:1"></span>

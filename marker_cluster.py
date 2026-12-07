@@ -1367,7 +1367,7 @@ class App:
                 "old_list": bool(scenes) and "updated" not in scenes[0],
                 "tv": self.thumb_ver(), "markers": mk, "loss": self.loss_sums()[0], "mtags": {k: sorted(x for x in v if x) for k, v in mtags.items()},
                 "sets": sets, "perf_sets": self.perf_sets_light(), "player": self.player,
-                "stash_url": public, "stream_key": self.args.api_key or ""}
+                "stash_url": public, "stream_key": self.args.api_key or "", "palias": self.perf_aliases()}
 
     def perf_img(self, pid):
         """A performer's picture from Stash, small and kept in cache/pimg (for Feedback)."""
@@ -1539,6 +1539,19 @@ class App:
                     out[str(x["id"])] = [st, cd]
             self._scn = (mt, out)
         return self._scn[1]
+
+    def perf_aliases(self):
+        """{performer name: [aliases set in Stash]} for the filter boxes (from the performer list, Performers →
+        Update from Stash); kept until that file changes"""
+        f = self.cache.root / "performers" / "data.json"
+        try:
+            mt = f.stat().st_mtime
+        except OSError:
+            return {}
+        if getattr(self, "_palias", (None,))[0] != mt:
+            d = read_json(f, {})
+            self._palias = (mt, {p["name"]: p["aliases"] for p in d.get("performers", []) if p.get("aliases")})
+        return self._palias[1]
 
     def perf_listing(self, idx):
         """The performer list plus numbers from Marker Clusters' own ratings, for sorting:
@@ -2886,6 +2899,7 @@ class App:
                 "f": os.path.basename(m["path"]),
                 **({"d": m.get("deleted_at") or 1} if m.get("deleted") else {}),
             } for m in self.markers if m["id"] in emb and m["id"] not in gh},
+            "palias": self.perf_aliases(),   # performer name -> aliases from Stash, for the filter boxes
             "tags": tags,
             "ignored": sorted(self.ignored),
             "params": self.params,

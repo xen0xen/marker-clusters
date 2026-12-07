@@ -41,7 +41,7 @@ WEIGHT_KEYS = VIEWS + ("look_sprites",)
 
 PERF_QUERY = """
 query { findPerformers(filter: {per_page: -1}) { count performers {
-  id name disambiguation gender favorite rating100 o_counter scene_count
+  id name disambiguation gender favorite rating100 o_counter scene_count alias_list
 } } }
 """
 SCENE_QUERY = """
@@ -60,13 +60,17 @@ def perf_root(cache_dir) -> Path:
 def cmd_build(args):
     t0 = time.time()
     stash = Stash(args.stash_url, args.api_key)
-    perfs = stash.gql(PERF_QUERY)["findPerformers"]["performers"]
+    try:
+        perfs = stash.gql(PERF_QUERY)["findPerformers"]["performers"]
+    except Exception:   # an older Stash without alias_list
+        perfs = stash.gql(PERF_QUERY.replace(" alias_list", ""))["findPerformers"]["performers"]
     scenes = stash.gql(SCENE_QUERY)["findScenes"]["scenes"]
     data = {
         "performers": [{"id": str(p["id"]), "name": p["name"], "dis": p.get("disambiguation") or "",
                         "gender": p.get("gender") or "", "fav": bool(p.get("favorite")),
                         "rating": p.get("rating100"), "o": p.get("o_counter") or 0,
-                        "scenes": p.get("scene_count") or 0} for p in perfs],
+                        "scenes": p.get("scene_count") or 0,
+                        **({"aliases": [a for a in p["alias_list"] if a and a.strip()]} if p.get("alias_list") else {})} for p in perfs],
         "scenes": [{"id": str(s["id"]), "o": s.get("o_counter") or 0,
                     "studio": [str((s.get("studio") or {}).get("id", "")), (s.get("studio") or {}).get("name", "")],
                     "tags": [[str(t["id"]), t["name"]] for t in s.get("tags") or []],

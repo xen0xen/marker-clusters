@@ -698,7 +698,7 @@ async function load(){
   if(j.version&&j.version.running!==j.version.files&&!S._verWarned){ S._verWarned=1;
     setTimeout(()=>toast(`Updated to ${j.version.files}, but the server still runs ${j.version.running}: restart it (Settings → Restart server)`),800); }
   S.heldT=S.heldT||{}; S.atSel=S.atSel||new Set();
-  S.sets=j.sets||[]; S.scn=j.scn||{}; S.hidden=new Set(j.hidden||[]); S.flips=j.flips||0; S.restartable=!!j.restartable;
+  S.sets=j.sets||[]; S.scn=j.scn||{}; S.palias=j.palias||{}; S.hidden=new Set(j.hidden||[]); S.flips=j.flips||0; S.restartable=!!j.restartable;
   S.perfSets=j.perf_sets||[]; renderPerfSets();
   S.previewKind=j.preview_kind||'webp'; syncPk(); syncPlayMode(); syncBigTitle();
   S.allowWrite=!!j.allow_write; $('#allowWrite').checked=S.allowWrite;
@@ -860,7 +860,7 @@ function pagerHtml(page,pages,hasNext,attr){   // pages null = unknown (Explore)
 }
 function scrollToEl(el){ if(!el) return; const y=el.getBoundingClientRect().top+scrollY-$('#hdr').offsetHeight-60; if(scrollY>y) scrollTo(0,Math.max(0,y)); }
 function mhay(m){
-  const mt=[m.p,...m.g.map(x=>S.tagById[x]?.name||'')], st=(m.sg||[]).map(x=>S.tagById[x]?.name||''), sc=[m.st,m.f,...((S.scn||{})[m.sc]||[])], pf=m.pf||[];
+  const mt=[m.p,...m.g.map(x=>S.tagById[x]?.name||'')], st=(m.sg||[]).map(x=>S.tagById[x]?.name||''), sc=[m.st,m.f,...((S.scn||{})[m.sc]||[])], pf=(m.pf||[]).flatMap(n=>[n,...((S.palias||{})[n]||[])]);   // performers and their aliases in Stash
   m._hay=norm([m.t,...sc,...mt,...st,...pf].join(' '));
   m._hs={all:m._hay, mtag:norm(mt.join(' ')), stag:norm(st.join(' ')), scene:norm(sc.join(' ')), perf:norm(pf.join(' '))};
 }
