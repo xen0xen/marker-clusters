@@ -2,6 +2,22 @@
    Feedback, so any page is one tap from any other (← Back still goes to the screen before).
    Put <span data-navmenu></span> where the button goes. */
 (function(){
+  /* Covering progress with a bar, for waits the server can't measure (re-cluster, restart, update): the bar runs
+     against how long the same kind of wait took last time on this device (kept per kind), slows down near the end
+     and fills when done() is called. window.mcProgress(label, kind) → {label(t), done(), close()} */
+  window.mcProgress=(text,kind)=>{
+    const key='mc.dur.'+kind, guess={cluster:8000,restart:6000,update:25000}[kind]||8000;
+    let exp=guess; try{ exp=+localStorage.getItem(key)||guess; }catch(e){}
+    const el=document.createElement('div'); el.className='mcprog'; el.setAttribute('role','progressbar');
+    el.innerHTML='<div><p></p><div class="bar"><i></i></div></div>'; document.body.appendChild(el);
+    const p=el.querySelector('p'), bar=el.querySelector('i'), t0=Date.now(); p.textContent=text;
+    const tick=()=>{ const x=(Date.now()-t0)/exp;   // straight to 90 % at the usual time, then creeping toward 99 %
+      bar.style.width=(x<1?90*x:90+9*(1-Math.exp(-(x-1)*2)))+'%'; };
+    tick(); const iv=setInterval(tick,250);
+    return { label(t){ p.textContent=t; },
+      done(){ clearInterval(iv); bar.style.width='100%'; try{ localStorage.setItem(key,String(Math.max(500,Date.now()-t0))); }catch(e){} setTimeout(()=>el.remove(),300); },
+      close(){ clearInterval(iv); el.remove(); } };
+  };
   const sv=p=>`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const PAGES=[
     ['/','Markers',sv('<path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/>')],
@@ -49,27 +65,26 @@
   // the Updates box in Settings tells the menu right away what its own check found
   // Update from anywhere: the menu entry, the note and Settings → Updates all run this. Downloads and installs on
   // the server, restarts it and reloads the page; a covering panel shows how far it got.
-  function panel(t){ let p=document.querySelector('.updrun');
-    if(!p){ p=document.createElement('div'); p.className='updrun'; p.innerHTML='<div><span class="spin"></span><p></p></div>'; document.body.appendChild(p); }
-    p.querySelector('p').textContent=t; return p; }
+  let prog=null;
+  function panel(t){ if(!prog) prog=window.mcProgress(t,'update'); else prog.label(t); return prog; }
   window.mcUpdateNow=async latest=>{
     if(!confirm(`Update Marker Clusters to ${latest||'the newest release'}? The server restarts when it is done.`)) return;
     let r, j; try{ r=await fetch('/api/update/apply',{method:'POST'}); j=await r.json(); }catch(e){ alert('Could not start the update: '+e.message); return; }
     if(!r.ok){ alert(j.error||'Could not start the update'); return; }
-    document.querySelectorAll('.updbar').forEach(x=>x.remove()); panel('Updating…');
+    document.querySelectorAll('.updbar').forEach(x=>x.remove()); panel('Updating');
     const done=msg=>{ try{ sessionStorage.removeItem('mc.upd'); }catch(e){} alert(msg); location.reload(); };
     (async function poll(){
       let st; try{ st=await (await fetch('/api/update/state',{cache:'no-store'})).json(); }catch(e){ return setTimeout(poll,1000); }
-      if(st.phase==='Failed'){ document.querySelector('.updrun')?.remove(); alert('Update failed: '+st.error); return; }
-      if(st.phase!=='Done'){ panel(st.phase+'…'); return setTimeout(poll,800); }
+      if(st.phase==='Failed'){ prog&&prog.close(); prog=null; alert('Update failed: '+st.error); return; }
+      if(st.phase!=='Done'){ panel(st.phase.split(' ')[0]); return setTimeout(poll,800); }
       const d=st.done||{}; let msg=`Updated to ${d.to}.`;
       if(d.packages==='failed') msg+=' New Python packages could not be installed: run setup again.';
       if(d.plugin_changed) msg+=' The Stash plugin changed too: update it in Stash (Settings → Plugins).';
-      if(d.manual_restart||!st.restartable){ document.querySelector('.updrun')?.remove();
+      if(d.manual_restart||!st.restartable){ prog&&prog.close(); prog=null;
         alert(msg+' Close the server window and start serve again to use the new version.'); return; }
-      panel('Restarting the server…');
+      prog.done(); prog=window.mcProgress('Restarting','restart');
       await fetch('/api/restart',{method:'POST'}).catch(()=>{});
-      setTimeout(async function wait(){ try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok) return done(msg); }catch(e){} setTimeout(wait,1000); },2500);
+      setTimeout(async function wait(){ try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ prog.done(); return done(msg); } }catch(e){} setTimeout(wait,1000); },2500);
     })();
   };
   document.addEventListener('click',e=>{ const a=e.target.closest('[data-updnow]'); if(!a) return; e.preventDefault();

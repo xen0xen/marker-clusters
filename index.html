@@ -251,12 +251,6 @@ a.btn.simbtn{display:flex;justify-content:center;text-align:center;width:100%;te
 .plist a{background:var(--raised);color:var(--meta);border-radius:999px;padding:6px 12px;font-size:13px;text-decoration:none}
 .sheet .open{background:var(--accent);color:var(--on-accent);border-radius:10px;padding:8px 14px;text-decoration:none;font-weight:600;font-size:14px}
 
-.busy{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center}
-.busy.on{display:flex}
-.busy div{background:var(--card);padding:18px 22px;border-radius:14px;text-align:center;min-width:200px}
-.spin{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;
-  animation:sp 0.9s linear infinite;margin:0 auto 10px}
-@keyframes sp{to{transform:rotate(360deg)}}
 .toast{display:flex;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--meta);color:var(--bg);
   padding:9px 14px;border-radius:10px;font-size:13px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:.95}
@@ -630,7 +624,6 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 
 <div class="sheet-bg" id="sheetBg"></div>
 <div class="sheet" id="sheet"></div>
-<div class="busy" id="busy"><div><div class="spin"></div><div id="busyText">Clustering…</div></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -762,24 +755,23 @@ function syncIgnored(list){   // take the server's list; redraw only if it diffe
 document.addEventListener('visibilitychange',async()=>{ if(document.hidden||!S.tags.length) return;   // back to this tab: changes made in others
   const [ok,j]=await postJSON('/api/ignored',{add:[],remove:[]}); if(ok&&Array.isArray(j.ignored)) syncIgnored(j.ignored); });
 async function runCluster(){
-  const busy=$('#busy'), bt=$('#busyText'), t0=Date.now();
-  busy.classList.add('on'); $('#run').disabled=true;
-  const tick=setInterval(()=>bt.textContent=`Clustering… ${Math.round((Date.now()-t0)/1000)}s`,500);
+  const prog=window.mcProgress('Clustering','cluster'); let ok=false;
+  $('#run').disabled=true;
   try{
     const r=await fetch('/api/cluster',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ignored:[...S.ignored],params:S.params})});
     const j=await r.json();
     if(r.status===409){   // started from another page or device (e.g. the first open): wait for its result
       for(let i=0;i<120&&!S.result;i++){ await new Promise(ok=>setTimeout(ok,5000)); try{ await load(); }catch(_){} }
-      if(S.result){ renderAll(); return; }
+      if(S.result){ renderAll(); ok=true; return; }
     }
     if(!r.ok) throw new Error(j.error||r.status);
     if(j.reloaded){ await load(); }   // show new markers after a fetch
     S.result=j; S.dirty=false; S.expanded.clear();
     renderAll(); window.scrollTo(0,0);
-    toast(`${j.stats.clusters} clusters (${j.stats.timings.total}s)`);
-  }catch(e){ alert('Failed: '+e.message); }
-  finally{ clearInterval(tick); busy.classList.remove('on'); $('#run').disabled=false; }
+    toast(`${j.stats.clusters} clusters (${j.stats.timings.total}s)`); ok=true;
+  }catch(e){ prog.close(); alert('Failed: '+e.message); }
+  finally{ if(ok) prog.done(); else prog.close(); $('#run').disabled=false; }
 }
 
 /* ── Tag on/off ── */
@@ -2181,9 +2173,9 @@ $('#fetchStop').onclick=async()=>{ if(!confirm('Stop fetching? Progress so far i
 $('#restartBtn').onclick=async()=>{
   if(!confirm('Restart the server? This page reloads when it is back.')) return;
   const r=await fetch('/api/restart',{method:'POST'}); const j=await r.json(); if(!r.ok){ alert(j.error); return; }
-  $('#busy').classList.add('on'); $('#busyText').textContent='Restarting server…';
+  const prog=window.mcProgress('Restarting','restart');
   setTimeout(async function wait(){
-    try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ location.reload(); return; } }catch(e){}
+    try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ prog.done(); setTimeout(()=>location.reload(),300); return; } }catch(e){}
     setTimeout(wait,1000);
   },2000);
 };
