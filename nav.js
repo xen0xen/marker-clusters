@@ -46,10 +46,11 @@
   function remount(){ document.querySelectorAll('[data-navmenu]').forEach(el=>{ el.dataset.done=''; }); mount(); }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',()=>{ mount(); bar(); }); else { mount(); bar(); }
   // the Updates box in Settings tells the menu right away what its own check found
-  window.mcNavUpdate=o=>{ if(!o) return; upd=o; try{ sessionStorage.setItem('mc.upd',JSON.stringify(o)); }catch(e){} remount(); };
+  function unbar(){ if(!upd||!upd.newer) document.querySelectorAll('.updbar').forEach(x=>x.remove()); }
+  window.mcNavUpdate=o=>{ if(!o) return; upd=o; try{ sessionStorage.setItem('mc.upd',JSON.stringify(o)); }catch(e){} remount(); unbar(); };
   fetch('/api/update/flag',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{ if(!o) return;
     const was=JSON.stringify(upd); upd=o; try{ sessionStorage.setItem('mc.upd',JSON.stringify(o)); }catch(e){}
-    if(JSON.stringify(o)!==was){ remount(); bar(); } }).catch(()=>{});
+    if(JSON.stringify(o)!==was){ remount(); unbar(); bar(); } }).catch(()=>{});
   fetch('/api/gone/state').then(r=>r.ok?r.json():null).then(o=>{ if(!o) return; const on=!!o.on; try{ sessionStorage.setItem('mc.gone',on?'1':'0'); }catch(e){}
     if(on!==goneOn){ goneOn=on; document.querySelectorAll('[data-navmenu]').forEach(el=>{ el.dataset.done=''; }); mount(); } }).catch(()=>{});
 })();

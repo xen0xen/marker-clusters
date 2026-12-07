@@ -2172,7 +2172,7 @@ $('#updGo').onclick=async()=>{
       alert(msg+' Close the server window and start serve again to use the new version.'); return; }
     $('#busyText').textContent='Restarting server…';
     await fetch('/api/restart',{method:'POST'}).catch(()=>{});
-    setTimeout(async function wait(){ try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ alert(msg); location.reload(); return; } }catch(e){} setTimeout(wait,1000); },2500);
+    setTimeout(async function wait(){ try{ const x=await fetch('/api/state',{cache:'no-store'}); if(x.ok){ try{ sessionStorage.removeItem('mc.upd'); }catch(_){} alert(msg); location.reload(); return; } }catch(e){} setTimeout(wait,1000); },2500);
   })();
 };
 
