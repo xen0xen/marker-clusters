@@ -185,7 +185,7 @@ async function load(){
   for(const s of j.scenes){
     s._mk=S.mk[s.id]||[]; s._L=(j.loss||{})[s.id]||0;   // losses of its low-rated / unrated markers
     const mr=s._mk.map(x=>x[3]).filter(x=>x!=null); s._mr=mr.length?Math.max(...mr):null;
-    s._hay=norm([s.title,s.code,s.studio,s.file,...(s.performers||[]).flatMap(n=>[n,...((j.palias||{})[n]||[])]),...(s.tags||[]),...((j.mtags||{})[s.id]||[])].join(' '));   // performers' aliases in Stash too
+    s._hay=norm([(j.wtext||{})[String(s.id)]||'',s.title,s.code,s.studio,s.file,...(s.performers||[]).flatMap(n=>[n,...((j.palias||{})[n]||[])]),...(s.tags||[]),...((j.mtags||{})[s.id]||[])].join(' '));   // performers' aliases in Stash too
   }
   document.querySelectorAll('#sort .play').forEach(o=>o.hidden=!j.has_play);
   $('#ps').innerHTML='<option value="">All performers</option>'+(j.perf_sets||[]).map(x=>`<option value="${x.id}">${esc(x.name)} · ${x.count}</option>`).join('');

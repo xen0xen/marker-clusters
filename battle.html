@@ -66,6 +66,17 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
 .btn[disabled]{opacity:.45;cursor:default}
 .empty{margin:30px 16px;text-align:center;color:var(--sub)}
+/* placement over (7 battles): shown before winner-stays begins */
+.pdone{grid-column:1/-1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0;animation:in .3s cubic-bezier(.22,1,.36,1) both}
+.pdh{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:var(--win)}.pdh svg{width:24px;height:24px;stroke-width:3}
+.pdm{width:min(100%,420px);aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line)}.pdm img{width:100%;height:100%;object-fit:cover;display:block}
+.pdr{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:800;color:var(--head);font-variant-numeric:tabular-nums}.pdr .ar{color:var(--sub);font-weight:500}.pdr .to{color:var(--accent)}
+.pdb{display:flex;gap:4px;width:min(100%,420px)}
+.pdb i{flex:1;max-width:44px;height:20px;border-radius:6px;display:grid;place-items:center;font-style:normal;color:var(--sub);background:var(--raised)}
+.pdb i svg{width:12px;height:12px;stroke-width:3}
+.pdb i.W{background:color-mix(in srgb,var(--win) 22%,var(--card));color:color-mix(in srgb,var(--win) 85%,#fff)}
+.pdb i.L{background:color-mix(in srgb,var(--bad) 20%,var(--card));color:color-mix(in srgb,var(--bad) 85%,#fff)}
+.pdt{font-size:14px;color:var(--sub);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--meta);color:var(--bg);
   padding:9px 14px;border-radius:12px;font-size:14px;display:none;gap:12px;align-items:center;z-index:50;max-width:92vw}
 .toast.on{display:flex}
@@ -199,7 +210,7 @@ function freshKing(){
   const have=[0,1,2,3].filter(b=>cand.some(m=>band(m)===b));
   const pickBand=have.sort((x,y)=>seen[x]-seen[y]||x-y)[0];
   const inBand=cand.filter(m=>band(m)===pickBand);
-  return draw(inBand,m=>unsure(m)*lossy(m)/Math.pow(1+(cnt[m.id]||0),2)/(1+(m.n||0)));
+  return draw(inBand,m=>(m.nom?3:1)*unsure(m)*lossy(m)/Math.pow(1+(cnt[m.id]||0),2)/(1+(m.n||0)));   // division champions (nom) 3 times as often
 }
 // The battle always tries the mp4 preview first; without one it falls back to the animated image, then the still
 function media(m){
@@ -286,6 +297,14 @@ function sendTags(k){   // the picked tags go to the top marker; Stash is not wa
 function tagErr(j){ if(j&&j.tq&&j.tq.err) toast(j.tq.err); }
 function render(){
   renderHead();
+  if(S.placeDone){ const P=S.placeDone, m=P.m;
+    $('#arena').innerHTML=`<div class="pdone"><span class="pdh">${ic('check')}<span>Placed</span></span>
+      <span class="pdm"><img src="/thumbs/${encodeURIComponent(m.id)}.jpg?v=${S.tv}" alt=""></span>
+      <span class="pdr">${P.from!=null?`<b>★${P.from}</b><span class="ar">→</span>`:''}<b class="to">★${P.to??'–'}</b></span>
+      <span class="pdb">${P.res.map(r=>`<i class="${r}">${r==='W'?ic('check'):r==='L'?ic('x'):'='}</i>`).join('')}</span>
+      <span class="pdt">${esc(m.t||m.p)}</span>
+      <button class="btn pri" id="goOn" style="flex:none;padding:10px 26px">Keep going</button></div>`;
+    $('#draw').disabled=$('#skip').disabled=true; $('#tagbox').innerHTML=''; return; }
   if(S.chal&&!S.ch){ $('#arena').innerHTML=`<div class="empty">${S.chal.order.length?`None of the ${S.chal.order.length} challengers beat ${esc(S.anchor.t||S.anchor.p)}. Nothing was saved.`:'No unrated markers to challenge with.'}<br><br><a class="btn" href="/battle?m=${encodeURIComponent(S.anchor.id)}&mode=challenge">10 more challengers</a> <a class="btn" href="/battle?m=${encodeURIComponent(S.anchor.id)}">Rating battle</a></div>`;
     $('#draw').disabled=$('#skip').disabled=true; renderTags(); return; }
   if(!S.king||!S.ch){ $('#arena').innerHTML=`<div class="empty">${S.pool.length>1||S.prov?'No more opponents to show.':'Rate a few markers first: battles are between rated markers.'}</div>`;
@@ -379,7 +398,7 @@ function note(id,v){   // tells the main page (when it comes back) which ratings
 }
 let busy=false;
 async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5 draw
-  if(!S.ch||busy) return; busy=true;
+  if(!S.ch||busy||S.placeDone) return; busy=true;
   const k=S.king, c=S.ch, kr=k.r, cr=c.r;
   if(S.tsel&&S.tsel.size){ toast(`${S.tsel.size} picked tag${S.tsel.size>1?'s':''} not saved`); S.tsel=new Set(); }   // tags go only with Save
   if(w!==.5){ document.querySelector(`.card[data-side="${w?'a':'b'}"]`)?.classList.add('win'); document.querySelector(`.card[data-side="${w?'b':'a'}"]`)?.classList.add('lose'); }
@@ -418,8 +437,12 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
     S.last=msg; setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
   }
   if(S.placing){   // placement: the starting marker stays on top whatever the result
+    if(!S.place){ S.placeRes=[]; S.placeFrom=kr; }
+    S.placeRes=(S.placeRes||[]).slice(0,S.place); S.placeRes.push(w===1?'W':w===0?'L':'D');
     S.place++;
-    if(S.place>=PLACE){ endPlacement(); msg+=' · placement done'; S.last=msg; setTimeout(()=>{ busy=false; render(); },260); return; }
+    if(S.place>=PLACE){   // placement over: say so (its rating and the seven results), then go on when the person taps
+      S.placeDone={m:k, from:S.placeFrom, to:k.r, res:[...S.placeRes]};
+      endPlacement(); msg+=' · placement done'; S.last=msg; setTimeout(()=>{ busy=false; render(); },260); return; }
     S.last=msg; setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
   }
   if(w===0){ S.king=c; S.streak=1; } else S.streak=(S.streak||0)+(w===1?1:0);
@@ -433,6 +456,7 @@ document.addEventListener('click',e=>{ if(e.target.closest('a,.vbar')) return; c
   if(S.held){ startVideos(); setHeld(false); checkPlaying(); return; }   // the phone held the videos back: this tap starts them, it is not a vote
   vote(c.dataset.side==='a'?1:0); });
 $('#draw').onclick=()=>vote(.5);
+document.addEventListener('click',e=>{ if(e.target.closest('#goOn')){ e.stopPropagation(); S.placeDone=null; render(); } },true);
 $('#skip').onclick=()=>{ if(!S.ch) return; if(S.chal){ S.chal.i++; nextChallenger(); return; } S.skip.add(S.ch.id); nextChallenger(); };
 $('#undo').onclick=async()=>{
   const h=S.hist[S.hist.length-1]; if(!h||busy) return;
@@ -442,11 +466,13 @@ $('#undo').onclick=async()=>{
   const j=await post('/api/battle/undo',{}); if(!j){ busy=false; return; }
   applyRatings(j); noteLoss(j);
   { const pk=pairKey(h.king.id,h.ch.id); if(S.met[pk]) S.met[pk]--; }
+  S.placeDone=null; S.placeRes=(S.placeRes||[]).slice(0,h.place);
   S.hist.pop(); S.king=h.king; S.ch=h.ch; S.streak=h.streak; S.prov=h.prov; S.placing=h.placing; S.place=h.place; S.qual=h.qual; S.anchor=h.anchor; S.mainStart=h.mainStart; S.last=h.last; S.n=h.n; S.pairs.length=h.pairs; S.log.length=h.log;
   busy=false; render(); toast('Undone: ratings worked out again without that pick');
 };
 addEventListener('keydown',e=>{
   if(e.target.closest('input,select,textarea')) return;
+  if(S.placeDone&&e.key==='Enter'){ S.placeDone=null; render(); return; }
   if(e.key==='ArrowLeft'||e.key==='ArrowUp'){ vote(1); e.preventDefault(); }
   else if(e.key==='ArrowRight'){ vote(0); e.preventDefault(); }
   else if(e.key==='ArrowDown'){ vote(.5); e.preventDefault(); }

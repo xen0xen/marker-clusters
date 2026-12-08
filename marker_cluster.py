@@ -149,17 +149,18 @@ def text_filter(q: str):
     return lambda hay: all(t in hay for t in inc) and not any(t in hay for t in exc)
 
 
-def marker_hay(m, perfs=None, scope="all", sinfo=None, aliases=None):
+def marker_hay(m, perfs=None, scope="all", sinfo=None, aliases=None, note=None):
     """The text a filter box searches. scope (the filter box's option): all, mtag (marker tags), stag (scene tags),
     scene (scene title, file, studio, code), perf (performers). sinfo: (studio, code) of the scene, when known.
-    aliases: {performer name: [aliases]}, so a performer is found by an alias too (as in the pages' filter boxes)"""
+    aliases: {performer name: [aliases]}, so a performer is found by an alias too (as in the pages' filter boxes).
+    note: its Feedback comments (searched with All)"""
     mt = [m.get("primary_tag")] + [x["name"] for x in m.get("tags") or []]
     st = [x["name"] for x in m.get("scene_tags") or []]
     sc = [m.get("scene_title"), os.path.basename(m.get("path") or "")] + list(sinfo or ())
     pf = [x["name"] for x in (m.get("performers") or [] if perfs is None else perfs)]
     if aliases:
         pf += [a for n in pf for a in aliases.get(n) or ()]
-    parts = {"mtag": mt, "stag": st, "scene": sc, "perf": pf}.get(scope) or [m.get("title")] + sc + mt + st + pf
+    parts = {"mtag": mt, "stag": st, "scene": sc, "perf": pf}.get(scope) or [m.get("title")] + sc + mt + st + pf + [note]
     return norm_text(" ".join(p for p in parts if p))
 
 
@@ -1379,7 +1380,8 @@ class App:
                 "old_list": bool(scenes) and "updated" not in scenes[0],
                 "tv": self.thumb_ver(), "markers": mk, "loss": self.loss_sums()[0], "mtags": {k: sorted(x for x in v if x) for k, v in mtags.items()},
                 "sets": sets, "perf_sets": self.perf_sets_light(), "player": self.player,
-                "stash_url": public, "stream_key": self.args.api_key or "", "palias": self.perf_aliases()}
+                "stash_url": public, "stream_key": self.args.api_key or "", "palias": self.perf_aliases(),
+                "wtext": self.watch_text("s")}   # Feedback comments, for the filter box
 
     def perf_img(self, pid):
         """A performer's picture from Stash, small and kept in cache/pimg (for Feedback)."""
@@ -1766,6 +1768,12 @@ class App:
 
     # ── Liked / Disliked: markers ("m") and scenes ("s") to come back to; ↗ opens their details.
     #    v = "up" (👍 worth coming back to) or "down" (👎 not wanted: to clear out later) ──
+    def watch_text(self, k):
+        """Feedback comments as text for the filter boxes: {id: all its comments joined}, for markers "m", scenes "s"
+        or performers "p". (Gone's notes are Gone's own; they are not here.)"""
+        return {x["id"]: " ".join(c.get("text") or "" for c in x.get("comments") or [])
+                for x in self._watch()["items"] if x["k"] == k and x.get("comments")}
+
     def _watch(self):
         """Feedback items: {k: "m" | "s", id, v: "up" | "down" | None, vt: when v was set, added: first seen (epoch s),
         last: latest activity, comments: [{t: epoch s, text}]}. An item with no thumb and no comment is dropped.
@@ -1814,7 +1822,7 @@ class App:
                 if m:
                     e.update(t=m.get("title") or m.get("primary_tag") or "", sc=str(m["scene_id"]), s=m.get("seconds", 0),
                              r=self.meta.get(it["id"], {}).get("rating"), d=bool(m.get("deleted")),
-                             st=stitle.get(str(m["scene_id"]), ""))
+                             st=stitle.get(str(m["scene_id"]), ""), pf=[x["name"] for x in self.eff_perfs(m)])
                 else:
                     e["gone"] = True
             elif it["k"] == "p":
@@ -2223,16 +2231,21 @@ class App:
             self.meta_ver += 1
         return res
 
-    def battle_result(self, a, b, w, promote=None):
+    def battle_result(self, a, b, w, promote=None, bm=None):
         """Record one battle and rate everything again. promote: an unrated starting marker that won or drew its
-        first battle and so becomes rated (by battles only, no hand rating)"""
+        first battle and so becomes rated (by battles only, no hand rating); a list for a division's title match
+        (both may be unrated). bm: the division whose title match this was"""
         a, b = str(a), str(b)
-        if promote:
+        if isinstance(promote, list):
+            promote = [str(x) for x in promote] or None
+        elif promote:
             promote = str(promote)
-            cur = self.meta.setdefault(promote, {})
+        for k in ([promote] if isinstance(promote, str) else promote or []):
+            cur = self.meta.setdefault(k, {})
             cur["rating"] = 50; cur["r0"] = None; cur["updated"] = time.strftime("%Y-%m-%d %H:%M")
         lg = self.battle_log()
-        e = {"t": round(time.time()), "a": a, "b": b, "w": float(w), **({"promote": promote} if promote else {})}
+        e = {"t": round(time.time()), "a": a, "b": b, "w": float(w), **({"promote": promote} if promote else {}),
+             **({"bm": str(bm)} if bm else {})}
         lg["log"].append(e)
         lg["log"] = lg["log"][-20000:]
         res = self.battle_fit()
@@ -2254,11 +2267,12 @@ class App:
         if e.get("lp"):
             self.loss_restore(e["lp"])
             self.dud_sync(e["lp"])
-        if e.get("promote"):   # it was rated by that battle: back to unrated
-            cur = self.meta.get(e["promote"], {})
+        pr = e.get("promote")
+        for k in ([pr] if isinstance(pr, str) else pr or []):   # it was rated by that battle: back to unrated
+            cur = self.meta.get(k, {})
             cur.pop("rating", None); cur.pop("r0", None); cur.pop("s0", None)
             if not cur or set(cur) <= {"updated"}:
-                self.meta.pop(e["promote"], None)
+                self.meta.pop(k, None)
         return e, self.battle_fit()
 
     # Bookmarks (cache/bookmarks.json): a Wall filter saved under a name, with its own rating from battles fought
@@ -2320,6 +2334,41 @@ class App:
         self.bm_save_store()
         return b
 
+    def bm_order(self, ids):
+        """The Divisions tab's order, as the person arranged it: these first in this order, any others after"""
+        st = self.bm_store()
+        rank = {str(x): i for i, x in enumerate(ids or [])}
+        st["bms"].sort(key=lambda b: rank.get(b["id"], len(rank)))
+        self.bm_save_store()
+
+    def bm_hue(self, bid, hue):
+        """A division's color: one of the page's eight (--dv0..7)"""
+        b = self.bm_get(bid)
+        try:
+            hue = int(hue)
+        except (TypeError, ValueError):
+            return None
+        if not b or not 0 <= hue <= 7:
+            return None
+        b["hue"] = hue
+        self.bm_save_store()
+        return b
+
+    def bm_reset(self, bid):
+        """A fresh start for a division's ranking: its battles move to an archive (kept for later analysis), the ladder
+        and the title history start again from the overall rating. Title matches already in the overall rating stay."""
+        bid = str(bid)
+        st = self.bm_store()
+        if not self.bm_get(bid):
+            return False
+        log = st["log"].get(bid) or []
+        if log:
+            st.setdefault("archive", {}).setdefault(bid, []).append({"t": round(time.time()), "log": log})
+        st["log"][bid] = []
+        st.setdefault("ladder", {}).pop(bid, None)
+        self.bm_save_store()
+        return True
+
     def bm_delete(self, bid):
         """Gone from the list; its battles are kept (each is a choice made in that context, for later analysis)"""
         b = self.bm_get(bid)
@@ -2350,15 +2399,78 @@ class App:
         return ranking.fit(ids, {k: self.meta.get(k, {}).get("rating") for k in ids},
                            [(e["a"], e["b"], e["w"]) for e in log])
 
-    def bm_result(self, bid, a, b, w):
-        log = self.bm_store()["log"].setdefault(str(bid), [])
-        e = {"t": round(time.time()), "a": str(a), "b": str(b), "w": float(w)}
+    # The ladder (bookmarks.json "ladder": {division id: [marker ids, #1 first]}): a division's ranking. It starts
+    # from the overall rating (rated ones by the division's fit, unrated ones below); new members join at the
+    # bottom. A challenger that beats the one directly above takes its place; #1 is the champion, who only fights
+    # a challenger that has just beaten #2 (a title match, which also counts as an overall battle, won or lost).
+    def bm_ladder(self, bid, ids=None):
+        bid = str(bid)
+        st = self.bm_store()
+        lads = st.setdefault("ladder", {})
+        old = lads.get(bid) or []
+        known = ids is not None or bid in self._bm_members
+        members = self.bm_members(bid, ids)
+        if known:
+            mem = set(members)
+            cur = [x for x in old if x in mem]
+        else:   # members not sent since the server started: keep the ladder as it is
+            cur = list(old)
+        have = set(cur)
+        new = [x for x in members if x not in have]
+        if new:
+            rated = lambda k: self.meta.get(k, {}).get("rating")
+            if not cur:   # a new ladder: the division's fit (from the overall rating and any battles), unrated ones below
+                res = self.bm_fit(bid, members)
+                new.sort(key=lambda k: (rated(k) is None, -(res.get(k) or (0, 0))[0], -(res.get(k) or (0, 0))[1], k))
+            else:
+                new.sort(key=lambda k: (rated(k) is None, -(rated(k) or 0), k))
+            cur += new
+        if cur != old:
+            lads[bid] = cur
+            self.bm_save_store()
+        return cur
+
+    def bm_result(self, bid, a, b, w, q=None, place=None):
+        """One bout. q: a qualifying bout of that marker (nothing moves); place (with q, on its last bout): it goes
+        in right above this marker ("" = at the bottom)"""
+        bid, a, b, w = str(bid), str(a), str(b), float(w)
+        lad = self.bm_ladder(bid)
+        for x in (a, b):
+            if x not in lad:
+                lad.append(x)
+        if q:
+            q = str(q)
+            log = self.bm_store()["log"].setdefault(bid, [])
+            e = {"t": round(time.time()), "a": a, "b": b, "w": w, "sw": False, "q": 1}
+            if place is not None:
+                i = lad.index(q)
+                e["mv"] = [q, lad[i - 1] if i > 0 else None]
+                lad.pop(i)
+                lad.insert(lad.index(str(place)) if str(place) in lad else len(lad), q)
+            e["champ"] = lad[0]
+            self.bm_store()["ladder"][bid] = lad
+            log.append(e)
+            del log[:-20000]
+            self.bm_save_store()
+            return self.bm_fit(bid)
+        ia, ib = lad.index(a), lad.index(b)
+        dfd, chal = (a, b) if ia < ib else (b, a)
+        idd, ic = min(ia, ib), max(ia, ib)
+        won = (chal == a and w == 1) or (chal == b and w == 0)
+        log = self.bm_store()["log"].setdefault(bid, [])
+        e = {"t": round(time.time()), "a": a, "b": b, "w": w, "sw": won, **({"title": 1} if idd == 0 else {})}
+        if won:   # the challenger takes the place of the one it beat (the ones between move down one)
+            e["mv"] = [chal, lad[ic - 1]]
+            lad.pop(ic); lad.insert(idd, chal)
+        if idd == 0:   # a title match counts in the overall rating too, won or lost (unrated ones get rated by it)
+            self.battle_result(a, b, w, [x for x in (a, b) if self.meta.get(x, {}).get("rating") is None], bm=bid)
+            e["xo"] = 1
+        e["champ"] = lad[0]   # the title holder right after this battle, kept as it was (the title history)
+        self.bm_store()["ladder"][bid] = lad
         log.append(e)
         del log[:-20000]
-        res = self.bm_fit(bid)
-        e["champ"] = self.bm_top(res)   # the title holder right after this battle, kept as it was (the title history)
         self.bm_save_store()
-        return res
+        return self.bm_fit(bid)
 
     @staticmethod
     def bm_top(res):
@@ -2376,7 +2488,7 @@ class App:
                 if out:
                     out[-1]["to"] = e["t"]
                 out.append({"id": c, "from": e["t"], "to": None, "defenses": 0})
-            elif c in (e["a"], e["b"]):
+            elif c in (e["a"], e["b"]) and (e.get("title") or "sw" not in e):   # ladder battles: title matches only
                 out[-1]["defenses"] += 1
         return out
 
@@ -2386,24 +2498,96 @@ class App:
         out = []
         for b in self.bm_list():
             ids = members.get(b["id"]) if isinstance(members, dict) else None
-            res = self.bm_fit(b["id"], ids if isinstance(ids, list) else None)
-            top = sorted(res, key=lambda k: (-res[k][0], -res[k][1]))
+            ids = ids if isinstance(ids, list) else None
+            res = self.bm_fit(b["id"], ids)
+            top = [k for k in self.bm_ladder(b["id"], ids) if k in res]
             reigns = self.bm_reigns(b["id"])
             cur = top[0] if top else None
+            show, form = set(top[:10]), {}   # last five results of the ones shown (W / L / D, oldest first)
+            for e in self.bm_store()["log"].get(b["id"], []):
+                for x, sc in ((e["a"], e["w"]), (e["b"], 1 - e["w"])):
+                    if x in show:
+                        f = form.setdefault(x, [])
+                        f.append("W" if sc == 1 else "L" if sc == 0 else "D"); del f[:-5]
             reign = reigns[-1] if reigns and reigns[-1]["id"] == cur and reigns[-1]["to"] is None else None
             out.append({"id": b["id"], "name": b["name"], "filter": b["filter"], "members": len(res), "battles": b["battles"],
                         "hue": b.get("hue", (int(b["id"]) - 1) % 8),
                         "top": [[k, res[k][0], res[k][3]] for k in top[:10]],
                         "champ": cur, "defenses": reign["defenses"] if reign else 0, "since": reign["from"] if reign else None,
-                        "lineage": reigns[::-1][:30]})
+                        "lineage": reigns[::-1][:30], "form": {k: "".join(v) for k, v in form.items()}})
         return out
 
     def bm_undo(self, bid):
-        log = self.bm_store()["log"].get(str(bid), [])
+        bid = str(bid)
+        log = self.bm_store()["log"].get(bid, [])
         e = log.pop() if log else None
         if e:
+            lad = self.bm_store().setdefault("ladder", {}).get(bid)
+            if e.get("mv") and lad is not None:   # the challenger goes back below the one that was above it
+                chal, above = e["mv"]
+                if chal in lad:
+                    lad.remove(chal)
+                    lad.insert(lad.index(above) + 1 if above in lad else len(lad), chal)
+            if e.get("xo"):   # and the title match leaves the overall rating
+                ol = self.battle_log()["log"]
+                if ol and ol[-1].get("bm") == bid and {ol[-1]["a"], ol[-1]["b"]} == {e["a"], e["b"]}:
+                    self.battle_undo()
             self.bm_save_store()
         return e, self.bm_fit(bid)
+
+    def bm_board(self, bid, ids=None):
+        """The division battle page: the ladder, each member's last five results and bouts, the champion's defenses"""
+        bid = str(bid)
+        lad = self.bm_ladder(bid, ids)
+        byid = {m["id"]: m for m in self.markers if not m.get("deleted")}
+        scn = self.scene_info()   # scene id → [studio, code]
+        info = {}
+        for k in lad:
+            m = byid.get(k)
+            if not m:
+                continue
+            md = self.ui_marker_meta(m)
+            cd = scn.get(str(m["scene_id"]), ["", ""])[1]
+            info[k] = {"id": k, "t": m["title"], "p": m["primary_tag"], "s": m["seconds"], "sc": m["scene_id"],
+                       "st": m["scene_title"] or os.path.basename(m["path"]), "pf": md["pf"], "r": md.get("r"),
+                       **({"cd": cd} if cd else {}),
+                       **({"pk": md["pk"]} if md.get("pk") else {})}
+        form, bouts, last, wl = {}, {}, {}, {}
+        blog = self.bm_store()["log"].get(bid, [])
+        for n, e in enumerate(blog):
+            for x, sc in ((e["a"], e["w"]), (e["b"], 1 - e["w"])):
+                bouts[x] = bouts.get(x, 0) + 1
+                last[x] = n
+                r = wl.setdefault(x, [0, 0])
+                if sc == 1: r[0] += 1
+                elif sc == 0: r[1] += 1
+                f = form.setdefault(x, [])
+                f.append("W" if sc == 1 else "L" if sc == 0 else "D")
+                del f[:-5]
+        reigns = self.bm_reigns(bid)
+        lad = [k for k in lad if k in info]
+        # to qualify (place by halving): never fought here, or not since as many bouts as there are members
+        # (the champion and #2 never qualify)
+        need = [k for k in lad[2:] if k not in last or len(blog) - 1 - last[k] >= len(lad)]
+        cur = lad[0] if lad else None
+        reign = reigns[-1] if reigns and reigns[-1]["id"] == cur and reigns[-1]["to"] is None else None
+        b = self.bm_get(bid) or {}
+        return {"bm": {"id": bid, "name": b.get("name", ""), "hue": b.get("hue", (int(bid) - 1) % 8 if bid.isdigit() else 0)},
+                "lad": lad, "need": need, "info": info, "form": {k: "".join(v) for k, v in form.items() if k in info},
+                "bouts": {k: v for k, v in bouts.items() if k in info}, "n": len(blog),
+                "wl": {k: v for k, v in wl.items() if k in info},
+                "defenses": reign["defenses"] if reign else 0, "tv": self.thumb_ver(), "preview_kind": self.preview_kind,
+                "version": {"running": VERSION, "files": disk_version()}}
+
+    def bm_nominees(self):
+        """Division ladders' champions (rated) and their top three unrated members: brought into the overall battles"""
+        champs, unrated = set(), set()
+        for b in self.bm_list():
+            lad = self.bm_store().get("ladder", {}).get(b["id"]) or []
+            if lad:
+                champs.add(lad[0])
+            unrated |= {k for k in lad[:3] if self.meta.get(k, {}).get("rating") is None}
+        return champs, unrated
 
     def battle_data(self, mid, pf=None, mode=None, bm=None):
         """The marker to place and every rated marker it can be compared with (ratings are Marker Clusters' own).
@@ -2460,7 +2644,9 @@ class App:
         for k in fitted:
             for g in groups.get(k, []):
                 size[g] = size.get(g, 0) + 1
-        pool = [{**ui(m), "sd": round(fitted[m["id"]][2], 3), "n": fitted[m["id"]][3], "g": groups.get(m["id"], [])}
+        champs = set() if bm else self.bm_nominees()[0]   # division champions come up more often on top (Rating battle)
+        pool = [{**ui(m), "sd": round(fitted[m["id"]][2], 3), "n": fitted[m["id"]][3], "g": groups.get(m["id"], []),
+                 **({"nom": 1} if m["id"] in champs else {})}
                 for m in self.markers if m["id"] != mid and m["id"] in fitted]
         blog = self.bm_store()["log"].get(str(bm), []) if bm else self.battle_log()["log"]
         met = {}   # how often each pair has met (all time), so a small group doesn't bring the same opponents back again and again
@@ -2486,6 +2672,15 @@ class App:
             cands = [(m, wt(m)) for m in cands]
             picked = [m for m, w in sorted(((m, w) for m, w in cands if w > 0),
                                            key=lambda x: random.random() ** (1 / x[1]), reverse=True)[:10]]
+            # up to 3 of the 10 are unrated markers in the top three of a division's ladder (nominated)
+            nset = self.bm_nominees()[1]
+            nom = [m for m, w in cands if w > 0 and m["id"] in nset]
+            random.shuffle(nom)
+            nom = nom[:3]
+            if nom:
+                ids0 = {m["id"] for m in nom}
+                picked = (nom + [m for m in picked if m["id"] not in ids0])[:10]
+                random.shuffle(picked)
             unrated = [{**ui(m), "g": groups.get(m["id"], [])} for m in picked]
         names = {k: v["name"] for k, v in tag_index(self.markers).items() if k not in ign}
         return 200, {"anchor": {**ui(byid[mid]), "g": groups.get(mid, [])}, "pool": pool,
@@ -3068,6 +3263,7 @@ class App:
                 **({"d": m.get("deleted_at") or 1} if m.get("deleted") else {}),
             } for m in self.markers if m["id"] in emb and m["id"] not in gh},
             "palias": self.perf_aliases(),   # performer name -> aliases from Stash, for the filter boxes
+            "wtext": self.watch_text("m"),   # Feedback comments on markers, for the filter boxes
             "tags": tags,
             "ignored": sorted(self.ignored),
             "params": self.params,
@@ -3410,7 +3606,7 @@ def make_handler(app: App):
                                        "weights": {**pf.DEFAULT_WEIGHTS, **(app.perf_weights or {})},
                                        "default_weights": pf.DEFAULT_WEIGHTS, "text_model": idx.text_model, "built": idx.built,
                                        "look_parts": [x for x in ("markers", "sprites") if x in idx.views],
-                                       "sets": pf.load_sets(app.cache.root)["sets"]})
+                                       "sets": pf.load_sets(app.cache.root)["sets"], "wtext": app.watch_text("p")})
             if path in ("/sprites", "/sprites.html") and (HERE / "sprites.html").exists():
                 return self.send(200, (HERE / "sprites.html").read_bytes(), "text/html; charset=utf-8")
             if path == "/api/sprites/state":
@@ -3555,6 +3751,8 @@ def make_handler(app: App):
                             return self.send_ranged(g, "video/mp4", app.download_name(m, " preview wm"))
                     return self.send_ranged(f, "video/mp4", fname)
                 return self.send(200, f.read_bytes(), "image/webp", cache=True)
+            if path in ("/division", "/division.html") and (HERE / "division.html").exists():
+                return self.send(200, (HERE / "division.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/battle", "/battle.html") and (HERE / "battle.html").exists():
                 return self.send(200, (HERE / "battle.html").read_bytes(), "text/html; charset=utf-8")
             if path in ("/pairing", "/pairing.html") and (HERE / "pairing.html").exists():
@@ -4174,20 +4372,37 @@ def make_handler(app: App):
                         app.bm_members(bm, data["members"])
                 return self.json(*app.battle_data(str(data.get("id") or ""), str(data.get("pf") or "") or None,
                                                   str(data.get("mode") or "") or None, bm))
-            if path in ("/api/battle/result", "/api/battle/undo") and data.get("bm"):   # inside a bookmark: its own rating only
+            if path == "/api/division/board":   # a division's ladder battle page: {bm, members}
+                bm = str(data.get("bm") or "")
+                if not app.bm_get(bm):
+                    return self.json(404, {"error": "That division is gone."})
+                return self.json(200, app.bm_board(bm, data["members"] if isinstance(data.get("members"), list) else None))
+            if path in ("/api/battle/result", "/api/battle/undo") and data.get("bm"):   # inside a division: its ladder (title matches: overall too)
                 bm = str(data["bm"])
                 if path == "/api/battle/result":
                     if not data.get("a") or not data.get("b") or data.get("w") not in (0, 0.5, 1):
                         return self.json(400, {"error": "bad result"})
-                    res, undone = app.bm_result(bm, data["a"], data["b"], data["w"]), None
+                    res, undone = app.bm_result(bm, data["a"], data["b"], data["w"], data.get("q"),
+                                                data.get("place") if "place" in data else None), None
                 else:
                     undone, res = app.bm_undo(bm)
-                return self.json(200, {"ok": True, "undone": undone, "L": {}, "tq": app.tagq_state(),
-                                       "r": {k: [v[0], round(v[2], 3), v[3]] for k, v in res.items()}})
+                last = undone if path == "/api/battle/undo" else (app.bm_store()["log"].get(bm) or [{}])[-1]
+                xo = (last or {}).get("xo")
+                return self.json(200, {"ok": True, "undone": undone, "L": app.loss_map() if xo else {}, "tq": app.tagq_state(),
+                                       "r": {k: [v[0], round(v[2], 3), v[3]] for k, v in res.items()},
+                                       **({"xo": 1} if xo else {}), **app.bm_board(bm)})
             if path == "/api/bookmarks":   # Wall bookmarks: list / save / delete; rating = the bookmark's rating of ids
                 return self.json(200, {"bms": app.bm_list()})
             if path == "/api/divisions":   # the Divisions tab: {members: {id: [ids]}}
                 return self.json(200, {"divs": app.bm_summary(data.get("members") or {})})
+            if path == "/api/bookmarks/order":   # the Divisions tab's order: {ids}
+                app.bm_order(data.get("ids") if isinstance(data.get("ids"), list) else [])
+                return self.json(200, {"bms": app.bm_list()})
+            if path == "/api/bookmarks/hue":   # a division's color: {id, hue 0-7}
+                b = app.bm_hue(data.get("id"), data.get("hue"))
+                return self.json(200 if b else 400, {"bm": b} if b else {"error": "Color not set"})
+            if path == "/api/bookmarks/reset":   # a division's ranking starts again (its battles are archived)
+                return self.json(200 if app.bm_reset(data.get("id")) else 404, {"ok": True})
             if path in ("/api/bookmarks/save", "/api/bookmarks/delete", "/api/bookmarks/rating", "/api/bookmarks/rename"):
                 if path in ("/api/bookmarks/rename", "/api/bookmarks/save") and data.get("name"):
                     sug = app.bm_name_taken(str(data["name"]).strip()[:60], data.get("id"))
@@ -4339,12 +4554,13 @@ def make_handler(app: App):
                 scope = str(data.get("scope") or "all")
                 sinfo = app.scene_info() if fl else {}
                 pal = app.perf_aliases() if fl else {}
+                wtx = app.watch_text("m") if fl else {}
                 hid = app.hidden()
                 ratings = {k: v["rating"] for k, v in app.meta.items()
                            if v.get("rating") is not None and k in by_id and not by_id[k].get("deleted") and k not in hid}
                 perfs_of = lambda mid: [str(x.get("id")) for x in app.eff_perfs(by_id[mid])] if mid in by_id else []
                 cands = [m["id"] for m in app.markers if not m.get("deleted") and m["id"] not in hid and m["id"] not in ratings
-                         and (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])), pal)))
+                         and (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])), pal, wtx.get(m["id"]))))
                          and (ps is None or any(x["id"] in ps for x in app.eff_perfs(m)))]
                 names = {m["id"]: (m.get("title") or m.get("primary_tag") or "") for m in app.markers}
                 try:
@@ -4400,11 +4616,12 @@ def make_handler(app: App):
                     scope = str(data.get("scope") or "all")
                     sinfo = app.scene_info() if fl else {}
                     pal = app.perf_aliases() if fl else {}
+                    wtx = app.watch_text("m") if fl else {}
                     rated_only = bool(data.get("rated_only"))
                     unrated_only = bool(data.get("unrated_only"))
                     if fl or ps is not None or rated_only or unrated_only:   # text filter AND performer set AND rated / unrated only
                         allowed = {m["id"] for m in app.markers
-                                   if (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])), pal)))
+                                   if (not fl or fl(marker_hay(m, app.eff_perfs(m), scope, sinfo.get(str(m["scene_id"])), pal, wtx.get(m["id"]))))
                                    and (ps is None or any(x["id"] in ps for x in app.eff_perfs(m)))
                                    and (not rated_only or app.meta.get(m["id"], {}).get("rating") is not None)
                                    and (not unrated_only or app.meta.get(m["id"], {}).get("rating") is None)}

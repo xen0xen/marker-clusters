@@ -282,7 +282,7 @@ async function load(){
   if(j.error){ $('#stat').textContent=j.error; $('#list').innerHTML='<div class="empty">Tap Update from Stash to load the performers.</div>'; return; }
   S.perfs=j.performers; S.byId=Object.fromEntries(S.perfs.map(p=>[p.id,p]));
   { const op=new URLSearchParams(location.search).get('open'); if(op&&!S._opened){ S._opened=1; setTimeout(()=>{ if(S.byId[op]) openPerf(op); },0); } }   // from Feedback S.views=j.views; S.weights=j.weights;
-  for(const p of S.perfs) p._n=[p.name,p.dis,...(p.aliases||[])].join(' ').normalize('NFKC').toLowerCase();   // aliases in Stash too
+  for(const p of S.perfs) p._n=[p.name,p.dis,...(p.aliases||[]),(j.wtext||{})[String(p.id)]||''].join(' ').normalize('NFKC').toLowerCase();   // aliases in Stash too, and its Feedback comments
   const rated=S.perfs.filter(p=>p.rating!=null).length;
   $('#stat').textContent=`${S.perfs.length} performers · ${rated} rated · views: ${S.views.join(', ')||'none'}${j.text_model?` (text: ${j.text_model})`:''} · image: ${j.image_model}`;
   S.defaults=j.default_weights; S.lookParts=j.look_parts||[]; S.sets=j.sets||[];

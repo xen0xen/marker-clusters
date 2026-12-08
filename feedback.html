@@ -20,6 +20,7 @@ header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 9
 .bar h1{font-size:16px;margin:0;flex:1}
 .bar a{color:var(--accent);text-decoration:none;font-size:14px}
 .filters{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.q{flex:1;min-width:140px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--meta);font:inherit;font-size:14px;padding:0 10px}
 /* SegmentedControl (Mantine): one raised track, the chosen one on a darker pill */
 .segc{display:flex;background:var(--raised);border-radius:8px;padding:3px;gap:2px}
 .segc button{border:0;background:none;height:30px;padding:0 10px;border-radius:6px;font-size:13px;color:var(--sub);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
@@ -79,6 +80,7 @@ body.dragging{user-select:none;-webkit-user-select:none}
   <div class="filters">
     <div class="segc" id="f" role="tablist"></div>
     <div class="segc" id="kind"><button data-k="" class="on">All</button><button data-k="m">Markers</button><button data-k="s">Scenes</button><button data-k="p">Performers</button></div>
+    <input class="q" id="q" type="search" placeholder="Filter: title, scene, performer, comment" autocomplete="off">
     <button class="reset" id="reset" style="display:none" title="Forget the order set by dragging">Latest first</button>
   </div>
 </header>
@@ -102,10 +104,16 @@ const S={f:st.f||'all', k:st.k||'', pg:0, items:[], tv:0, now:0, open:new Set()}
 const save=()=>{ try{ localStorage.setItem(K,JSON.stringify({f:S.f,k:S.k})); }catch(e){} };
 const FILTERS=[['all','All',''],['up','Liked','up'],['down','Disliked','down'],['talk','Comments only','cm']];
 const keep=(x,f)=>f==='all'||(f==='talk'?!x.v:x.v===f);
+// the filter box: every word must be in what the item is (title, scene, performers, …) or in its comments
+const nrm=s=>String(s||'').normalize('NFKC').toLowerCase();
+const hay=x=>x._h??=nrm([x.t,x.st,x.dis,...(x.pf||[]),...(x.comments||[]).map(c=>c.text)].join(' '));
+const words=()=>nrm(($('#q')?.value||'').trim()).split(/\s+/).filter(Boolean);
+const match=x=>{ const w=words(); return !w.length||w.every(t=>hay(x).includes(t)); };
 async function load(){ const j=await (await fetch('/api/watch')).json(); S.items=j.items||[]; S.tv=j.tv; S.now=j.now; S.ordered=!!j.ordered; render(); }
-function onFeedbackChange(){ load(); }   // called by watch.js after a thumb or a comment changes
+function onFeedbackChange(){ load(); }
+$('#q').addEventListener('input',()=>{ S.pg=0; render(); });   // called by watch.js after a thumb or a comment changes
 function render(){
-  const inKind=S.items.filter(x=>!S.k||x.k===S.k);
+  const inKind=S.items.filter(x=>(!S.k||x.k===S.k)&&match(x));
   $('#reset').style.display=S.ordered?'':'none';
   $('#f').innerHTML=FILTERS.map(([v,n,i])=>`<button data-f="${v}" class="${S.f===v?'on':''}" title="${n}" aria-label="${n}">${i?wlSvg(i):''}${i?'':n}<span class="n">${inKind.filter(x=>keep(x,v)).length}</span></button>`).join('');
   document.querySelectorAll('#kind button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.k));
@@ -130,7 +138,7 @@ function render(){
         ${shown.map(c=>`<div class="c"><div class="x">${esc(c.text)}</div><div class="w">${esc(wlWhen(c.t,S.now))}</div></div>`).join('')}
         <div class="act"><button class="add" data-wlc="${esc(key)}">${wlSvg('cm')}${cs.length?'Comment':'Add a comment'}</button>${all&&cs.length>2?`<button class="more" data-close="${esc(key)}">Show fewer</button>`:''}</div></div>
     </article>`;
-  }).join('') || `<div class="empty">${S.f==='all'?'Nothing here yet.':'Nothing in this filter.'}<br>Use 👍 👎 and 💬 under a marker or a scene (details, battles, Gem hunt).</div>`;
+  }).join('') || (words().length?'<div class="empty">Nothing matches.</div>':'') || `<div class="empty">${S.f==='all'?'Nothing here yet.':'Nothing in this filter.'}<br>Use 👍 👎 and 💬 under a marker or a scene (details, battles, Gem hunt).</div>`;
   $('#pager').innerHTML=pages>1?`<button data-pg="${S.pg-1}" ${S.pg?'':'disabled'}>‹ Prev</button><span class="muted">${S.pg+1} / ${pages}</span><button data-pg="${S.pg+1}" ${S.pg<pages-1?'':'disabled'}>Next ›</button>`:'';
 }
 /* drag and drop with the grip (pointer events, so it works with touch too). The new place is saved as an order of
