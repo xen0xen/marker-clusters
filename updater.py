@@ -189,20 +189,46 @@ def apply(here: Path, current, log=print, busy=None):
                 (bak / rel).parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, bak / rel)
         reqs_changed = "requirements.txt" in changed
-        for rel in changed:
-            dst = here / rel
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dst.with_name(dst.name + ".mcnew")
-            tmp.write_bytes(new[rel])
-            os.replace(tmp, dst)
+
+        def put_back():
+            """Undo the install: old files back from the backup, files this update added removed."""
+            for rel in changed:
+                dst = here / rel
+                try:
+                    if (bak / rel).is_file():
+                        shutil.copy2(bak / rel, dst)
+                    elif dst.is_file():
+                        dst.unlink()
+                except OSError as e:
+                    log(f"[update] could not put back {rel}: {e}")
+            log(f"[update] the previous version ({current}) was put back")
+
+        try:
+            for rel in changed:
+                dst = here / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                tmp = dst.with_name(dst.name + ".mcnew")
+                tmp.write_bytes(new[rel])
+                os.replace(tmp, dst)
+        except OSError as e:
+            put_back()
+            raise RuntimeError(f"Could not write the new files ({e}); the previous version was put back")
         log(f"[update] {current} -> {info['latest']}: {len(changed)} files replaced; the old ones are in {bak}")
         packages = None
         if reqs_changed:
             state["phase"] = "Installing new Python packages"
-            p = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-r",
-                                str(here / "requirements.txt")], capture_output=True, text=True, timeout=1800)
-            packages = "ok" if p.returncode == 0 else "failed"
-            log(f"[update] packages: {packages}" + ("" if p.returncode == 0 else "\n" + p.stdout[-2000:] + p.stderr[-2000:]))
+            try:
+                p = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-r",
+                                    str(here / "requirements.txt")], capture_output=True, text=True, timeout=1800)
+                ok, tail = p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
+            except (OSError, subprocess.TimeoutExpired) as e:
+                ok, tail = False, str(e)
+            packages = "ok" if ok else "failed"
+            log(f"[update] packages: {packages}" + ("" if ok else "\n" + tail))
+            if not ok:
+                put_back()
+                raise RuntimeError("New Python packages could not be installed, so the previous version was put back. "
+                                   "Check the internet connection (the server window shows pip's message) and update again.")
         shutil.rmtree(work, ignore_errors=True)
         manual = any(rel in SERVE for rel in changed)
         out = {"to": info["latest"], "files": len(changed), "backup": str(bak), "packages": packages,

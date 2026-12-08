@@ -184,7 +184,23 @@ def needs_setup(cache_dir):
     except Exception:
         return True
     root = Path(cache_dir)
-    return not ((root / "embeddings.npz").exists() or any((root / "models").glob("*/embeddings.npz")))
+    files = [root / "embeddings.npz"] + sorted((root / "models").glob("*/embeddings.npz"))
+    return not any(embeddings_ok(f) for f in files)
+
+
+def embeddings_ok(f):
+    """An image-vector file that can be used: it opens, has one row per id (at least one), a sensible width and
+    finite numbers. (A cut-short or damaged file means the import has to run again.)"""
+    if not Path(f).is_file():
+        return False
+    try:
+        import numpy as np
+        with np.load(f) as z:
+            ids, v = z["ids"], z["vecs"]
+        return (v.ndim == 2 and len(ids) == v.shape[0] > 0 and v.shape[1] >= 32
+                and bool(np.isfinite(v).all()))
+    except Exception:
+        return False
 
 
 def state(args, job):

@@ -3,8 +3,9 @@
 Two sizes:
   data    your settings and everything you made here: settings, Custom clusters, marker ratings and
           performers, battle results, tag edit log, performer groups, Missing tags dismissals, the Auto clusters
-          (models/<model>/result.json), automation / face recognition / password settings,
-          and settings.bat / settings.sh (Stash address and API key). Small.
+          (models/<model>/result.json), automation / face recognition / password settings, Feedback,
+          Divisions, Gone records, web search links, the Stash connection (cache/connection.json) and
+          settings.bat / settings.sh (Stash address and API key). Small. Holds the API key: keep it private.
   full    data + what takes long to rebuild: markers, image vectors, thumbnails, sprite and text vectors,
           performer data. Large. (Downloaded previews, clips and saved frames are left out: they come
           back from Stash by themselves.)
@@ -20,7 +21,15 @@ import zipfile
 from pathlib import Path, PurePosixPath
 
 DATA_FILES = ["ui_state.json", "sets.json", "marker_meta.json", "tag_edits.json", "auto.json", "visage.json", "pairing.json", "battles.json", "losses.json",
-              "auth.json", "performers/sets.json"]
+              "auth.json", "performers/sets.json",
+              "connection.json",   # Stash address and API key from the setup page (1.47+; settings.bat is the older place)
+              "likes.json",        # Feedback: 👍 / 👎 and comments
+              "bookmarks.json",    # Divisions: filters, ladders, bouts (and reset ones kept aside)
+              "plinks.json",       # Settings → Web search links
+              "scene_hunt.json"]   # Scene Gem hunt: when each scene was last shown
+# Folders that are your own records, in both sizes. Gone keeps what is left of deleted scenes and performers (their
+# details, your notes, look summaries, stills): it cannot be had from Stash again.
+DATA_DIRS = ["gone"]
 PROGRAM_FILES = ["settings.bat", "settings.sh"]
 FULL_FILES = ["markers.json", "blank.json", "frames.json", "performers/data.json", "sprites/scenes.json"]
 FULL_DIRS = ["models", "thumbs", "sprites", "text"]
@@ -31,6 +40,10 @@ KEEP_AUTO = 10
 
 def _cache_files(root: Path, full: bool):
     out = [f for f in DATA_FILES if (root / f).is_file()]
+    for d in DATA_DIRS:
+        for p in sorted((root / d).rglob("*")) if (root / d).is_dir() else []:
+            if p.is_file() and p.name not in SKIP_NAMES and not p.name.endswith(SKIP_SUFFIX):
+                out.append(p.relative_to(root).as_posix())
     # the Auto clusters (small; battles prefer opponents from the same cluster, so keep them with the data)
     out += [p.relative_to(root).as_posix() for p in sorted((root / "models").glob("*/result.json"))] if (root / "models").is_dir() else []
     if full:
@@ -88,7 +101,7 @@ def _allowed(name: str):
     if top == "cache":
         if rel in DATA_FILES or rel in FULL_FILES:
             return ("cache", rel)
-        if rel.split("/")[0] in FULL_DIRS and not rel.endswith(SKIP_SUFFIX):
+        if rel.split("/")[0] in FULL_DIRS + DATA_DIRS and not rel.endswith(SKIP_SUFFIX):
             return ("cache", rel)
     return None
 

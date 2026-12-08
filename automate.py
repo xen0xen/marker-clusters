@@ -26,6 +26,7 @@ QUIET = int(os.environ.get("MC_AUTO_QUIET", 20))         # s without new notices
 MAX_DELAY = 120     # s: act at the latest this long after the first notice
 JOB_POLL = int(os.environ.get("MC_AUTO_POLL", 30))      # s between job-queue checks while waiting for Stash to generate
 WAIT_LIMIT = 24 * 3600
+SEEN_GRACE = 120   # an empty job queue that never showed a job: go on after this long (the work may be done already)
 
 
 class Auto:
@@ -49,6 +50,13 @@ class Auto:
         self.next_poll = 0.0
         self.last_poll = None            # when Stash's job queue was last checked (and what it said)
         self.history = d.get("history", [])[-30:]
+        # after a restart: pick up what was waiting (new scenes for sprites, markers for previews) once the server
+        # has settled, by looking at what exists now rather than at Stash's job queue
+        try:
+            self.pending_markers = set(read_json(app.cache.root / "pending_previews.json", []))
+        except Exception:
+            pass
+        self.resume_at = time.time() + 30 if self.pending_scenes or self.pending_markers else None
         threading.Thread(target=self._loop, daemon=True).start()
 
     # ── settings / state ──
@@ -158,6 +166,14 @@ class Auto:
             except Exception as ex:
                 self.note(f"Could not start the fetch: {ex}")
 
+        if self.resume_at and now >= self.resume_at:   # after a restart
+            self.resume_at = None
+            if self.pending_scenes and self.opts["sprite_vec"]:
+                self.note(f"Picking up {len(self.pending_scenes)} new scene(s) still waiting for sprites")
+                self._try_sprites()
+            if self.pending_markers and self.opts["marker_fetch"]:
+                self._start_wait()
+
         # waiting for Stash to finish generating
         if self.wait_since and now >= self.next_poll:
             self.next_poll = now + JOB_POLL
@@ -256,6 +272,7 @@ class Auto:
     def _start_wait(self):
         if not self.wait_since:
             self.wait_since = time.time()
+            self.wait_origin = getattr(self, "wait_origin", None) or self.wait_since   # for the 24 h limit
             self.job_seen = False
             self.next_poll = time.time() + 5
 
@@ -263,11 +280,12 @@ class Auto:
         need_m = (bool(self.pending_markers) or self.fetch_after_jobs) and self.opts["marker_fetch"]
         need_s = bool(self.pending_scenes) and self.opts["sprite_vec"]
         if not (need_m or need_s):
-            self.wait_since = None
+            self.wait_since = self.wait_origin = None
+            self.grace = SEEN_GRACE
             return
-        if time.time() - self.wait_since > WAIT_LIMIT:
+        if time.time() - (getattr(self, "wait_origin", None) or self.wait_since) > WAIT_LIMIT:
             self.note("Stopped waiting for Stash to generate (24 h). A new change in Stash starts it again")
-            self.wait_since = None
+            self.wait_since = self.wait_origin = None
             return
         try:
             jobs = self._stash().gql("{ jobQueue { id status } }").get("jobQueue") or []
@@ -278,10 +296,17 @@ class Auto:
         self.last_poll = {"t": time.strftime("%H:%M:%S"), "jobs": len(active)}
         if active:
             self.job_seen = True
+            self.grace = SEEN_GRACE
             return
+        grace = getattr(self, "grace", SEEN_GRACE)
+        if not self.job_seen and time.time() - self.wait_since < grace:
+            return    # Stash hasn't started generating yet (or did it all before we looked: see below)
+        # The queue is empty. Either its jobs are done, or they ran and ended before we ever saw them (a restart,
+        # a short job): after SEEN_GRACE go on anyway; what is ready is used, the rest keeps waiting
+        # Stash's jobs are done: go on. Without a job ever seen, the next such check waits twice as long (up to 30 min),
+        # so scenes whose sprites never come are not asked about every two minutes
         if not self.job_seen:
-            return    # Stash hasn't started generating yet
-        # Stash's jobs are done: go on
+            self.grace = min(1800, grace * 2)
         self.wait_since = None
         if need_m:
             self.note("Stash finished its jobs: fetching the markers that were waiting for previews")

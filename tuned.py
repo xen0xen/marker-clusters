@@ -82,7 +82,10 @@ def sprite_view(idx, tuned, cache_dir):
     import json
     import time
     got = getattr(idx, "_tuned", None)
-    rows = [[sid, int(b - a)] for sid, a, b in zip(idx.scene_ids, idx.scene_bounds()[:-1], idx.scene_bounds()[1:])]
+    # a scene's row count and what its vectors were made from (a scene vectorized again with the same frame count
+    # must not keep its old converted rows)
+    sig = getattr(idx, "sig", {}) or {}
+    rows = [[sid, int(b - a), sig.get(sid, "")] for sid, a, b in zip(idx.scene_ids, idx.scene_bounds()[:-1], idx.scene_bounds()[1:])]
     if got is None or got[0] != tuned.key:
         d = Path(cache_dir)
         f, fj = d / f"tuned_{tuned.key}.npy", d / f"tuned_{tuned.key}.json"
@@ -91,7 +94,7 @@ def sprite_view(idx, tuned, cache_dir):
             old = json.loads(fj.read_text(encoding="utf-8"))
             k = len(old)
             if old == rows[:k]:   # the scenes converted before are still the first ones, unchanged
-                n_old = sum(n for _, n in old)
+                n_old = sum(r[1] for r in old)
                 U0 = np.load(f)
                 if U0.shape == (n_old, tuned.dims):
                     U, start = U0, n_old

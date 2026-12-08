@@ -312,6 +312,22 @@ def cmd_build(args):
                     pass
                 log(f"  GPU memory full: batch {batch} from now on")
 
+    class Fatal(Exception):
+        """A failure no scene can get past (the model, the GPU, the disk): the whole run stops"""
+
+    def fatal_of(e):
+        """None for a failure of this scene only; else why the whole run has to stop"""
+        msg = str(e)
+        if isinstance(e, MemoryError):
+            return "out of memory (RAM)"
+        if isinstance(e, OSError) and (getattr(e, "errno", None) == 28 or "No space left" in msg):
+            return "the disk is full"
+        if isinstance(e, RuntimeError) and "out of memory" not in msg.lower() and \
+                any(k in msg for k in ("CUDA error", "CUDA driver", "cuDNN", "CUBLAS", "device-side assert", "no kernel image")):
+            return "the GPU failed: " + msg[:160]
+        return None
+
+    same_err, last_err = 0, None   # the same error scene after scene also stops the run
     for n, sid in enumerate(ids, 1):
         s = scenes.get(sid)
         if not s:
@@ -340,7 +356,10 @@ def cmd_build(args):
                     st["decode"] += time.time() - t
                     t = time.time()
                     if embedder is None:
-                        embedder = mc.Embedder(args.model, args.pretrained, args.device)
+                        try:
+                            embedder = mc.Embedder(args.model, args.pretrained, args.device)
+                        except Exception as e:   # no scene can be done without it
+                            raise Fatal(f"the image model could not be loaded: {e}")
                         st["load_model"] += time.time() - t
                         t = time.time()
                     E = embed_all(crops)
@@ -353,8 +372,25 @@ def cmd_build(args):
                     st["save"] += time.time() - t
                     dirty = True
                     index[sid] = {"vtt": h, "n": len(cues), "t": time.strftime("%Y-%m-%d %H:%M:%S")}
+                    same_err, last_err = 0, None
+                except Fatal as e:
+                    write_json(idx_path, index)
+                    log(f"[ERROR] Stopped: {e}. Scenes done so far are kept.")
+                    raise SystemExit(2)
                 except Exception as e:
+                    why = fatal_of(e)
+                    if why:
+                        write_json(idx_path, index)
+                        log(f"[ERROR] Stopped: {why}. Scenes done so far are kept.")
+                        raise SystemExit(2)
                     no_sprite(sid, "error", e)
+                    key = f"{type(e).__name__}: {str(e)[:120]}"
+                    same_err = same_err + 1 if key == last_err else 1
+                    last_err = key
+                    if same_err >= 8:
+                        write_json(idx_path, index)
+                        log(f"[ERROR] Stopped: the same error in 8 scenes in a row ({key}). Scenes done so far are kept.")
+                        raise SystemExit(2)
         if n % 5 == 0 or n == len(ids):
             if dirty:
                 write_json(idx_path, index)
@@ -474,6 +510,7 @@ class SpriteIndex:
         self.scene_ids = []
         entries = [(sid, info, d / "v" / f"{sid}.npz") for sid, info in index.items()
                    if not info.get("missing") and (d / "v" / f"{sid}.npz").exists()]
+        self.sig = {sid: _pack_sig(info) for sid, info, _ in entries}   # what each scene's vectors were made from (derived caches check it)
         try:   # the one-file pack (falls back to reading v/ scene by scene below)
             sids, V, T, counts = load_pack(d, entries)
             self.scene_ids, self.V, self.t = sids, V, T
