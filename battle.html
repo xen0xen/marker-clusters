@@ -113,7 +113,7 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .pdt{font-size:14px;color:var(--sub);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arena{position:relative}
 @keyframes vsTap{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 9px transparent}}
-.vs.held{width:3.6rem;height:3.6rem;padding:0;border-radius:50%;font-size:.9rem;color:var(--on-accent);background:var(--accent);border-color:var(--accent);letter-spacing:.02em;animation:vsTap 1.6s ease-in-out infinite}.vs.held::before{content:"Tap"}
+.vs.held{pointer-events:auto;cursor:pointer;width:3.6rem;height:3.6rem;padding:0;border-radius:50%;font-size:.9rem;color:var(--on-accent);background:var(--accent);border-color:var(--accent);letter-spacing:.02em;animation:vsTap 1.6s ease-in-out infinite}.vs.held::before{content:"Tap"}
 .hint{text-align:center;font-size:12px;color:var(--sub);padding:0 12px}
 .hint{display:none}
 @media (min-width:600px) and (orientation:landscape){
@@ -530,8 +530,9 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
   S.last=msg;
   setTimeout(()=>{ busy=false; nextChallenger(); },260);
 }
-document.addEventListener('click',e=>{ if(e.target.closest('a,.vbar')) return; const c=e.target.closest('.card'); if(!c) return;
-  if(S.held){ startVideos(); setHeld(false); checkPlaying(); return; }   // the phone held the videos back: this tap starts them, it is not a vote
+document.addEventListener('click',e=>{ if(e.target.closest('a,.vbar')) return; const c=e.target.closest('.card'); if(!c&&!e.target.closest('.vs')) return;
+  if(S.held){ startVideos(); setHeld(false); checkPlaying(); return; }   // the phone held the videos back: this tap (on Tap or a card) starts them, it is not a vote
+  if(!c) return;
   vote(c.dataset.side==='a'?1:0); });
 $('#draw').onclick=()=>vote(.5);
 [['undo','arrow-back-up'],['draw','equal'],['skip','player-skip-forward']].forEach(([id,i])=>$('#'+id).insertAdjacentHTML('afterbegin',ic(i)));

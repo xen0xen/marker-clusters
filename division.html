@@ -99,7 +99,7 @@ body.title .ddot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
 .vs.title{padding:1.5px;background:conic-gradient(var(--gold) 0 50%,var(--accent) 50% 100%);box-shadow:0 0 20px color-mix(in srgb,var(--gold) 35%,transparent),0 0 20px color-mix(in srgb,var(--accent) 25%,transparent)}
 .vs.title span{color:color-mix(in srgb,var(--gold) 60%,#fff)}
 @keyframes vsTap{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--dc) 55%,transparent)}50%{box-shadow:0 0 0 9px transparent}}
-.vs.held{width:3.6rem;height:3.6rem;border-radius:50%;animation:vsTap 1.6s ease-in-out infinite}
+.vs.held{pointer-events:auto;cursor:pointer;width:3.6rem;height:3.6rem;border-radius:50%;animation:vsTap 1.6s ease-in-out infinite}
 .vs.held span{width:100%;padding:0;border-radius:50%;font-size:.9rem;background:var(--dc);color:var(--bg);letter-spacing:0}   /* "Tap" (the phone held the videos back): the division's color, gold in a title fight */
 .vs.elim.held span,.vs.title.held span{background:var(--gold)}
 .acts{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px 12px 8px;max-width:760px;width:100%;margin:0 auto}
@@ -600,8 +600,9 @@ document.addEventListener('click',e=>{ const pk=e.target.closest('[data-pick]');
   if(e.target.closest('#reroll')){ (S.cands||[]).forEach(id=>S.tried.add(id)); makeCands(); render(); return; }
   if(e.target.closest('#next')){ makeCands(); render(); }
   if(e.target.closest('#again')&&S.done){ const id=S.done.id; S.tried.delete(id); S.cands=[id]; choose(id); } });
-document.addEventListener('click',e=>{ if(e.target.closest('a,button,.vbar')) return; const c=e.target.closest('#arena .card'); if(!c) return;
-  if(S.held){ startVideos(); setHeld(false); checkPlaying(); render(); return; }   // the phone held the videos back: this tap starts them, not a vote
+document.addEventListener('click',e=>{ if(e.target.closest('a,button,.vbar')) return; const c=e.target.closest('#arena .card'); if(!c&&!e.target.closest('#arena .vs')) return;
+  if(S.held){ startVideos(); setHeld(false); checkPlaying(); render(); return; }   // the phone held the videos back: this tap (on Tap or a card) starts them, not a vote
+  if(!c) return;
   vote(c.dataset.side==='a'?1:0); });
 [['undo','arrow-back-up'],['draw','equal'],['skip','player-skip-forward']].forEach(([id,i])=>$('#'+id).insertAdjacentHTML('afterbegin',ic(i)));
 $('#draw').onclick=()=>vote(.5);
