@@ -2504,13 +2504,15 @@ class App:
             reigns = self.bm_reigns(b["id"])
             cur = top[0] if top else None
             show, form = set(top[:10]), {}   # last five results of the ones shown (W / L / D, oldest first)
+            fought = set()   # members with at least one bout here
             for e in self.bm_store()["log"].get(b["id"], []):
+                fought.update((e["a"], e["b"]))
                 for x, sc in ((e["a"], e["w"]), (e["b"], 1 - e["w"])):
                     if x in show:
                         f = form.setdefault(x, [])
                         f.append("W" if sc == 1 else "L" if sc == 0 else "D"); del f[:-5]
             reign = reigns[-1] if reigns and reigns[-1]["id"] == cur and reigns[-1]["to"] is None else None
-            out.append({"id": b["id"], "name": b["name"], "filter": b["filter"], "members": len(res), "battles": b["battles"],
+            out.append({"id": b["id"], "name": b["name"], "filter": b["filter"], "members": len(res), "fought": len(fought & set(res)), "battles": b["battles"],
                         "hue": b.get("hue", (int(b["id"]) - 1) % 8),
                         "top": [[k, res[k][0], res[k][3]] for k in top[:10]],
                         "champ": cur, "defenses": reign["defenses"] if reign else 0, "since": reign["from"] if reign else None,
@@ -2660,26 +2662,27 @@ class App:
         scene = [{**ui(m), "g": groups.get(m["id"], [])} for m in self.markers   # scene / performer battle: the group's other markers, rated or not
                  if m["id"] != mid and same(m) and not m.get("deleted") and m["id"] not in hid]
         unrated = []
-        if mode == "challenge":   # challenger battle: up to 10 unrated markers at random (not hidden, deleted or blank)
+        if mode == "challenge":   # challenger battle: up to GEM_N unrated markers at random (not hidden, deleted or blank)
             import random
+            GEM_N = 7   # as many as the battles that rate a marker
             cands = [m for m in self.markers if m["id"] != mid and m["id"] not in fitted and not m.get("deleted")
                      and m["id"] not in hid and m["id"] not in self.blank]
             # markers from a scene that already has a rated marker come up half as often (weighted draw without
-            # replacement: the 10 largest random()**(1/weight))
+            # replacement: the GEM_N largest random()**(1/weight))
             rated_sc = {str(byid[x]["scene_id"]) for x in fitted if x in byid}
             # and each loss takes another 10% off (10 losses: it no longer comes up)
             wt = lambda m: (0.5 if str(m["scene_id"]) in rated_sc else 1.0) * max(0.0, 1 - 0.1 * self.loss_of(m["id"]))
             cands = [(m, wt(m)) for m in cands]
             picked = [m for m, w in sorted(((m, w) for m, w in cands if w > 0),
-                                           key=lambda x: random.random() ** (1 / x[1]), reverse=True)[:10]]
-            # up to 3 of the 10 are unrated markers in the top three of a division's ladder (nominated)
+                                           key=lambda x: random.random() ** (1 / x[1]), reverse=True)[:GEM_N]]
+            # up to 3 of them are unrated markers in the top three of a division's ladder (nominated)
             nset = self.bm_nominees()[1]
             nom = [m for m, w in cands if w > 0 and m["id"] in nset]
             random.shuffle(nom)
             nom = nom[:3]
             if nom:
                 ids0 = {m["id"] for m in nom}
-                picked = (nom + [m for m in picked if m["id"] not in ids0])[:10]
+                picked = (nom + [m for m in picked if m["id"] not in ids0])[:GEM_N]
                 random.shuffle(picked)
             unrated = [{**ui(m), "g": groups.get(m["id"], [])} for m in picked]
         names = {k: v["name"] for k, v in tag_index(self.markers).items() if k not in ign}
@@ -3694,11 +3697,13 @@ def make_handler(app: App):
             if path == "/api/update/check":
                 import updater
                 try:
-                    info = updater.check(disk_version(), force=parse_qs(urlparse(self.path).query).get("force", [""])[0] == "1")
+                    info = updater.check(disk_version(), force=parse_qs(urlparse(self.path).query).get("force", [""])[0] == "1",
+                                         cache_root=app.cache.root)
                     updater.set_opts(app.cache.root, checked=time.time(), latest=info["latest"])
-                    return self.json(200, dict(info, auto=updater.opts(app.cache.root)["auto"]))
+                    o = updater.opts(app.cache.root)
+                    return self.json(200, dict(info, auto=o["auto"], dev_repo=o["dev_repo"], has_token=o["has_token"]))
                 except Exception as e:
-                    return self.json(502, {"error": f"Could not reach GitHub: {e}"})
+                    return self.json(502, {"error": str(e) if isinstance(e, RuntimeError) else f"Could not reach GitHub: {e}"})
             if path == "/api/update/flag":
                 import updater
                 return self.json(200, updater.flag(app.cache.root, disk_version()))
@@ -4683,7 +4688,11 @@ def make_handler(app: App):
                 return self.json(200, {"links": out, "encodings": PLINK_ENC})
             if path == "/api/update/opts":
                 import updater
-                return self.json(200, updater.set_opts(app.cache.root, auto=data.get("auto")))
+                try:
+                    return self.json(200, updater.set_opts(app.cache.root, auto=data.get("auto"), channel=data.get("channel"),
+                                                           dev_repo=data.get("dev_repo"), token=data.get("token")))
+                except ValueError as e:
+                    return self.json(400, {"error": str(e)})
             if path == "/api/update/apply":
                 import updater
                 if str(updater.state.get("phase", "")).startswith(("Checking", "Downloading", "Installing")):
@@ -4696,7 +4705,7 @@ def make_handler(app: App):
                     return None
                 def run():
                     try:
-                        updater.apply(HERE, disk_version(), log=log, busy=busy)
+                        updater.apply(HERE, disk_version(), log=log, busy=busy, cache_root=app.cache.root)
                     except Exception as e:
                         log(f"[update] failed: {e}")
                 updater.state.update(phase="Checking", error="", done=None)

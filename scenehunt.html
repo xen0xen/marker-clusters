@@ -9,6 +9,7 @@
 <script src="/nav.js"></script>
 <script src="/watch.js"></script>
 <style>
+body{--toast-y:70px}   /* above the buttons at the bottom */
 /* the same layout as the rating battle: both cards fit the screen */
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -21,9 +22,10 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .src{font-size:12.5px;color:var(--sub);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arena{position:relative;flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 3rem minmax(0,1fr);gap:10px;padding:10px 12px;max-width:1200px;width:100%;margin:0 auto}
 .vs{display:flex;align-items:center;justify-content:center}
-.vs::before{content:"VS";display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;font:800 .8rem/1 system-ui,sans-serif;letter-spacing:.1em;
+.vs::before{content:"VS";display:grid;place-items:center;height:20px;padding:0 7px;border-radius:999px;font:800 .62rem/1 system-ui,sans-serif;letter-spacing:.08em;   /* small tag; big only as "Tap" */
   color:var(--accent);background:var(--card);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12)}
-.vs.held::before{content:"Tap";color:var(--on-accent);background:var(--accent);border-color:var(--accent);letter-spacing:.02em}
+@keyframes vsTap{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 9px transparent}}
+.vs.held::before{content:"Tap";width:3.6rem;height:3.6rem;padding:0;border-radius:50%;font-size:.9rem;color:var(--on-accent);background:var(--accent);border-color:var(--accent);letter-spacing:.02em;animation:vsTap 1.6s ease-in-out infinite}
 .card{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;
   transition:transform .12s ease;animation:in .25s cubic-bezier(.22,1,.36,1) both}
 .card:active{transform:scale(.985)}
@@ -51,9 +53,6 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .btn{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 16px;font-size:14px;cursor:pointer;white-space:nowrap}
 .btn[disabled]{opacity:.45;cursor:default}
 .acts .st{flex:1;min-width:0;text-align:center;color:var(--sub);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.empty{margin:30px 16px;text-align:center;color:var(--sub);line-height:1.6;grid-column:1/-1}
-.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:9px 14px;font-size:13px;z-index:50;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:90vw}
-.toast.on{opacity:.95}
 @media (max-width:48rem) and (orientation:portrait){
   .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0 minmax(0,1fr);gap:8px;padding:8px 10px}
   .vs{height:0;position:relative;z-index:3}
@@ -80,7 +79,7 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=s=>{ s=Math.floor(s||0); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); };
-let toastT; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800); }
+const toast=(m,u,k)=>mcToast(m,u,k);   // nav.js
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.ok?r.json():null).catch(()=>null);
 const S={champ:null, ch:null, q:[], qi:0, hist:[], wins:0, j:null, by:{}, sound:null, held:false};
 const pv=id=>`${S.j.stash_url}/scene/${id}/preview${S.j.stream_key?'?apikey='+encodeURIComponent(S.j.stream_key):''}`;

@@ -9,6 +9,7 @@
 <script src="/nav.js"></script>
 <script src="/watch.js"></script>
 <style>
+body{--toast-y:70px}   /* above the buttons at the bottom */
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 button,select{font:inherit;color:var(--ctl)} input{font:inherit;color:inherit}
@@ -23,21 +24,54 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .rules{font-size:12.5px;color:var(--sub);line-height:1.45;margin:6px 0 2px}
 .bar a{color:var(--accent);text-decoration:none;font-size:14px;white-space:nowrap}
 .muted{color:var(--sub);font-size:13px}
-.est{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px}
-.est b{font-size:15px}
-.est{min-height:22px}
-.track{position:relative;flex:1;height:8px;border-radius:99px;background:var(--raised);min-width:60px}
-.track .band{position:absolute;top:0;bottom:0;border-radius:99px;background:color-mix(in srgb,var(--accent) 35%,transparent)}
-.track .dot{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--accent);border:2px solid var(--card)}
-.track .was{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--sub);opacity:.7}
-/* the two markers: stacked on a portrait phone, side by side otherwise */
-.arena{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 3rem minmax(0,1fr);gap:10px;padding:10px 12px;max-width:1200px;width:100%;margin:0 auto}
-.vs{display:flex;align-items:center;justify-content:center}
-.vs::before{content:"VS";display:grid;place-items:center;width:2.6rem;height:2.6rem;border-radius:50%;font:800 .8rem/1 system-ui,sans-serif;letter-spacing:.1em;
-  color:var(--accent);background:var(--card);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12)}
-.card{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer;
+/* header row 2: what this bout is (badge) and the bouts (chips): the last 3 results, this one, the ones left */
+.phase{display:flex;align-items:center;gap:10px;min-height:22px;margin-top:4px}
+.pb{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 10px;border-radius:99px;font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;
+  color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.pb svg{width:13px;height:13px}
+.sl{flex:1;min-width:0;display:flex;gap:4px;overflow:hidden}
+.sl i{flex:1 1 0;min-width:8px;max-width:34px;height:18px;border-radius:6px;display:grid;place-items:center;background:var(--raised);color:#fff;font-style:normal}
+.sl i svg{width:12px;height:12px;stroke-width:3}
+.sl i.W{background:color-mix(in srgb,var(--win) 22%,var(--card));color:color-mix(in srgb,var(--win) 85%,#fff)}
+.sl i.L{background:color-mix(in srgb,var(--bad) 20%,var(--card));color:color-mix(in srgb,var(--bad) 85%,#fff)}
+.sl i.D{background:var(--raised);color:var(--sub)}
+.sl i.now{background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent),0 0 8px color-mix(in srgb,var(--accent) 45%,transparent)}
+.sl i.rem{background:transparent;border:1px dashed var(--line)}
+.sl i.t10,.sl i.t100{flex:none;max-width:none;width:auto;padding:0 6px;font-size:10.5px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.sl i.t10{background:color-mix(in srgb,var(--accent) 22%,var(--card));color:color-mix(in srgb,var(--accent) 80%,#fff)}
+.sl i.t100{background:var(--accent);color:var(--on-accent)}
+.sl b.sep{flex:none;width:2px;margin:0 2px;border-radius:1px;background:var(--line)}
+/* the cards (any number): stacked when the screen stands, side by side when it lies (as Division) */
+.arena{position:relative;flex:1 1 0;min-height:0;display:grid;grid-auto-rows:minmax(0,1fr);gap:8px;padding:4px 10px;max-width:760px;width:100%;margin:0 auto}
+/* VS: a small tag in the gap so it hides little of the videos; big and round only as "Tap" (the phone held the videos back) */
+.vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;display:grid;place-items:center;height:20px;padding:0 7px;border-radius:999px;pointer-events:none;
+  font:800 .62rem/1 system-ui,sans-serif;letter-spacing:.08em;color:var(--accent);background:var(--card);border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.vs::before{content:"VS"}
+/* a new part of the battle (winner stays begins, a new one on top, on to being rated): a card over the middle for a moment */
+.shift{position:absolute;left:50%;top:50%;z-index:6;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;
+  min-width:180px;max-width:86%;padding:12px 20px;border-radius:var(--r-card);text-align:center;pointer-events:none;
+  background:color-mix(in srgb,var(--accent) 22%,rgba(17,18,24,.92));border:1.5px solid var(--accent);box-shadow:0 8px 28px rgba(0,0,0,.5);
+  animation:shift 2.6s cubic-bezier(.22,1,.36,1) both}
+.shift svg{width:26px;height:26px;color:var(--accent)}
+.shift b{font-size:17px;font-weight:800;color:var(--head)}
+.shift small{font-size:12.5px;color:var(--meta);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+@keyframes shift{0%{opacity:0;transform:translate(-50%,-50%) scale(.85)}9%{opacity:1;transform:translate(-50%,-50%)}80%{opacity:1}100%{opacity:0;visibility:hidden}}
+/* a new climb: the card's steps light up one after another, the cards rise from below one by one */
+.shift.rise svg{animation:steps 1s ease .15s both}
+@keyframes steps{0%{clip-path:inset(0 100% 0 0)}100%{clip-path:inset(0 0 0 0)}}
+.card.rise{animation:rise .5s cubic-bezier(.22,1.2,.36,1) both}
+.card.rise[data-side="a"]{animation-delay:.12s}
+@keyframes rise{from{opacity:0;transform:translateY(60px) scale(.94)}to{opacity:1;transform:none}}
+.card.fresh{animation:fresh .32s cubic-bezier(.34,1.4,.64,1) both}
+.card.fresh[data-side="b"]{animation-delay:.06s}
+@keyframes fresh{from{opacity:0;transform:translateX(-28px) scale(.97)}to{opacity:1;transform:none}}
+.pb.flash{animation:flash 1.2s ease both}
+@keyframes flash{0%,40%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent),0 0 14px var(--accent)}100%{box-shadow:none}}
+@media (prefers-reduced-motion:reduce){ .shift{animation:shift 2.6s steps(1,end) both} .shift.rise svg,.card.fresh,.card.rise,.pb.flash{animation:none} }
+.card{position:relative;display:flex;flex-direction:column;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;cursor:pointer;
   transition:transform .12s ease,border-color .15s;animation:in .25s cubic-bezier(.22,1,.36,1) both}
 .card:active{transform:scale(.985)}
+.card.me{border-color:color-mix(in srgb,var(--accent) 75%,transparent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
 .card.win{border-color:var(--win);box-shadow:0 0 0 2px var(--win) inset}
 .card.lose{opacity:.55}
 @keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -61,11 +95,11 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .cap .l2{display:flex;align-items:center;gap:4px;min-width:0}.cap .l2 .s{flex:1;min-width:0}
 .cap .l2 .wlb.cm{height:22px}
 .cap .r{float:right;margin-left:8px;font-size:13px;color:var(--sub)}
-.acts{flex:none;display:flex;gap:8px;padding:8px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);max-width:1200px;width:100%;margin:0 auto}
-.btn{flex:1 1 0;min-width:0;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 8px;font-size:14px;cursor:pointer;white-space:nowrap}
+.acts{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px 12px calc(8px + env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto}
+.btn{min-width:0;border:1px solid var(--line);background:transparent;border-radius:var(--r-ctl);height:var(--h-ctl);padding:0 8px;font-size:14px;cursor:pointer;white-space:nowrap}
+.acts .btn{display:flex;align-items:center;justify-content:center;gap:6px}.acts svg{width:18px;height:18px;flex:none}
 .btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
 .btn[disabled]{opacity:.45;cursor:default}
-.empty{margin:30px 16px;text-align:center;color:var(--sub)}
 /* placement over (7 battles): shown before winner-stays begins */
 .pdone{grid-column:1/-1;grid-row:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0;animation:in .3s cubic-bezier(.22,1,.36,1) both}
 .pdh{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:var(--win)}.pdh svg{width:24px;height:24px;stroke-width:3}
@@ -77,20 +111,16 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 .pdb i.W{background:color-mix(in srgb,var(--win) 22%,var(--card));color:color-mix(in srgb,var(--win) 85%,#fff)}
 .pdb i.L{background:color-mix(in srgb,var(--bad) 20%,var(--card));color:color-mix(in srgb,var(--bad) 85%,#fff)}
 .pdt{font-size:14px;color:var(--sub);max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--meta);color:var(--bg);
-  padding:9px 14px;border-radius:12px;font-size:14px;display:none;gap:12px;align-items:center;z-index:50;max-width:92vw}
-.toast.on{display:flex}
-.toast button{border:0;background:transparent;color:var(--accent);font-weight:700;cursor:pointer}
 .arena{position:relative}
-/* shown only when the phone holds autoplay back: small, next to the VS mark */
-#tapPlay{position:absolute;left:50%;top:50%;transform:translate(calc(-50% + 3.4rem),-50%);z-index:5;border:1px solid var(--line);border-radius:999px;
-  padding:3px 10px;font-size:12px;font-weight:600;background:var(--card);color:var(--accent);box-shadow:0 1px 6px rgba(0,0,0,.12);cursor:pointer}
-.vs.held::before{content:"Tap";color:var(--on-accent);background:var(--accent);border-color:var(--accent);letter-spacing:.02em}
+@keyframes vsTap{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 9px transparent}}
+.vs.held{width:3.6rem;height:3.6rem;padding:0;border-radius:50%;font-size:.9rem;color:var(--on-accent);background:var(--accent);border-color:var(--accent);letter-spacing:.02em;animation:vsTap 1.6s ease-in-out infinite}.vs.held::before{content:"Tap"}
 .hint{text-align:center;font-size:12px;color:var(--sub);padding:0 12px}
-@media (max-width:48rem) and (orientation:portrait){
-  .arena{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 0 minmax(0,1fr);gap:8px;padding:8px 10px}
-  .vs{height:0;position:relative;z-index:3}
-  .hint{display:none}
+.hint{display:none}
+@media (min-width:600px) and (orientation:landscape){
+  .arena{grid-auto-rows:minmax(0,1fr);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);max-width:1400px}
+  .acts{max-width:1400px}
+}
+@media (hover:hover) and (pointer:fine){ .hint{display:block} }
 }
 /* tags to copy from the bottom marker to the top one: below the battle (scroll down) */
 .tagbox{max-width:1200px;margin:0 auto;padding:10px 12px calc(24px + env(safe-area-inset-bottom))}
@@ -113,26 +143,43 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 /* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
 @media (min-width:1000px) and (hover:hover) and (pointer:fine){
   .arena,.acts{max-width:1680px}
+  .arena{padding:8px 24px}
+  header{padding-left:24px;padding-right:24px}
+  .acts{padding-left:24px;padding-right:24px}
+}
+/* a phone on its side (as Division): everything above the videos on one line, the buttons in a column at the right edge */
+@media (orientation:landscape) and (max-height:500px){
+  .main{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
+  header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:2px 12px;min-height:44px}
+  header .bar{display:contents!important}
+  body header .bar > h1{flex:0 1 auto;max-width:34%}
+  #gist,.rules{display:none}
+  .phase{flex:1 1 0;min-width:0;margin:0}
+  .navm{order:2;margin-left:auto}
+  .arena{padding:6px 4px 6px 10px;max-width:none}
+  .acts{width:auto;margin:0;grid-template-columns:60px;grid-template-rows:repeat(3,minmax(44px,72px));align-content:center;padding:6px 8px 6px 4px}
+  .acts .btn{height:auto;flex-direction:column;gap:2px;padding:0;font-size:12px}.acts svg{width:20px;height:20px}
+  .hint{display:none}
 }
 </style>
 </head>
 <body>
 <div class="main">
 <header>
-  <div class="bar"><a href="/" id="back">← Back</a><h1><span id="kind">Rating battle</span> <button id="rulesBtn" aria-label="How this battle works" aria-expanded="false">?</button> <span id="gist"></span></h1><span class="muted" id="count"></span><span data-navmenu></span></div>
+  <div class="bar"><a href="/" id="back">← Back</a><h1><span id="kind">Rating battle</span> <button id="rulesBtn" aria-label="How this battle works" aria-expanded="false">?</button> <span id="gist"></span></h1><span data-navmenu></span></div>
   <div class="rules" id="rules" hidden></div>
-  <div class="est" id="est"></div>
+  <div class="phase" id="phase"><span class="pb" id="pb"></span><span class="sl" id="sl"></span></div>
 </header>
 <div class="arena" id="arena"><div class="empty">Loading…</div></div>
 <div class="hint" id="hint">Click the better marker · ← / → keys · ↓ draw · S skip · Backspace undo · Ratings are saved after each pick</div>
 <div class="acts">
-  <button class="btn" id="undo" disabled>Undo</button>
-  <button class="btn" id="draw">Draw</button>
-  <button class="btn" id="skip" title="Another opponent for the one on top">Skip</button>
+  <button class="btn" id="undo" disabled><span>Undo</span></button>
+  <button class="btn" id="draw"><span>Draw</span></button>
+  <button class="btn" id="skip" title="Another opponent for the one on top"><span>Skip</span></button>
 </div>
 </div>
 <div class="tagbox" id="tagbox"></div>
-<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" style="display:none">Undo</button></div>
+<div class="toast" id="toast"></div>
 <script>
 /* Rating battle. Two ways to start (from the ⚔ in the marker details):
    - Rating battle: the steps below, starting with this marker.
@@ -140,7 +187,7 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
      winner stays on against every other marker of the same scene (or of that performer), rated or
      not, once each in random order (results are kept; unrated ones that lose stay unrated). The scene's winner
      then goes on to the steps below as the starting marker.
-   - Gem hunt (?mode=challenge): up to 10 unrated markers at random, one after another, against the
+   - Gem hunt (?mode=challenge): up to 7 unrated markers at random, one after another, against the
      starting marker. Nothing is saved while the starting marker wins (it keeps its rating, the challenger stays
      unrated). The first challenger that wins goes on to the steps below as the starting marker.
    1) Placement: the marker the button was pressed on stays on top for 7 battles whatever the results, each
@@ -155,12 +202,8 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>{ t=Math.floor(t||0); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0'); };
-const S={hist:[], pairs:[], log:[], skip:new Set(), rested:new Set(), n:0};
-function toast(msg,undo,kind){
-  $('#toastMsg').textContent=msg; $('#toast').dataset.kind=kind||(/(could ?n.t|couldn|failed|refused|error|not saved|restart)/i.test(msg)?'bad':'done'); $('#toastUndo').style.display=undo?'':'none'; S.undo=undo;
-  $('#toast').classList.add('on'); clearTimeout(S.tt); S.tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?5500:3200);
-}
-$('#toastUndo').onclick=()=>{ $('#toast').classList.remove('on'); if(S.undo) S.undo(); };
+const S={hist:[], pairs:[], log:[], skip:new Set(), rested:new Set(), n:0, res:[], r0:0};   // res: every result, top's view; r0: where this part began
+const toast=(m,u,k)=>mcToast(m,u,k);   // nav.js: undo → an Undo button; kind: done / held / bad
 
 const NEAR=10;          // rating gap where a "similar" match has dropped to about a third
 const FAR=25;           // a check match is at least this far off
@@ -236,9 +279,9 @@ function capLines(m){
   const main=parts[BIG]?BIG:'title';
   return [parts[main], ['perf','title','scene','code'].filter(k=>k!==main&&parts[k]).map(k=>parts[k])];
 }
-function card(m,side,label){
+function card(m,side,label,me){   // me: the marker being rated (accent rim)
   const [main,rest]=capLines(m);
-  return `<div class="card" data-side="${side}" data-wltitle="${esc(main)}">
+  return `<div class="card${me?' me':''}" data-side="${side}" data-wltitle="${esc(main)}">
     <div class="media">${media(m)}${label?`<span class="tagl">${label}</span>`:''}</div>
     <div class="cap"><div class="l1"><span class="t">${esc(main)} <span class="tm">· ${fmt(m.s)}</span></span><button class="snd" data-snd="${side}" aria-label="Sound" title="Sound on / off (not a vote)">${ic('volume-off')}</button>${wlButtons('m',m.id,{comment:false})}<a class="go" href="/?m=${encodeURIComponent(m.id)}" target="_blank" rel="noopener" title="Open the marker details (new tab; not a vote)">↗</a></div>
       <div class="l2"><span class="s">${esc(rest.join(' · '))}</span>${wlComment('m',m.id)}</div></div></div>`;
@@ -252,10 +295,35 @@ function setSound(side){
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('.snd'); if(!b) return;
   e.stopPropagation(); e.preventDefault(); setSound(b.classList.contains('on')?null:b.dataset.snd); },true);
+// Header row 2: the badge says what this bout is; the chips show the last 3 results of this part (✓ the one on top
+// won), this bout, and the bouts left: one grey chip each, +10 and +100 for tens and hundreds (5 or more of a kind
+// as one "+10 ×9"). A tap on the chips gives the exact numbers (nav.js data-tip).
+function phaseInfo(){
+  if(S.placeDone) return {lab:`${ic('check')}Rated`, res:S.placeDone.res, done:S.placeDone.res.length, total:null};
+  const res=S.res.slice(S.r0||0);
+  if(S.chal) return {lab:`${ic('diamond')}Gem hunt ${Math.min(S.chal.i+1,S.chal.order.length)}/${S.chal.order.length}`, res, done:S.chal.i, total:S.chal.order.length};
+  if(S.qual) return {lab:`${S.groupName} ${Math.min(S.qual.i+1,S.qual.order.length)}/${S.qual.order.length}`, res, done:S.qual.i, total:S.qual.order.length};
+  if(S.placing) return {lab:`Being rated ${Math.min(S.place+1,PLACE)}/${PLACE}`, res, done:S.place, total:PLACE};
+  if(S.random11&&S.ch) return {lab:`${ic('stairs-up')}New climb`, res, done:res.length, total:null};
+  return {lab:S.streak?`${ic('crown')}${S.streak} in a row`:`${S.n} battle${S.n===1?'':'s'}`, res, done:res.length, total:null};
+}
+function bouts(P,now){
+  const left=P.total==null?0:Math.max(0,P.total-P.done-(now?1:0));
+  let h=P.res.slice(-3).map(r=>`<i class="${r}">${r==='W'?ic('check'):r==='L'?ic('x'):'='}</i>`).join('');
+  if(now) h+='<i class="now"></i>';
+  const c100=Math.floor(left/100), c10=Math.floor(left%100/10), c1=left%10;
+  const many=(n,k,c)=>!n?'':n>=5?`<i class="${c}">+${k} ×${n}</i>`:`<i class="${c}">+${k}</i>`.repeat(n);
+  h+='<i class="rem"></i>'.repeat(c1)+many(c10,10,'t10')+many(c100,100,'t100');   // the nearest ones next to this bout
+  const parts=[c100&&`${c100} × 100`,c10&&`${c10} × 10`,c1&&`${c1}`].filter(Boolean).join(' + ');
+  const tip=`${P.done} done`+(now?' · this one':'')+(P.total!=null?` · ${left} left${left>=10?` (${parts})`:''}`:'');
+  return {h,tip};
+}
 function renderHead(){
-  const what=S.chal?`<b style="font-weight:600">Challenger ${Math.min(S.chal.i+1,S.chal.order.length)}/${S.chal.order.length}</b>${S.ch&&(S.chal.same||{})[S.ch.id]?' · its scene, one round':' · no rating unless a challenger wins'}`:S.qual?`<b style="font-weight:600">${S.groupName} ${S.qual.i+1}/${S.qual.order.length}</b>`:S.placing?(S.prov?'unrated so far':'')
-    :(S.n?`${S.n} battle${S.n>1?'s':''}`:'')+(S.check&&S.ch?' · check match':'')+(S.random11?(S.cluster11?' · same cluster, random pick':' · random pick'):'');
-  $('#est').innerHTML=`<span class="muted" style="white-space:nowrap">${what}</span>${S.last?`<span class="muted" style="flex:1;min-width:0;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${S.last}</span>`:''}`;
+  const P=phaseInfo(), B=bouts(P,!!S.ch&&!S.placeDone);
+  $('#pb').innerHTML=P.lab; $('#sl').innerHTML=B.h; $('#sl').dataset.tip=B.tip;
+  const extra=S.check&&S.ch?'Check match · ':S.random11?'A new climb: two fresh ones from the bottom · ':'';
+  const t=(()=>{ const d=document.createElement('div'); d.innerHTML=extra+(S.last||''); return d.textContent; })();   // the last result: only on a tap (numbers would sway the next pick)
+  if(t) $('#pb').dataset.tip=t; else delete $('#pb').dataset.tip;
   $('#undo').disabled=!S.hist.length;
 }
 // Tags to copy: the bottom marker's tags and its scene's tags that the top marker lacks (ignored tags left out).
@@ -298,20 +366,24 @@ function tagErr(j){ if(j&&j.tq&&j.tq.err) toast(j.tq.err); }
 function render(){
   renderHead();
   if(S.placeDone){ const P=S.placeDone, m=P.m;
-    $('#arena').innerHTML=`<div class="pdone"><span class="pdh">${ic('check')}<span>Placed</span></span>
+    $('#arena').innerHTML=`<div class="pdone"><span class="pdh">${ic('check')}<span>Rated</span></span>
       <span class="pdm"><img src="/thumbs/${encodeURIComponent(m.id)}.jpg?v=${S.tv}" alt=""></span>
       <span class="pdr">${P.from!=null?`<b>★${P.from}</b><span class="ar">→</span>`:''}<b class="to">★${P.to??'–'}</b></span>
       <span class="pdb">${P.res.map(r=>`<i class="${r}">${r==='W'?ic('check'):r==='L'?ic('x'):'='}</i>`).join('')}</span>
       <span class="pdt">${esc(m.t||m.p)}</span>
-      <button class="btn pri" id="goOn" style="flex:none;padding:10px 26px">Keep going</button></div>`;
+      <button class="btn pri" id="goOn" style="flex:none;padding:10px 26px">Start a new climb</button></div>`;
     $('#draw').disabled=$('#skip').disabled=true; $('#tagbox').innerHTML=''; return; }
   if(S.chal&&!S.ch){ $('#arena').innerHTML=`<div class="empty">${S.chal.order.length?`None of the ${S.chal.order.length} challengers beat ${esc(S.anchor.t||S.anchor.p)}. Nothing was saved.`:'No unrated markers to challenge with.'}<br><br><a class="btn" href="/battle?m=${encodeURIComponent(S.anchor.id)}&mode=challenge">10 more challengers</a> <a class="btn" href="/battle?m=${encodeURIComponent(S.anchor.id)}">Rating battle</a></div>`;
     $('#draw').disabled=$('#skip').disabled=true; renderTags(); return; }
   if(!S.king||!S.ch){ $('#arena').innerHTML=`<div class="empty">${S.pool.length>1||S.prov?'No more opponents to show.':'Rate a few markers first: battles are between rated markers.'}</div>`;
     $('#draw').disabled=$('#skip').disabled=true; renderTags(); return; }
   $('#draw').disabled=$('#skip').disabled=false;
-  const lab=S.chal?'Defender':S.qual?(S.king.id===S.qual.first?'Defender':`${S.groupName} champ`):S.placing?`Placing · ${Math.min(S.place+1,PLACE)}/${PLACE}`:S.streak?`Champion · ${S.streak}`:'';
-  $('#arena').innerHTML=card(S.king,'a',lab)+'<div class="vs"></div>'+card(S.ch,'b',S.chal?((S.chal.same||{})[S.ch.id]?'Same scene':'Challenger'):'');
+  const lab=S.chal?'Defender':S.qual?(S.king.id===S.qual.first?'Defender':`${S.groupName} champ`):S.placing?'Being rated':'';   // the count and the winning streak are in the header badge
+  $('#arena').innerHTML=card(S.king,'a',lab,S.placing&&!S.qual)   /* the one that stays on top: being rated, or Gem hunt's defender */+'<div class="vs"></div>'+card(S.ch,'b',S.chal?((S.chal.same||{})[S.ch.id]?'Same scene':'Challenger'):'');
+  if(S.shift){ const t=S.shift; S.shift=null;   // a new part begins: a card over the middle, both cards come in from the side, the badge pulses
+    document.querySelectorAll('#arena .card').forEach(c=>c.classList.add(t.rise?'rise':'fresh'));   // a new climb: both come up from below
+    $('#arena').insertAdjacentHTML('beforeend',`<div class="shift${t.rise?' rise':''}">${ic(t.icon)}<b>${t.title}</b>${t.sub?`<small>${t.sub}</small>`:''}</div>`);
+    $('#pb').classList.remove('flash'); void $('#pb').offsetWidth; $('#pb').classList.add('flash'); }
   startVideos(); checkPlaying(); setSound(null);   // each new pair starts muted
   seekBars(); renderTags();
 }
@@ -348,27 +420,28 @@ function nextChallenger(){
   if(S.qual){ S.ch=S.byId[S.qual.order[S.qual.i]]||null; if(S.ch){ render(); return; } startMain(); }
   if(S.placing){ S.ch=pickChallenger(); if(S.ch){ render(); return; } endPlacement(); render(); return; }   // nobody left for it: placement ends early
   S.ch=pickChallenger();
-  if(!S.ch){ const was=S.king; S.king=freshKing(); S.streak=0; if(S.king!==was) S.ch=pickChallenger(); }   // this one has met everyone lately: another one goes on top
+  if(!S.ch){ const was=S.king; S.king=freshKing(); S.streak=0; if(S.king!==was){ S.ch=pickChallenger(); S.r0=S.res.length; S.shift={icon:'refresh', title:'New one on top', sub:`${esc(was.t||was.p)} has met everyone lately`}; } }   // this one has met everyone lately: another one goes on top
   render();
 }
 // After the scene battle: its winner starts the usual 7 placement battles
 function startMain(){
-  const w=S.king; S.qual=null; S.mainStart=S.log.length;
+  const w=S.king; S.qual=null; S.mainStart=S.log.length; S.r0=S.res.length;
   S.anchor=w; S.prov=w.r==null; S.placing=true; S.place=0; S.streak=0; S.skip.clear();
   if(S.n) S.last=`${esc(w.t||w.p)} wins the ${S.groupName.toLowerCase()} battle · on to the 7 placement battles`;
+  if(S.n) S.shift={icon:'star', title:'Being rated', sub:`${esc(w.t||w.p)} won the ${S.groupName.toLowerCase()}: 7 battles`};
 }
-// Battle 11: two rated markers at random (ratings ignored) from those sharing a cluster: first one that shares a
-// cluster with the starting marker, then one that shares a cluster with it. Without shared clusters: any rated ones.
+// Battle 11, the first of winner stays: both from the bottom 10 % by rating (at least 2), drawn with the loss discount
+// (lossy: each counted loss makes a marker come up 10 % less). From there the winner climbs against close ratings
+// (pickChallenger): a good one works its way up, an unwanted one piles up losses and comes up less and less.
 function endPlacement(){
-  S.placing=false; S.streak=0; S.check=false;
+  S.placing=false; S.streak=0; S.check=false; S.r0=S.res.length;
   const cnt=counts(), rest=new Set([...S.rested,...S.pairs]), ok=m=>m.id!==S.anchor.id&&(cnt[m.id]||0)<PER_VISIT&&!S.skip.has(m.id);
-  const shares=(a,b)=>{ const g=new Set(a.g||[]); return (b.g||[]).some(x=>g.has(x)); };
-  const any=a=>a[Math.floor(Math.random()*a.length)];
   const pool=S.pool.filter(ok); if(pool.length<2){ S.ch=null; return; }
-  const near=pool.filter(m=>shares(S.anchor,m)), A=any(near.length?near:pool);
-  const free=pool.filter(m=>m.id!==A.id&&!rest.has(pairKey(A.id,m.id))), mates=free.filter(m=>shares(A,m));
-  const B=mates.length?any(mates):free.length?any(free):null;
-  S.king=A; S.ch=B; S.cluster11=!!(B&&shares(A,B)); S.random11=true;
+  const low=[...pool].sort((x,y)=>x.r-y.r).slice(0,Math.max(2,Math.ceil(pool.length*0.1)));
+  const A=draw(low,lossy), free=low.filter(m=>m.id!==A.id&&!rest.has(pairKey(A.id,m.id)));
+  const B=free.length?draw(free,lossy):draw(pool.filter(m=>m.id!==A.id&&!rest.has(pairKey(A.id,m.id))).sort((x,y)=>x.r-y.r).slice(0,Math.max(1,Math.ceil(pool.length*0.1))),lossy)||null;   // the bottom ones have all met lately: the next lowest
+  S.king=A; S.ch=B; S.random11=true;
+  S.shift={icon:'stairs-up', title:'A new climb', sub:'Two fresh ones from the bottom · the winner climbs', rise:true};
 }
 // A Wall bookmark's battle (?bm=<id>): its members come from the Wall page (live filter), results go to the
 // bookmark's own rating and never to the overall one
@@ -403,7 +476,8 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
   if(S.tsel&&S.tsel.size){ toast(`${S.tsel.size} picked tag${S.tsel.size>1?'s':''} not saved`); S.tsel=new Set(); }   // tags go only with Save
   if(w!==.5){ document.querySelector(`.card[data-side="${w?'a':'b'}"]`)?.classList.add('win'); document.querySelector(`.card[data-side="${w?'b':'a'}"]`)?.classList.add('lose'); }
   if(S.chal){   // challenger battle: nothing is saved until a challenger wins; that one starts the usual 7 placement battles
-    S.hist.push({local:true, king:k, ch:c, chal:{...S.chal, order:[...S.chal.order], same:{...(S.chal.same||{})}}, last:S.last, n:S.n, gem:w===1});
+    S.hist.push({local:true, king:k, ch:c, chal:{...S.chal, order:[...S.chal.order], same:{...(S.chal.same||{})}}, last:S.last, n:S.n, gem:w===1, resN:S.res.length, r0:S.r0});
+    S.res.push(w===1?'W':w===0?'L':'D');
     if(w===1){ post('/api/gem/loss',{id:c.id}).then(noteLoss);   // only its loss count is kept (it makes it come up less)
       // a challenger lost: the other unrated markers of its scene come next (once each), then the random picks go on
       const j=await post('/api/battle',{id:c.id,mode:'scenemates'}); const seen=new Set(S.chal.order);
@@ -414,14 +488,15 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
       const j=await post('/api/battle/result',{a:k.id, b:c.id, w:0, promote:c.id});
       if(!j){ S.hist.pop(); busy=false; render(); return; }
       S.hist[S.hist.length-1].srv=true; applyRatings(j); noteLoss(j); tagErr(j);
-      S.chal=null; S.king=c; S.mainStart=S.log.length;
+      S.chal=null; S.king=c; S.mainStart=S.log.length; S.r0=S.res.length;
       S.anchor=c; S.prov=c.r==null; S.placing=true; S.place=0; S.streak=0; S.skip.clear();
+      S.shift={icon:'diamond', title:'Being rated', sub:`${esc(c.t||c.p)} beat the defender: 7 battles`};
       S.last=`${esc(c.t||c.p)} beat ${esc(k.t||k.p)} ${kr!=null?`★${kr}→${k.r??'–'}`:''} · on to the 7 placement battles`; }
     else { S.chal.i++; S.last=`${w===.5?'Draw':esc(k.t||k.p)+' wins'} · ${esc(c.t||c.p)} stays unrated${w===1?' · loss noted':''}`; }
     setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
   }
   const snap={king:k, ch:c, streak:S.streak, prov:S.prov, placing:S.placing, place:S.place, last:S.last, n:S.n, pairs:S.pairs.length, log:S.log.length,
-    qual:S.qual&&{...S.qual}, anchor:S.anchor, mainStart:S.mainStart};
+    qual:S.qual&&{...S.qual}, anchor:S.anchor, mainStart:S.mainStart, resN:S.res.length, r0:S.r0};
   const promote=!S.qual&&S.prov?k.id:null;   // (scene battle: nobody is promoted; results are kept and count once both are rated)   // an unrated starting marker is rated from its first battle on, won or lost
   const j=await post('/api/battle/result',{a:k.id, b:c.id, w, promote});
   if(!j){ busy=false; render(); return; }
@@ -431,7 +506,7 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
   let msg=`${esc(k.t||k.p)} ${rt(kr,k.r)} · ${esc(c.t||c.p)} ${rt(cr,c.r)}`;
   S.prov=false;
   S.met[pairKey(k.id,c.id)]=(S.met[pairKey(k.id,c.id)]||0)+1;
-  S.hist.push(snap); S.n++; S.pairs.push([k.id,c.id].sort().join(':')); S.log.push([k.id,c.id]); S.skip.clear();
+  S.hist.push(snap); S.res.push(w===1?'W':w===0?'L':'D'); S.n++; S.pairs.push([k.id,c.id].sort().join(':')); S.log.push([k.id,c.id]); S.skip.clear();
   if(S.qual){   // scene battle: winner stays on; each other marker of the scene once
     if(w===0) S.king=c; S.qual.i++;
     S.last=msg; setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
@@ -446,8 +521,11 @@ async function vote(w){   // w: 1 the one on top wins, 0 the challenger wins, .5
     S.last=msg; setTimeout(()=>{ busy=false; nextChallenger(); },260); return;
   }
   if(w===0){ S.king=c; S.streak=1; } else S.streak=(S.streak||0)+(w===1?1:0);
+  S.streak0=S.streak;
   const cnt=counts();
   if(S.streak>=MAX_STREAK||(cnt[S.king.id]||0)>=PER_VISIT){ const was=S.king; S.king=freshKing(); S.streak=0;
+    if(S.king!==was) S.r0=S.res.length;   // the chips start again for the new one on top
+    if(S.king!==was) S.shift={icon:'refresh', title:'New one on top', sub:`${esc(was.t||was.p)} steps aside${S.streak0>=MAX_STREAK?` after ${MAX_STREAK} wins`:''}`};
     if(S.king!==was) msg+=` · ${esc(was.t||was.p)} steps aside`; }
   S.last=msg;
   setTimeout(()=>{ busy=false; nextChallenger(); },260);
@@ -456,18 +534,20 @@ document.addEventListener('click',e=>{ if(e.target.closest('a,.vbar')) return; c
   if(S.held){ startVideos(); setHeld(false); checkPlaying(); return; }   // the phone held the videos back: this tap starts them, it is not a vote
   vote(c.dataset.side==='a'?1:0); });
 $('#draw').onclick=()=>vote(.5);
+[['undo','arrow-back-up'],['draw','equal'],['skip','player-skip-forward']].forEach(([id,i])=>$('#'+id).insertAdjacentHTML('afterbegin',ic(i)));
 document.addEventListener('click',e=>{ if(e.target.closest('#goOn')){ e.stopPropagation(); S.placeDone=null; render(); } },true);
 $('#skip').onclick=()=>{ if(!S.ch) return; if(S.chal){ S.chal.i++; nextChallenger(); return; } S.skip.add(S.ch.id); nextChallenger(); };
 $('#undo').onclick=async()=>{
   const h=S.hist[S.hist.length-1]; if(!h||busy) return;
+  S.shift=null;
   if(h.local){ if(h.srv){ if(busy) return; busy=true; const j=await post('/api/battle/undo',{}); busy=false; if(!j) return; applyRatings(j); noteLoss(j); }   // the defender's lost battle: taken back on the PC too
-    S.hist.pop(); if(h.gem) post('/api/gem/undo',{}).then(noteLoss); S.chal=h.chal; S.king=h.king; S.ch=h.ch; S.anchor=h.king; S.prov=h.king.r==null; S.placing=true; S.place=0; S.last=h.last; S.n=h.n; render(); toast('Undone'); return; }
+    S.hist.pop(); if(h.gem) post('/api/gem/undo',{}).then(noteLoss); S.chal=h.chal; S.king=h.king; S.ch=h.ch; S.anchor=h.king; S.prov=h.king.r==null; S.placing=true; S.place=0; S.last=h.last; S.n=h.n; S.res.length=h.resN; S.r0=h.r0; render(); toast('Undone'); return; }
   busy=true;
   const j=await post('/api/battle/undo',{}); if(!j){ busy=false; return; }
   applyRatings(j); noteLoss(j);
   { const pk=pairKey(h.king.id,h.ch.id); if(S.met[pk]) S.met[pk]--; }
   S.placeDone=null; S.placeRes=(S.placeRes||[]).slice(0,h.place);
-  S.hist.pop(); S.king=h.king; S.ch=h.ch; S.streak=h.streak; S.prov=h.prov; S.placing=h.placing; S.place=h.place; S.qual=h.qual; S.anchor=h.anchor; S.mainStart=h.mainStart; S.last=h.last; S.n=h.n; S.pairs.length=h.pairs; S.log.length=h.log;
+  S.hist.pop(); S.king=h.king; S.ch=h.ch; S.streak=h.streak; S.prov=h.prov; S.placing=h.placing; S.place=h.place; S.qual=h.qual; S.anchor=h.anchor; S.mainStart=h.mainStart; S.last=h.last; S.n=h.n; S.res.length=h.resN; S.r0=h.r0; S.pairs.length=h.pairs; S.log.length=h.log;
   busy=false; render(); toast('Undone: ratings worked out again without that pick');
 };
 addEventListener('keydown',e=>{
@@ -481,11 +561,11 @@ addEventListener('keydown',e=>{
 });
 $('#back').onclick=e=>{ if(history.length>1&&document.referrer&&new URL(document.referrer).origin===location.origin){ e.preventDefault(); history.back(); } };
 const RULES={
-  rating:'7 battles against rated markers near its rating → its place → winner stays on, mostly against close ratings.',
+  rating:'7 battles against rated markers near its rating → its rating. Then a new climb: two fresh ones from the bottom, winner stays on against close ratings. A good one climbs; one that keeps losing comes up less and less.',
   scene:'This scene\'s markers, rated or not, play winner-stays-on. The best one goes on to 7 battles against rated markers.',
   performer:'This performer\'s markers, rated or not, play winner-stays-on. The best one goes on to 7 battles against rated markers.',
-  challenge:'10 random unrated markers, one by one. One that loses brings the rest of its scene next (once each), then random again → none wins: no ratings, losers come up less → one wins: that battle counts (the starting marker\'s rating drops), and the gem gets ranked with 7 battles.'};
-const GIST={rating:'7 to place it, then winner stays',scene:'best of this scene goes on',performer:'best of this performer goes on',challenge:'can an unrated one beat it?'};
+  challenge:'7 random unrated markers, one by one. One that loses brings the rest of its scene next (once each), then random again → none wins: no ratings, losers come up less → one wins: that battle counts (the starting marker\'s rating drops), and the gem gets ranked with 7 battles.'};
+const GIST={rating:'7 to rate it, then a new climb',scene:'best of this scene goes on',performer:'best of this performer goes on',challenge:'can an unrated one beat it?'};
 function setKind(k){ $('#kind').textContent={rating:'Rating',scene:'Scene',performer:'Performer',challenge:'Gem hunt'}[k]; $('#gist').textContent=GIST[k]; $('#rules').textContent=RULES[k];
 }
 $('#rulesBtn').onclick=()=>{ const r=$('#rules'); r.hidden=!r.hidden; $('#rulesBtn').setAttribute('aria-expanded',String(!r.hidden)); };

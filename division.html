@@ -9,6 +9,7 @@
 <script src="/nav.js"></script>
 <script src="/watch.js"></script>
 <style>
+body{--toast-y:70px}   /* above the buttons at the bottom */
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
 button{font:inherit;color:var(--ctl)}
@@ -89,22 +90,26 @@ body.title .ddot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
 .cap .snd.on{color:var(--accent)}
 .cap .snd svg{width:18px;height:18px}
 .cap .go{flex:none;color:var(--ctl);text-decoration:none;font-size:15px;padding:4px}
-.vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;width:2.6rem;height:2.6rem;border-radius:50%;padding:1px;
+/* VS: a small tag in the gap (hides little of the videos); big and round only as "Tap" */
+.vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:4;height:22px;border-radius:999px;padding:1px;
   background:color-mix(in srgb,var(--dc) 60%,var(--line));box-shadow:0 1px 6px rgba(0,0,0,.12);pointer-events:none}   /* the Rating battle's size */
-.vs span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:var(--card);color:var(--dc);font:800 .8rem/1 system-ui,sans-serif;letter-spacing:.1em}
+.vs span{display:grid;place-items:center;height:100%;padding:0 7px;border-radius:999px;background:var(--card);color:var(--dc);font:800 .62rem/1 system-ui,sans-serif;letter-spacing:.08em}
 .vs.elim{background:var(--gold)}.vs.elim span{color:var(--gold)}
-.vs.elim svg{width:18px;height:18px}
+.vs.elim svg{width:13px;height:13px}
 .vs.title{padding:1.5px;background:conic-gradient(var(--gold) 0 50%,var(--accent) 50% 100%);box-shadow:0 0 20px color-mix(in srgb,var(--gold) 35%,transparent),0 0 20px color-mix(in srgb,var(--accent) 25%,transparent)}
 .vs.title span{color:color-mix(in srgb,var(--gold) 60%,#fff)}
-.vs.held span{background:var(--dc);color:var(--bg);letter-spacing:0}   /* "Tap" (the phone held the videos back): the division's color, gold in a title fight */
+@keyframes vsTap{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--dc) 55%,transparent)}50%{box-shadow:0 0 0 9px transparent}}
+.vs.held{width:3.6rem;height:3.6rem;border-radius:50%;animation:vsTap 1.6s ease-in-out infinite}
+.vs.held span{width:100%;padding:0;border-radius:50%;font-size:.9rem;background:var(--dc);color:var(--bg);letter-spacing:0}   /* "Tap" (the phone held the videos back): the division's color, gold in a title fight */
 .vs.elim.held span,.vs.title.held span{background:var(--gold)}
 .acts{flex:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:6px 12px 8px;max-width:760px;width:100%;margin:0 auto}
 .btn{min-width:0;border:1px solid var(--line);background:transparent;border-radius:12px;height:42px;font-size:14px;cursor:pointer}
 body.title .btn{border-color:color-mix(in srgb,var(--gold) 35%,var(--line))}
 .btn[disabled]{opacity:.4;cursor:default}
-.empty{margin:30px 16px;text-align:center;color:var(--sub)}
+.acts .btn{display:flex;align-items:center;justify-content:center;gap:6px}.acts svg{width:18px;height:18px;flex:none}
+.cap{-webkit-user-select:none;user-select:none}   /* a long press shows a cut title (nav.js), it does not select */
 /* below (scroll): the way to the title and the ladder around the challenger */
-/* header row 2: what this bout is (badge) and a hairline: the places still open while qualifying, the way to #2 while climbing */
+/* header row 2: what this bout is (badge) and the run's boxes */
 .phase{display:flex;align-items:center;gap:10px;height:22px;margin-top:4px}
 .phase[hidden]{display:none}
 .pb{flex:none;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 10px;border-radius:99px;font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums;
@@ -113,7 +118,7 @@ body.title .btn{border-color:color-mix(in srgb,var(--gold) 35%,var(--line))}
 .pb .up{color:var(--win)}
 .pb.g{color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--card));border-color:color-mix(in srgb,var(--gold) 55%,transparent)}
 .pb.t{color:var(--gold);background:color-mix(in srgb,var(--gold) 16%,var(--card));border-color:var(--gold);box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 55%,transparent),0 0 12px color-mix(in srgb,var(--gold) 30%,transparent)}
-/* qualifying: one box per bout, ✓ / ✗ for the ones played, the current one lit */
+/* the run: one box per bout, ✓ / ✗ for the ones played, the current one lit */
 .sl{flex:1;min-width:0;display:flex;gap:4px}
 .sl i{flex:1;max-width:34px;height:18px;border-radius:6px;display:grid;place-items:center;background:var(--raised);color:#fff;font-style:normal}
 .sl i svg{width:12px;height:12px;stroke-width:3}
@@ -143,18 +148,6 @@ body.title .pc{color:var(--gold)}
 .kpis b small{font-size:12px;font-weight:600;color:var(--sub)}
 .kpis b svg{width:16px;height:16px;color:var(--gold)}
 .kpis span{display:block;font-size:11.5px;color:var(--sub);margin-top:1px}
-.path{display:flex;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;margin:0 0 10px}
-.path .st{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;width:52px}
-.path .st i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--line);background:var(--raised);color:var(--dim);font:800 10px/1 system-ui,sans-serif;font-style:normal}
-.path .st i svg{width:12px;height:12px}
-.path .st span{font-size:11px;color:var(--sub);white-space:nowrap}
-.path .st.done i{background:var(--win);border-color:var(--win);color:var(--on-accent)}
-.path .st.skip i{background:transparent;border-style:dashed;opacity:.55}
-.path .st.now i{border-color:var(--dc);color:var(--dc);background:color-mix(in srgb,var(--dc) 14%,var(--card));box-shadow:0 0 10px color-mix(in srgb,var(--dc) 40%,transparent)}
-.path .st.now span{color:var(--meta);font-weight:650}
-.path .st.now.gd i{border-color:var(--gold);color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--card));box-shadow:0 0 10px color-mix(in srgb,var(--gold) 40%,transparent)}
-.path .ln{flex:1;height:1.5px;background:var(--line);margin-top:11px}
-.path .ln.done{background:var(--win)}
 .tr .d{font-size:11px;font-weight:700;padding:1px 5px;border-radius:6px;font-variant-numeric:tabular-nums}
 .tr .d.up{color:var(--win);background:color-mix(in srgb,var(--win) 13%,transparent)}
 .tr .d.dn{color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,transparent)}
@@ -186,6 +179,12 @@ body.picking .acts,body.picking .below{display:none}   /* choosing: one screen, 
 .pkx{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
 .pkx b{color:var(--dc);font-variant-numeric:tabular-nums}.pkx .t{font-weight:650;color:var(--meta)}.pkx .tm{color:var(--sub)}
 .pkx .s{display:block;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis}
+.pks{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);display:grid;place-items:center;padding:0;cursor:pointer}
+.pks svg{width:20px;height:20px}.pks.on{color:var(--dc);border-color:color-mix(in srgb,var(--dc) 60%,var(--line))}
+.pkg.squish .pk{animation:squish .45s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes squish{0%{transform:scale(1.07)}100%{transform:none}}
+.pki{animation:in .3s cubic-bezier(.34,1.4,.64,1) both}
+@media (prefers-reduced-motion:reduce){ .pkg.squish .pk,.pki{animation:none} }
 .go2{flex:none;height:42px;padding:0 20px;border-radius:12px;border:1px solid color-mix(in srgb,var(--dc) 60%,transparent);background:color-mix(in srgb,var(--dc) 18%,var(--card));color:var(--dc);font-weight:700;font-size:15px;cursor:pointer}
 /* the run is over */
 .done{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0;padding:8px 0;animation:in .3s cubic-bezier(.22,1,.36,1) both}
@@ -261,56 +260,40 @@ body.picking .acts,body.picking .below{display:none}   /* choosing: one screen, 
 .tr.foe{background:rgba(255,255,255,.035)}.tr.foe .bar{background:var(--sub)}.tr.foe .n{color:var(--meta)}
 .tr.gap{height:22px;justify-content:center;color:var(--sub);letter-spacing:.2em}
 body.title .tr.me .bar{background:var(--gold)}
-.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--meta);color:var(--bg);
-  padding:9px 14px;border-radius:12px;font-size:14px;display:none;z-index:50;max-width:92vw}
-.toast.on{display:block}
-/* qualifying (a newcomer, or one not seen for a while, finds its place by halving): silver, dashed, a stopwatch feel */
-body{--q:var(--tier-s)}
-body.qual header{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--q) 8%,transparent) 0 6px,transparent 6px 12px),linear-gradient(100deg,color-mix(in srgb,var(--q) 14%,transparent),transparent 70%);border-bottom-color:color-mix(in srgb,var(--q) 35%,var(--line))}
-body.qual .ddot{background:var(--q)}
-.qb{flex:none;display:flex;align-items:baseline;gap:2px;height:36px;padding:0 13px;border-radius:99px;border:1px dashed color-mix(in srgb,var(--q) 70%,transparent);
-  background:color-mix(in srgb,var(--q) 10%,var(--card));color:var(--q);font-weight:800;font-size:15px;line-height:34px;font-variant-numeric:tabular-nums}
-.qb small{font-size:12px;font-weight:600;opacity:.7}
-.qb.flag{align-items:center;border-style:solid;color:#F7F8FC;animation:belt .5s cubic-bezier(.34,1.56,.64,1) both}
-.qb.flag svg{width:22px;height:22px}
-.card.qual{--rim:var(--q);border-style:dashed}
-.card.qual .pos{border-style:dashed}
-.pos .rg{font-size:12px;font-weight:700;color:var(--q)}
-.vs.q{background:var(--bg);border:1.5px dashed var(--q);padding:0}.vs.q span{color:var(--q);font-size:16px}
-.vs.q.held span{background:var(--q)}
-.laps{flex:none;display:flex;gap:3px;margin:0 4px 0 2px}
-.laps i{width:10px;height:5px;border-radius:3px;background:rgba(255,255,255,.16)}
-.qb[hidden],.belt[hidden]{display:none}
-.laps i.W{background:var(--win)}.laps i.L{background:color-mix(in srgb,var(--bad) 80%,#000)}.laps i.D{background:var(--sub)}
-.laps i.now{background:transparent;box-shadow:inset 0 0 0 1.5px var(--q)}
-.strip{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
-.strip small{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
-.strip svg{width:18px;height:18px;flex:none;color:color-mix(in srgb,var(--gold) 45%,var(--sub))}
-.strip .sb{position:relative;flex:1;height:22px;border-radius:6px;background:repeating-linear-gradient(90deg,var(--raised) 0 2px,var(--card) 2px 4px)}
-.strip .gh{position:absolute;top:7px;bottom:7px;border-radius:4px;background:color-mix(in srgb,var(--q) 14%,transparent)}
-.strip .wn{position:absolute;top:2px;bottom:2px;min-width:4px;border-radius:5px;background:color-mix(in srgb,var(--q) 30%,transparent);box-shadow:inset 0 0 0 1.5px var(--q);
-  transition:left .4s cubic-bezier(.22,1,.36,1),width .4s cubic-bezier(.22,1,.36,1)}
-.strip .pin{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:#F7F8FC;border-radius:1px;transition:left .4s cubic-bezier(.22,1,.36,1)}
-.tr.in .bar{background:var(--q);width:2px;margin-right:2px}.tr.in .n{color:var(--q)}
-/* landing: qualifying is over, it has its place */
-.card.landed .pos{animation:tick .55s cubic-bezier(.34,1.56,.64,1) both}
-.card.landed .media::after{content:"";position:absolute;inset:0;z-index:2;border-radius:inherit;box-shadow:inset 0 0 0 3px var(--dc),inset 0 0 30px color-mix(in srgb,var(--dc) 45%,transparent);animation:flash 1.1s ease .1s both;pointer-events:none}
-@media (prefers-reduced-motion:reduce){ .qb.flag,.card.landed .pos,.strip .wn,.strip .pin{animation:none;transition:none} }
-@media (min-width:900px) and (orientation:landscape){
+.belt[hidden]{display:none}
+@media (min-width:600px) and (orientation:landscape){
   .arena{grid-template-rows:none;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:1400px}
   .acts,.below{max-width:1400px}
+}
+/* a phone on its side: everything above the videos on one line, the buttons in a column at the right edge */
+@media (orientation:landscape) and (max-height:500px){
+  .main{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
+  header{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:2px 12px}
+  header .bar{display:contents!important}
+  body header .bar > h1{flex:0 1 auto;max-width:40%}
+  .phase{flex:1 1 0;min-width:0;margin:0}
+  .navm{order:2;margin-left:auto}
+  header{min-height:44px}
+  .arena{padding:6px 4px 6px 10px;max-width:none}
+  .acts{width:auto;margin:0;grid-template-columns:60px;grid-template-rows:repeat(3,minmax(44px,72px));align-content:center;padding:6px 8px 6px 4px}
+  .acts .btn{height:auto;flex-direction:column;gap:2px;padding:0;font-size:12px}.acts svg{width:20px;height:20px}
+  body.picking .arena{grid-column:1/-1;padding-right:10px}   /* the cutout: body padding (theme.css) */
+  .pick{gap:6px;padding:0}
+  .pkg{grid-template-rows:none;grid-template-columns:repeat(3,minmax(0,1fr));align-content:center}
+  .pk{width:100%;height:auto}
+  .res{gap:8px}.rcard{width:min(100%,440px,calc((100svh - 200px)*16/9))}
 }
 </style>
 </head>
 <body>
 <div class="main">
-<header><div class="bar"><a href="/" id="back" aria-label="Back">←<span class="bk"> Back</span></a><h1><i class="ddot"></i><span id="name"></span></h1><span class="qb" id="qb" hidden></span><a class="belt" id="belt" target="_blank" rel="noopener" hidden style="display:none"></a><span data-navmenu></span></div>
+<header><div class="bar"><a href="/" id="back" aria-label="Back">←<span class="bk"> Back</span></a><h1><i class="ddot"></i><span id="name"></span></h1><a class="belt" id="belt" target="_blank" rel="noopener" hidden style="display:none"></a><span data-navmenu></span></div>
   <div class="phase" id="phase" hidden><span class="pb" id="pb"></span><span class="sl" id="sl" hidden></span><span class="pl" id="pl"><i id="plw"></i></span><span class="pc"></span></div></header>
 <div class="arena" id="arena"><div class="empty">Loading…</div></div>
 <div class="acts">
-  <button class="btn" id="undo" disabled>Undo</button>
-  <button class="btn" id="draw">Draw</button>
-  <button class="btn" id="skip">Skip</button>
+  <button class="btn" id="undo" disabled><span>Undo</span></button>
+  <button class="btn" id="draw"><span>Draw</span></button>
+  <button class="btn" id="skip"><span>Skip</span></button>
 </div>
 </div>
 <div class="below" id="below"></div>
@@ -319,11 +302,9 @@ body.qual .ddot{background:var(--q)}
 /* A division's ladder battle (?bm=<division id>; members come from the Divisions tab, live filter).
    - The ladder (the division's ranking) is kept on the PC: it starts from the overall rating, new members join
      at the bottom.
-   - (1.48.44) One rule for every run: see nextIdx(). Qualifying (below) is no longer started.
+   - (1.48.44) One rule for every run: see nextIdx(). (Qualifying by halving was removed in 1.48.77.)
    - Who goes next: a third each: one of #3-#10, one that never fought here or not in as many bouts as there are
      members, anyone else from #3 down (fewest bouts first); not one that went this visit.
-   - Qualifying: it meets the middle of the places still open (insertion by halving: about log2(members) bouts),
-     a win keeps the upper half, a loss the lower half, a draw places it right below. Then it goes in there and climbs.
    - A climber fights the one directly above it. A win takes that place and it fights on; a loss or a draw ends
      its climb and another one goes up.
    - Beating #2 brings the title match against #1 (the champion). A title match also counts in the overall rating,
@@ -335,7 +316,7 @@ const fmt=t=>{ t=Math.floor(t||0); const h=Math.floor(t/3600), m=Math.floor(t%36
 const BM=new URLSearchParams(location.search).get('bm');
 const CROWN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 6l4 6l5 -4l-2 10h-14l-2 -10l5 4z"/></svg>';
 const S={hist:[], tried:new Set(), climber:null, start:0};
-function toast(msg){ $('#toast').textContent=msg; $('#toast').classList.add('on'); clearTimeout(S.tt); S.tt=setTimeout(()=>$('#toast').classList.remove('on'),3200); }
+const toast=(m,u,k)=>mcToast(m,u,k);   // nav.js
 async function post(url,body){
   try{ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,bm:BM})});
     const j=await r.json().catch(()=>({})); if(!r.ok) throw j; return j;
@@ -353,8 +334,6 @@ function board(j){   // the PC's ladder after each bout
     bl.dataset.id=c; }
   else bl.hidden=true;
 }
-// The next one: half the time one of #3-#10, otherwise one that has to qualify, else anyone from #3 down (with
-// only two markers: #2); not one that already went this visit
 // One rule for every run (1.48.44): the climber meets the one halfway between it and #2 (the last steps one by one),
 // a win takes that place and it goes on, a loss or a draw ends the run; beating #2 brings the title match.
 // From #128: #65, #33, #17, #9, #5, #3, #2, then the champion (about log2 of its place bouts).
@@ -363,7 +342,7 @@ function steps(p){ let n=0; while(p>0){ p=nextIdx(p); n++; } return n; }
 // Choosing who goes (1.48.45): four candidates, the person picks one. One of #3-#10, one that never fought here or
 // not for a long time, two others from #3 down with few bouts here; not one that went this visit (all went: start over).
 function makeCands(again){
-  S.qual=null; S.mode='pick'; S.climber=null; S.run=null; S.sel=null;
+  S.mode='pick'; S.climber=null; S.run=null; S.sel=null;
   const from=S.lad.length>2?2:1, ok=id=>!S.tried.has(id)&&!(S.cands||[]).includes(id), pick=a=>a.length?a[Math.floor(Math.random()*a.length)]:null;
   const few=a=>{ if(!a.length) return null; const w=a.map(id=>1/Math.pow(1+(S.bouts[id]||0),1.5)), t=w.reduce((x,y)=>x+y,0); let r=Math.random()*t;
     for(let i=0;i<a.length;i++){ r-=w[i]; if(r<=0) return a[i]; } return a[a.length-1]; };
@@ -379,14 +358,9 @@ function makeCands(again){
 function choose(id){   // the run of this one begins
   if(!S.cands||!S.cands.includes(id)) return;
   const B=Math.max(1,Math.min(ROUND,S.lad.length-1)), path=upPath(pos(id),B);
-  S.mode='run'; S.climber=id; S.start=pos(id)+1; S.runQual=false; S.run={res:[], B, total:B, path, ph:'up'}; S.how='fresh'; render();
+  S.mode='run'; S.climber=id; S.start=pos(id)+1; S.run={res:[], B, total:B, path, ph:'up'}; S.how='fresh'; render();
 }
-function startQual(id){   // places 1..n in the ladder without it (place p: right above L[p]; n: at the bottom)
-  const L=S.lad.filter(x=>x!==id);
-  S.qual={id, L, lo:1, hi:L.length, res:[], ghost:[], total:Math.ceil(Math.log2(L.length))};
-}
-const qmid=Q=>Math.floor((Q.lo+Q.hi)/2);
-const QLOOK=false;   // the qualifying look (silver, "Q n/7", the halving strip, the landing flag): off, the battle keeps its 1.48.36 look
+
 // A run has up to two parts (1.48.49): up (halfway to #2 each win, as before) and, after a loss, placing: halving the
 // places it can still be in. Lost after some wins: between the one that beat it and where it stands. Lost its first
 // bout: below where it stands (it can go down). It ends when one place is left (or on a draw, or the title match).
@@ -415,15 +389,6 @@ function fallback(v){
   v.closest('.media')?.querySelector('.vbar')?.remove();
   img.src=`/preview/${id}.webp`; v.replaceWith(img);
 }
-const FLAG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 4h14v10H5z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 4h3.5v3.33H5zM12 4h3.5v3.33H12zM8.5 7.33H12v3.34H8.5zM15.5 7.33H19v3.34h-3.5zM5 10.67h3.5V14H5zM12 10.67h3.5V14H12z" fill="currentColor"/></svg>';
-function qcard(id,side,anim){   // qualifying: the newcomer (#? and the places still open) or the one in the middle
-  const m=S.info[id], Q=S.qual, me=side==='a';
-  const pill=me?`<span class="pos"><b>#?</b><span class="rg">${Q.lo+1}–${Q.hi+1}</span></span>`:`<span class="pos"><b>#${qmid(Q)+1}</b></span>`;
-  const laps=me?`<span class="laps" aria-label="Qualifying">${Array.from({length:Math.max(Q.total,Q.res.length+1)},(_,i)=>`<i class="${Q.res[i]||(i===Q.res.length?'now':'')}"></i>`).join('')}</span>`:'';
-  return `<div class="card${me?' qual':''}${anim?' '+anim:''}" data-side="${side}">
-    <div class="media">${media(m)}${pill}</div>
-    <div class="cap"><span class="t">${esc(m.t||m.p)} <span class="tm">· ${fmt(m.s)}</span></span>${laps}<button class="snd" data-snd="${side}" aria-label="Sound">${ic('volume-off')}</button>${wlButtons('m',id,{comment:false})}<a class="go" href="/?m=${encodeURIComponent(id)}" target="_blank" rel="noopener" aria-label="Open the marker details">↗</a></div></div>`;
-}
 // What a caption shows (Settings → Viewing → Title on big views, per device), as on the other battles
 const BIG=(()=>{ try{ return localStorage.getItem('mc.bigTitle')||'title'; }catch(e){ return 'title'; } })();
 function capLines(m){
@@ -436,8 +401,7 @@ function card(id,side,k,anim){
   const m=S.info[id], p=pos(id), me=side==='a', up=me?S.start-1-p:0, title=k==='title';
   const [main,rest]=capLines(m);
   const champ=p===0, gold=champ||(k==='elim'&&!me);
-  const Q=me&&S.qual;   // qualifying: the places still open in place of its # (they narrow each bout)
-  const pill=Q?`<span class="pos"><span class="rg">#${Q.lo+1}–${Q.hi+1}</span></span>`:champ?`<span class="pos">${CROWN}${S.def?`<b>${S.def}</b>`:''}</span>`
+  const pill=champ?`<span class="pos">${CROWN}${S.def?`<b>${S.def}</b>`:''}</span>`
     :`<span class="pos"><b>#${p+1}</b>${up>0?`<span class="up${anim==='stay'?' tick':''}">▲${up}</span>`:up<0?`<span class="dn2">▼${-up}</span>`:''}</span>`;
   const right=title?`<span class="ovr">★ ${m.r??''}</span>`:'';
   return `<div class="card${me?' me':''}${gold?' gold':''}${anim?' '+anim:''}" data-side="${side}">
@@ -448,8 +412,7 @@ function card(id,side,k,anim){
 function thumb(id){ return `<img src="/thumbs/${encodeURIComponent(id)}.jpg?v=${S.tv}" alt="" loading="lazy">`; }
 function thumbLink(id){ return `<a class="tl" href="/?m=${encodeURIComponent(id)}" target="_blank" rel="noopener" aria-label="Open the marker">${thumb(id)}</a>`; }
 // Below the battle: the way from where this climb started to #2 (the title match behind it), and the ladder around the climber
-// Header row 2: the bout's kind (qualifying "Q 3/7", climbing #14 ▲3, vs #2 with the crown, the title) and a hairline
-// (qualifying: the places still open on the whole ladder, #1 at the right end; climbing: the way from where it started to #2)
+// Header row 2: the bout's kind (climbing #14 ▲3, vs #2 with the crown, the title) and the run's boxes
 // The run's boxes: the way up (✓ … ending in the crown) and, once it lost, a divider and the placing bouts (no crown)
 function runBoxes(R,live){   // the round's boxes in one row: played ✓ / ✗ / =, the current one lit, the rest dim; the last is the crown while the title is still in reach
   const crown=!R.res.includes('L')&&!R.res.includes('D');
@@ -462,14 +425,10 @@ function phaseUI(k){
   const ph=$('#phase'), pb=$('#pb'), w=$('#plw'); ph.hidden=false; $('.pc').innerHTML=CROWN;
   const p=pos(S.climber), up=S.start-1-p;
   let left=0, width=0, cls='', html='', gold=false;
-  const R=!S.qual&&S.run; $('#sl').hidden=!(S.qual||R); $('#pl').hidden=!!(S.qual||R);
+  const R=S.run; $('#sl').hidden=!R; $('#pl').hidden=!!R;
   $('.pc').style.display=R?'none':'';   // the boxes end in their own crown
   if(R) $('#sl').innerHTML=runBoxes(R,true);
-  if(S.qual){ const Q=S.qual, n=Math.max(Q.total,Q.res.length+1);
-    html=`Q ${Q.res.length+1}<small>/${n}</small>`;
-    $('#sl').innerHTML=Array.from({length:n},(_,i)=>{ const r=Q.res[i];
-      return `<i class="${r||(i===Q.res.length?'now':'')}">${r==='W'?ic('check'):r==='L'?ic('x'):r==='D'?'=':''}</i>`; }).join(''); }
-  else { const total=Math.max(1,S.start-2), done=Math.min(total,up);
+  { const total=Math.max(1,S.start-2), done=Math.min(total,up);
     width=k==='title'?100:done/total*100;
     if(k==='title'){ cls='t'; gold=true; html=`${CROWN}Title`; }
     else if(k==='elim'){ cls='g'; gold=true; html=`${CROWN}#${p+1}${up>0?` <span class="up">▲${up}</span>`:''}`; }
@@ -478,17 +437,12 @@ function phaseUI(k){
   w.className=gold?'g':''; w.style.left=left+'%'; w.style.width=width+'%';
 }
 // Below the battle: three numbers (placed / bouts / the champion's defenses), this run's path
-// (qualify → climb → #2 → title) and the ladder around the two, with moves since the page opened and wins–losses
+// and the ladder around the two, with moves since the page opened and wins–losses
 function renderBelow(k,foeId){
   const p=S.climber?pos(S.climber):(S.mode==='done'?pos(S.done.id):-1), fp=foeId?pos(foeId):k==='pick'||k==='done'?-1:p-1;
   const cand=k==='pick'?new Set(S.cands.map(pos)):new Set();
   const tier=S.def>=10?'d':S.def>=5?'g':S.def>=3?'s':S.def>=1?'b':'';
   const kpis=`<div class="kpis"><div><b>${S.lad.length}</b><span>Members</span></div><div><b>${S.n||0}</b><span>Bouts</span></div><div><b${tier?` style="color:var(--tier-${tier})"`:''}>${CROWN}${S.def||0}</b><span>Defenses</span></div></div>`;
-  const stage=S.qual?0:k==='bout'?1:k==='elim'?2:3;
-  const steps=[['Qualify','Q'],['Climb','▲'],['#2',CROWN],['Title',CROWN]];
-  const path=`<div class="path" aria-label="This run">${steps.map(([t,ic0],i)=>{
-      const st=i<stage?(i===0&&!S.runQual?'skip':'done'):i===stage?'now'+(i>=2?' gd':''):'';
-      return (i?`<span class="ln${i<=stage&&!(i===1&&!S.runQual)?' done':''}"></span>`:'')+`<span class="st ${st}"><i>${st==='done'?ic('check'):ic0}</i><span>${t}</span></span>`; }).join('')}</div>`;
   const show=new Set([0,1]); for(let i=p-2;i<=p+2;i++) if(i>=0&&i<S.lad.length) show.add(i);
   for(let i=fp-1;i<=fp+1;i++) if(i>=0&&i<S.lad.length) show.add(i);
   cand.forEach(i=>show.add(i));
@@ -504,30 +458,7 @@ function renderBelow(k,foeId){
     rows+=`<div class="tr ${cls}"><span class="bar"></span><span class="n">${i+1}</span>${thumbLink(id)}<span class="x">${esc(m.t||m.p||'')}${m.s!=null?` · ${fmt(m.s)}`:''}</span>${d}${tag}<span class="rec">${r?`${r[0]}–${r[1]}`:''}</span></div>`; }
   $('#below').innerHTML=kpis+`<div class="tower">${rows}</div>`;
 }
-// Below, while qualifying: the whole ladder as a strip (the crown at the right end), the places still open as a
-// window that halves each bout (earlier windows faint), the one it meets as a pin; then the ladder around them
-function renderBelowQ(){
-  const Q=S.qual, N=Q.L.length+1, x=r=>N>1?(N-r)/(N-1)*100:0, mid=qmid(Q);
-  const box=(lo,hi,cls)=>`<span class="${cls}" style="left:${x(hi+1)}%;width:${Math.max(0,x(lo+1)-x(hi+1))}%"></span>`;
-  const prev=Q.ghost[Q.ghost.length-1]||[Q.lo,Q.hi];
-  const strip=`<div class="strip" aria-label="Places still open"><small>${N}</small><span class="sb">${Q.ghost.map(([l,h])=>box(l,h,'gh')).join('')}${box(prev[0],prev[1],'wn')}<span class="pin" style="left:${x(mid+1)}%"></span></span>${CROWN}</div>`;
-  const show=new Set([0,Q.lo,Math.min(Q.hi,Q.L.length-1),mid-1,mid,mid+1]);
-  const idx=[...show].filter(i=>i>=0&&i<Q.L.length).sort((a,b)=>a-b);
-  let rows='', last=-1;
-  for(const i of idx){ if(i>last+1) rows+='<div class="tr gap">···</div>'; last=i;
-    const id=Q.L[i], m=S.info[id]||{}, cls=i===0?'champ':i===mid?'foe':(i>=Q.lo&&i<=Q.hi)?'in':'';
-    rows+=`<div class="tr ${cls}"><span class="bar"></span><span class="n">${i+1}</span>${thumb(id)}<span class="x">${esc(m.t||m.p||'')}${m.s!=null?` · ${fmt(m.s)}`:''}</span><span class="k">${i===0?`${CROWN}${S.def||''}`:''}</span></div>`; }
-  $('#below').innerHTML=strip+`<div class="tower">${rows}</div>`;
-  const wn=$('#below .wn'); if(wn&&(prev[0]!==Q.lo||prev[1]!==Q.hi)) requestAnimationFrame(()=>requestAnimationFrame(()=>{ wn.style.left=x(Q.hi+1)+'%'; wn.style.width=Math.max(0,x(Q.lo+1)-x(Q.hi+1))+'%'; }));
-}
-function header(mode){   // qualifying: "Q 3/7" in place of the belt; landing: a checkered flag, then the belt again
-  const qb=$('#qb'), bl=$('#belt'); clearTimeout(S.ht);
-  document.body.classList.toggle('qual',mode==='qual');
-  if(mode==='qual'){ const Q=S.qual; qb.className='qb'; qb.innerHTML=`Q ${Q.res.length+1}<small>/${Math.max(Q.total,Q.res.length+1)}</small>`; qb.hidden=false; bl.hidden=true; return; }
-  if(mode==='land'){ qb.className='qb flag'; qb.innerHTML=FLAG; qb.hidden=false; bl.hidden=true;
-    S.ht=setTimeout(()=>{ qb.hidden=true; bl.hidden=!S.lad.length; },1400); return; }
-  qb.hidden=true; bl.hidden=!S.lad.length;
-}
+function header(){ $('#belt').hidden=!S.lad.length; }   // the champion's belt in the header
 // Keep each video 16:9: on a short screen the two cards get narrower (centred) rather than the videos flat
 function fitCards(){   // off (1.48.42): the cards fill the width as on the Rating battle; the video keeps its shape inside (letterboxed)
   document.querySelectorAll('#arena .card').forEach(c=>c.style.maxWidth=''); return;
@@ -541,25 +472,27 @@ function fitCards(){   // off (1.48.42): the cards fill the width as on the Rati
 addEventListener('resize',()=>requestAnimationFrame(fitCards));
 // Choosing: the four as cards (their #, the boxes of the run they would have, the crown at the end); tap one
 function renderPick(){   // a player-select screen: a heading, the candidates as full-width 16:9 tiles (scroll), the chosen one's details at the bottom
-  $('#arena').className='arena one'; document.body.classList.remove('title'); document.body.classList.add('picking'); $('#phase').hidden=true; header('');
+  $('#arena').className='arena one'; document.body.classList.remove('title'); document.body.classList.add('picking'); $('#phase').hidden=true; header();
   if(!S.cands.length){ $('#arena').innerHTML=`<div class="empty">${S.lad.length<2?'Needs at least 2 markers in this division.':'No one left to choose.'}</div>`; $('#below').innerHTML=''; return; }
   const sel=S.cands.includes(S.sel)?S.sel:null, m=sel?S.info[sel]||{}:null;
   const keep=$('#arena .pkg')?.scrollTop||0;
   $('#arena').innerHTML=`<div class="pick"><div class="pkhd"><h2 class="pkh">Choose your challenger</h2><button class="pkr" id="reroll" aria-label="Three others">${ic('refresh')}</button></div>
     <div class="pkg">${S.cands.map((id,k)=>{ const c=S.info[id]||{}, on=id===sel;
-      return `<button class="pk${on?' on':''}" data-pick="${id}" aria-label="${on?'Start with':'Choose'} challenger ${k+1}"><img src="/thumbs/${encodeURIComponent(id)}.jpg?v=${S.tv}" alt="">${on?`<video src="/preview/${id}.mp4${c.pk?`?k=${c.pk}`:''}" muted loop autoplay playsinline></video>`:''}
+      return `<button class="pk${on?' on':''}" data-pick="${id}" aria-label="${on?'Fight':'Choose'} challenger ${k+1}"><img src="/thumbs/${encodeURIComponent(id)}.jpg?v=${S.tv}" alt="">${on?`<video src="/preview/${id}.mp4${c.pk?`?k=${c.pk}`:''}" muted loop autoplay playsinline></video>`:''}
         <span class="pos"><b>#${pos(id)+1}</b></span>${!S.bouts[id]?'<span class="nw">New</span>':''}<span class="pkn">${esc(c.t||c.p)} · ${fmt(c.s)}</span>
-        ${on?`<span class="pgo">${ic('player-play')}<span>Start</span></span>`:''}</button>`; }).join('')}</div>
-    ${m?(()=>{ const [main,rest]=capLines(m); return `<div class="pki"><div class="pkx"><b>#${pos(sel)+1}</b> <span class="t">${esc(main)}</span> <span class="tm">· ${fmt(m.s)}</span><span class="s">${esc(rest.join(' · '))}</span></div></div>`; })():''}</div>`;
+        ${on?`<span class="pgo">${ic('swords')}<span>Fight</span></span>`:''}</button>`; }).join('')}</div>
+    ${m?(()=>{ const [main,rest]=capLines(m); return `<div class="pki"><div class="pkx"><b>#${pos(sel)+1}</b> <span class="t">${esc(main)}</span> <span class="tm">· ${fmt(m.s)}</span><span class="s">${esc(rest.join(' · '))}</span></div><button class="pks${S.pkSnd?' on':''}" id="pkSnd" aria-label="Sound" title="Sound on / off">${ic(S.pkSnd?'volume':'volume-off')}</button></div>`; })():''}</div>`;
   $('#arena .pkg').scrollTop=keep;
-  document.querySelectorAll('.pk video').forEach(v=>{ v.muted=true; v.play().catch(()=>{}); v.onerror=()=>v.remove(); });
+  if(sel&&!S.pkHad) $('#arena .pkg').classList.add('squish');   // the details row comes in: the tiles give way with a little bounce
+  S.pkHad=!!sel;
+  document.querySelectorAll('.pk video').forEach(v=>{ v.muted=!S.pkSnd; v.play().catch(()=>{}); v.onerror=()=>v.remove(); });
   renderBelow('pick');
 }
 // The run is over: where it started and ended, its boxes, and the title if it took it; then the next pick
 function renderDone(){   // a result card: the picture with where it went on it, who stopped it, the run's boxes, two ways on
   const D=S.done, m=S.info[D.id]||{}, up=D.from-D.to, n=Math.max(D.total,D.res.length);
   $('#arena').className='arena one';
-  document.body.classList.toggle('title',D.title); $('#phase').hidden=true; header('');
+  document.body.classList.toggle('title',D.title); $('#phase').hidden=true; header();
   $('#draw').disabled=true; $('#skip').disabled=false;
   const by=D.by&&(D.end==='title'||D.end==='draw')?`<span class="rby">${D.w===.5?'=':ic('x')}<img src="/thumbs/${encodeURIComponent(D.by)}.jpg?v=${S.tv}" alt=""><b>#${pos(D.by)+1}</b></span>`:'';
   $('#arena').innerHTML=`<div class="res${D.champ?' champ':''}"><span class="rhd">${D.champ?`${CROWN}New champion`:'Round over'}</span>
@@ -582,22 +515,13 @@ function render(){
     $('#below').innerHTML=''; $('#draw').disabled=$('#skip').disabled=true; return; }
   $('#draw').disabled=$('#skip').disabled=false;
   let how=S.how; S.how=null;
-  if(S.qual&&!QLOOK){   // qualifying in the plain battle look (1.48.36): the two as they stand in the ladder
-    const foe=S.qual.L[qmid(S.qual)], k=pos(foe)===1?'elim':'bout';
-    document.body.classList.remove('title'); header('');
-    $('#arena').innerHTML=card(S.climber,'a',k,how==='fresh'?'fresh':how==='stay'?'stay':'')+card(foe,'b',k,how==='stay'?'drop':'')+`<div class="vs ${k==='bout'?'':k}"><span>${k==='elim'?CROWN:'VS'}</span></div>`;
-    renderBelow(k,foe); phaseUI(k); startVideos(); checkPlaying(); setSound(null); seekBars(); fitCards(); return; }
-  if(S.qual){ document.body.classList.remove('title'); header('qual');
-    $('#arena').innerHTML=qcard(S.qual.id,'a',how==='fresh'?'fresh':how==='stay'?'stay':'')+qcard(S.qual.L[qmid(S.qual)],'b',how==='stay'?'drop':'')+`<div class="vs q"><span>Q</span></div>`;
-    renderBelowQ(); startVideos(); checkPlaying(); setSound(null); seekBars(); fitCards(); return; }
-  if(how==='land'&&!QLOOK) how='stay';   // no landing moment in the plain look
-  header(how==='land'?'land':'');
+  header();
   const k=kind(), foe=S.lad[foeIdx()];
   document.body.classList.toggle('title',k==='title');
-  // how this pair came about: the same climber after a win (stay), or a new one (fresh), or one that just qualified (land)
-  $('#arena').innerHTML=card(S.climber,'a',k,how==='stay'?'stay':how==='fresh'?'fresh':how==='land'?'landed':'')+card(foe,'b',k,how==='stay'?'drop':'')+`<div class="vs ${k==='bout'?'':k}"><span>${k==='elim'?CROWN:'VS'}</span></div>`;
+  // how this pair came about: the same climber after a win (stay), or a new one (fresh)
+  $('#arena').innerHTML=card(S.climber,'a',k,how==='stay'?'stay':how==='fresh'?'fresh':'')+card(foe,'b',k,how==='stay'?'drop':'')+`<div class="vs ${k==='bout'?'':k}"><span>${k==='elim'?CROWN:'VS'}</span></div>`;
   renderBelow(k,foe); phaseUI(k);
-  if(how==='stay'||how==='land') document.querySelector('.tr.me')?.classList.add('moved');
+  if(how==='stay') document.querySelector('.tr.me')?.classList.add('moved');
   startVideos(); checkPlaying(); setSound(null); seekBars(); fitCards();
 }
 // sound: one card at a time; never a vote
@@ -636,28 +560,12 @@ function noteMain(j){   // a title match moved the overall rating: tell the main
     if(j.L) localStorage.setItem('mc.battleLoss',JSON.stringify(j.L)); }catch(e){}
 }
 let busy=false;
-async function qvote(w){   // a qualifying bout: the places still open halve; the last one puts it in
-  busy=true;
-  const Q=S.qual, mid=qmid(Q), foe=Q.L[mid];
-  let lo=Q.lo, hi=Q.hi; if(w===1) hi=mid; else if(w===0) lo=mid+1; else lo=hi=mid+1;
-  const fin=lo>=hi;
-  if(w!==.5){ document.querySelector(`.card[data-side="${w?'a':'b'}"]`)?.classList.add('win'); document.querySelector(`.card[data-side="${w?'b':'a'}"]`)?.classList.add('lose'); }
-  const snap={climber:Q.id, start:S.start, tried:new Set(S.tried), runQual:S.runQual, qual:{...Q, res:[...Q.res], ghost:[...Q.ghost]}};
-  const j=await post('/api/battle/result',{a:Q.id, b:foe, w, q:Q.id, ...(fin?{place:Q.L[lo]??''}:{})});
-  if(!j){ busy=false; render(); return; }
-  S.hist.push(snap); board(j); noteMain(j);
-  Q.ghost.push([Q.lo,Q.hi]); Q.lo=lo; Q.hi=hi; Q.res.push(w===1?'W':w===0?'L':'D');
-  if(fin){ S.qual=null; S.climber=Q.id; S.start=pos(Q.id)+1; S.how='land'; }   // in: from here it climbs
-  else S.how='stay';
-  setTimeout(()=>{ busy=false; render(); },260);
-}
 async function vote(w){   // w: 1 the climber wins, 0 the one above wins, .5 draw
   if(busy||!S.climber||S.mode!=='run') return;
-  if(S.qual) return qvote(w);
   if(pos(S.climber)<1) return; busy=true;
   const a=S.climber, p0=pos(a), qi=foeIdx(), b=S.lad[qi], k=kind(), R=S.run, ph=R?R.ph:'up';
   if(w!==.5){ document.querySelector(`.card[data-side="${w?'a':'b'}"]`)?.classList.add('win'); document.querySelector(`.card[data-side="${w?'b':'a'}"]`)?.classList.add('lose'); }
-  const snap={climber:a, start:S.start, tried:new Set(S.tried), runQual:S.runQual, run:S.run&&{...S.run, res:[...S.run.res]}};
+  const snap={climber:a, start:S.start, tried:new Set(S.tried), run:S.run&&{...S.run, res:[...S.run.res]}};
   // placing downward: the climber is the upper one, so a loss moves it below the one that beat it (an explicit place)
   const down=ph==='down', body=down?{a,b,w,q:a,...(w===0?{place:S.lad[qi+1]??''}:{})}:{a,b,w};
   const j=await post('/api/battle/result',body);
@@ -687,12 +595,15 @@ async function vote(w){   // w: 1 the climber wins, 0 the one above wins, .5 dra
 document.addEventListener('click',e=>{ const pk=e.target.closest('[data-pick]');
   if(pk){ if(S.sel===pk.dataset.pick) choose(pk.dataset.pick); else { S.sel=pk.dataset.pick; renderPick(); } return; }
   if(e.target.closest('#start')){ choose(S.sel); return; }
+  if(e.target.closest('#pkSnd')){ S.pkSnd=!S.pkSnd; const b=$('#pkSnd'); b.classList.toggle('on',S.pkSnd); b.innerHTML=ic(S.pkSnd?'volume':'volume-off');
+    document.querySelectorAll('.pk video').forEach(v=>{ v.muted=!S.pkSnd; if(S.pkSnd) v.play().catch(()=>{}); }); return; }
   if(e.target.closest('#reroll')){ (S.cands||[]).forEach(id=>S.tried.add(id)); makeCands(); render(); return; }
   if(e.target.closest('#next')){ makeCands(); render(); }
   if(e.target.closest('#again')&&S.done){ const id=S.done.id; S.tried.delete(id); S.cands=[id]; choose(id); } });
 document.addEventListener('click',e=>{ if(e.target.closest('a,button,.vbar')) return; const c=e.target.closest('#arena .card'); if(!c) return;
   if(S.held){ startVideos(); setHeld(false); checkPlaying(); render(); return; }   // the phone held the videos back: this tap starts them, not a vote
   vote(c.dataset.side==='a'?1:0); });
+[['undo','arrow-back-up'],['draw','equal'],['skip','player-skip-forward']].forEach(([id,i])=>$('#'+id).insertAdjacentHTML('afterbegin',ic(i)));
 $('#draw').onclick=()=>vote(.5);
 $('#skip').onclick=()=>{ if(busy) return;   // picking: four others; running: give this run up; result: next
   if(S.mode==='run'&&S.climber) S.tried.add(S.climber);
@@ -702,7 +613,7 @@ $('#undo').onclick=async()=>{
   const h=S.hist[S.hist.length-1]; if(!h||busy) return; busy=true;
   const j=await post('/api/battle/undo',{}); busy=false; if(!j) return;
   S.hist.pop(); board(j); noteMain(j.undone?{...j,pair:[j.undone.a,j.undone.b]}:j);
-  S.climber=h.climber; S.start=h.start; S.tried=h.tried; S.qual=h.qual||null; S.runQual=h.runQual; S.run=h.run||null; S.mode='run'; render(); toast('Undone');
+  S.climber=h.climber; S.start=h.start; S.tried=h.tried; S.run=h.run||null; S.mode='run'; render(); toast('Undone');
 };
 addEventListener('keydown',e=>{
   if(e.key==='ArrowUp'||e.key==='ArrowLeft'){ vote(1); e.preventDefault(); }

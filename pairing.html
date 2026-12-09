@@ -8,52 +8,47 @@
 <script src="/icons.js"></script>
 <script src="/nav.js"></script>
 <style>
+body{--toast-y:70px}   /* above the bar at the bottom */
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
 button,select{font:inherit;color:var(--ctl)} input{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
-  border-bottom:1px solid var(--line);padding:10px 12px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+  border-bottom:1px solid var(--line);padding:10px var(--pad-x) 8px;padding-top:max(10px,env(safe-area-inset-top))}
 .bar{display:flex;align-items:center;gap:10px}
 .bar h1{font-size:16px;margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar a{color:var(--accent);text-decoration:none;font-size:14px;white-space:nowrap}
-.bar select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}
+.bar select{padding:6px 8px;border:1px solid var(--line);background:var(--card)}
 .tagrow{display:flex;gap:6px;align-items:center;margin-top:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tagrow::-webkit-scrollbar{display:none}
 .addtag{flex:0 0 auto;border:1px dashed var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:5px 12px;font-size:14px;cursor:pointer;white-space:nowrap}
 .stag{flex:0 0 auto;border:0;background:var(--accent);color:var(--on-accent);border-radius:999px;padding:5px 10px;font-size:14px;cursor:pointer;white-space:nowrap}
 .lead{font-size:12px;color:var(--sub);margin-top:2px;line-height:1.35}
 .hint{font-size:13px;color:var(--sub);white-space:nowrap}
-main{padding:10px 12px 90px;max-width:1100px;margin:0 auto}
+main{padding:10px var(--pad-x) 90px;max-width:1100px;margin:0 auto}
 .ctl{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
-.ctl select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:13px}
+.ctl select{padding:6px 8px;border:1px solid var(--line);background:var(--card)}
 .fbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 .fbox[hidden]{display:none}
 .frow>*{min-width:0}
 .frow{display:flex;gap:6px}
-.frow input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
-.frow select{flex:1;min-width:0;padding:7px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:13px}
+.frow input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);background:var(--bg)}
+.frow select{flex:1;min-width:0;padding:7px 6px;border:1px solid var(--line);background:var(--bg)}
 #fps{max-width:38%}
-.btn.on{border-color:var(--accent);color:var(--accent)}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;background:var(--card);padding:5px 10px;font-size:13px;cursor:pointer}
-.seg button.on{background:var(--accent);color:var(--on-accent)}
+.seg{display:inline-flex;border:1px solid var(--line);overflow:hidden}
+.seg button{border:0;background:var(--card);padding:5px 10px;cursor:pointer}
 .chip.ign{opacity:.5}
 .wrow{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:8px;align-items:center;font-size:13px;padding:2px 0}
 .wrow span{color:var(--meta)}.wrow small{display:block;color:var(--sub);font-size:11px;line-height:1.3}
 .wrow input{width:100%;accent-color:var(--accent)}.wrow b{text-align:right;font-weight:600}
 .muted{color:var(--sub);font-size:13px}
 .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--sub);margin-bottom:8px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px 8px}
+.grid{display:grid;grid-template-columns:var(--grid-scene);gap:10px 8px}
 .it{position:relative;cursor:pointer;min-width:0;border-radius:10px;padding:3px;border:2px solid transparent}
-.it.sel{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .it .im{position:relative;aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:var(--raised)}
 .it.scene .im{aspect-ratio:16/9}
 .it img{width:100%;height:100%;object-fit:cover;display:block}
 .it.dis{opacity:.42}
 .dx{position:absolute;left:6px;top:6px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:12px;cursor:pointer;line-height:1}
-.ck{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);
-  display:grid;place-items:center;color:#fff;font-size:15px;line-height:1;box-shadow:0 1px 3px rgba(0,0,0,.4)}
-.it.sel .ck{background:var(--accent);border-color:var(--accent)}
 .it .t{font-size:13px;font-weight:600;line-height:1.3;margin-top:4px;display:flex;gap:4px}
 .it .t span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .it .t a{color:var(--accent);text-decoration:none;font-weight:400}
@@ -66,38 +61,27 @@ main{padding:10px 12px 90px;max-width:1100px;margin:0 auto}
 .foot .sp{flex:1}
 .foot .btn{flex:none}
 #disRest{flex:0 1 auto;min-width:0;white-space:normal;line-height:1.2;text-align:center}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 10px;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn{border:1px solid var(--line);background:var(--card);padding:7px 10px;cursor:pointer;white-space:nowrap}
 .btn.pri{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600}
 .btn[disabled]{opacity:.45;cursor:default}
 .more{width:100%;margin-top:12px}
-.empty{text-align:center;color:var(--sub);padding:30px 10px}
 /* tag panel */
-.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:none}
-.sheet-bg.on{display:block}
 /* opens from the top: with the iPhone keyboard up, the matching tags stay right under the search box */
-.sheet{position:fixed;left:0;right:0;top:0;z-index:31;background:var(--card);border-radius:0 0 16px 16px;max-height:75vh;max-height:75dvh;
-  display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 14px 14px;transform:translateY(-105%);transition:transform .2s ease,visibility .2s;
-  max-width:720px;margin:0 auto;visibility:hidden;box-shadow:0 8px 24px rgba(0,0,0,.25)}
-.sheet.on{transform:none;visibility:visible}
+.sheet.top{display:flex;flex-direction:column;max-height:75dvh}   /* the rest: theme.css */
 .sheet .hd{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.sheet .hd input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.sheet .hd input{flex:1;min-width:0;padding:9px 11px;border:1px solid var(--line);background:var(--bg)}
 .chips{overflow:auto;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;padding-bottom:4px}
-.chip{border:0;border-radius:999px;padding:5px 10px;font-size:13px;background:var(--raised);color:var(--sub);cursor:pointer}
-.chip.on{background:var(--accent);color:var(--on-accent)}
+.chip{border:0;padding:5px 10px;background:var(--raised);color:var(--sub);cursor:pointer}
 .chip small{opacity:.7;margin-left:4px}
-.toast{position:fixed;left:50%;bottom:calc(70px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--meta);color:var(--bg);
-  border-radius:12px;padding:9px 14px;font-size:14px;z-index:40;display:none;max-width:92vw;align-items:center;gap:10px}
-.toast.on{display:flex}
-.toast button{border:0;background:transparent;color:var(--accent);font-weight:700;cursor:pointer}
 .pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
 .pager:empty{display:none}
-.pager button{border:1px solid var(--line);background:var(--card);color:var(--meta);border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+.pager button{border:1px solid var(--line);background:var(--card);color:var(--meta);padding:7px 12px;cursor:pointer}
 .pager button[disabled]{opacity:.4;cursor:default}
-.pager select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:14px}
+.pager select{padding:6px 8px;border:1px solid var(--line);background:var(--card);color:var(--meta)}
 /* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
 @media (min-width:1000px) and (hover:hover) and (pointer:fine){
-  main{max-width:1680px;padding:14px 24px 90px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px 12px}
+  main{max-width:1680px;padding:14px var(--pad-x) 90px}
+  .grid{gap:14px 12px}
 }
 </style>
 <script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
@@ -145,12 +129,12 @@ main{padding:10px 12px 90px;max-width:1100px;margin:0 auto}
   <button class="btn pri" id="save" disabled>Save</button>
 </div>
 <div class="sheet-bg" id="bg"></div>
-<div class="sheet" id="panel">
+<div class="sheet top" id="panel">
   <div class="hd"><input id="tq" type="search" placeholder="Find a tag" autocomplete="off"><button class="btn pri" id="done">Done</button></div>
   <div class="muted" id="panelNote" style="margin-bottom:6px"></div>
   <div class="chips" id="chips"></div>
 </div>
-<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastUndo" style="display:none">Undo</button></div>
+<div class="toast" id="toast"></div>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -182,10 +166,7 @@ function wLabel(){ const w=curW(), d=S.wdef||{}; const n=Object.keys(w).filter(k
 $('#target').value=S.target;
 if(document.referrer.startsWith(location.origin)) $('#back').onclick=e=>{ e.preventDefault(); history.back(); };
 
-function toast(msg,undo,kind){
-  $('#toastMsg').textContent=msg; $('#toast').dataset.kind=kind||(/(could ?n.t|couldn|failed|refused|error|not saved|restart)/i.test(msg)?'bad':'done'); $('#toastUndo').style.display=undo?'':'none'; S.undo=undo;
-  $('#toast').classList.add('on'); clearTimeout(S.tt); S.tt=setTimeout(()=>$('#toast').classList.remove('on'),undo?5500:3500);
-}
+const toast=(m,u,k)=>mcToast(m,u,k);   // nav.js: undo → an Undo button; kind: done / held / bad
 const tagName=id=>(S.all.find(t=>t.id===id)||{}).name||id;
 function saveTags(){ const t=MEM.all().tags||{}; t[S.target]=S.tags; MEM.set('tags',t); }
 
@@ -272,7 +253,7 @@ function render(){
   else if(!S.items.length){ $('#grid').innerHTML=`<div class="empty">No suggestions for ${esc(names)}.</div>`; }
   else $('#grid').innerHTML=pageItems().map(it=>`<div class="it ${S.target==='scenes'?'scene':''} ${S.sel.has(it.id)?'sel':''} ${it.dismissed?'dis':''}" data-id="${esc(it.id)}">
       <div class="im"><img loading="lazy" src="${thumb(it)}" alt="" onerror="this.style.visibility='hidden'">
-        <span class="ck">${S.sel.has(it.id)?'✓':''}</span>
+        <span class="ck pm"><b></b></span>
         <button class="dx" data-dx="${esc(it.id)}" title="${it.dismissed?'Take back (suggest again)':'Not needed'}" aria-label="${it.dismissed?'Take back':'Not this'}">${it.dismissed?'↺':'×'}</button></div>
       <div class="t"><span>${esc(it.title)}</span><em class="sc" title="How strongly the reasons below point to ${esc(S.tags.map(tagName).join(' + '))}${it.text!=null?'; text = closeness to the words typed':''}">${Math.round(it.score*100)}%${it.text!=null?` · t${it.text.toFixed(2)}`:''}</em><a href="${S.target==='scenes'?'/scenes?open=':'/?m='}${encodeURIComponent(it.id)}" target="_blank" rel="noopener" title="Open details">↗</a></div>
       <div class="s">${esc(it.sub||'')}${S.target==='scenes'&&it.mk?` · ◆${it.mk}`:''}</div>
@@ -320,7 +301,7 @@ document.addEventListener('click',async e=>{
       toast('Not needed',async()=>{ await dismiss([id],true); recommend(); }); }
     render(); return; }
   const it=e.target.closest('.it'); if(it){ const id=it.dataset.id; S.sel.has(id)?S.sel.delete(id):S.sel.add(id);
-    it.classList.toggle('sel',S.sel.has(id)); it.querySelector('.ck').textContent=S.sel.has(id)?'✓':''; updFoot(); return; }
+    it.classList.toggle('sel',S.sel.has(id)); updFoot(); return; }
 });
 $('#tq').addEventListener('input',renderChips);
 $('#target').onchange=()=>{ S.target=$('#target').value; MEM.set('target',S.target); S.tags=(MEM.all().tags||{})[S.target]||[]; loadTags(); };
@@ -379,7 +360,6 @@ $('#save').onclick=async()=>{
   if(!s.ok){ toast(s.error||'Save failed'); return; }
   toast(savedMsg(s), s.edits.length?async()=>{ await undoEdits(s.edits); toast('Undone'); recommend(); }:null);
 };
-$('#toastUndo').onclick=()=>{ $('#toast').classList.remove('on'); if(S.undo) S.undo(); };
 addEventListener('keydown',e=>{ if(e.key==='Escape') closePanel(); });
 loadTags();
 </script>

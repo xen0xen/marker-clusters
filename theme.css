@@ -25,18 +25,57 @@
 }
 h1,h2,h3{color:var(--head)}
 
+/* Sizes by size class (dev/design/SCREENS.md). Pages use these instead of their own numbers, so a class changes here.
+   Columns: 3 and 6 fill the last row of 12 (an Auto cluster) and of 60 (a page); a PC fills by width instead. */
+:root{
+  --grid-marker:repeat(3,minmax(0,1fr));    /* Auto, Wall, Custom, Sprite, Performers */
+  --grid-scene:repeat(2,minmax(0,1fr));     /* Scenes, Sprite search, Missing tags */
+  --grid-inner:repeat(3,minmax(0,1fr));     /* markers inside scene details */
+  --grid-division:minmax(0,1fr);
+  --pad-x:14px;                             /* sides of header and main on list and form pages */
+  --h-ctl:42px; --h-head:36px; --h-chip:32px; --h-seg:36px; --tap:40px;
+  --r-ctl:8px; --r-card:12px; --r-sheet:16px;
+}
+@media (min-width:600px){ :root{
+  --grid-marker:repeat(6,minmax(0,1fr)); --grid-scene:repeat(auto-fill,minmax(160px,1fr));
+  --grid-inner:repeat(4,minmax(0,1fr)); --grid-division:repeat(auto-fill,minmax(280px,1fr)); } }
+@media (min-width:1000px) and (hover:hover) and (pointer:fine){ :root{
+  --grid-marker:repeat(auto-fill,minmax(230px,1fr)); --grid-scene:repeat(auto-fill,minmax(260px,1fr));
+  --grid-inner:repeat(auto-fill,minmax(180px,1fr)); --grid-division:repeat(auto-fill,minmax(360px,1fr));
+  --pad-x:24px; --h-ctl:36px; } }
+
+/* Phones (SCREENS.md):
+   - iOS Safari enlarges text by itself when the phone is turned on its side: keep every size as written.
+   - Fields under 16 px make iOS zoom in on a tap, so every field is 16 px on a touch screen (a PC keeps the page's size).
+   - On its side, the camera cutout and rounded corners take the sides (pages use viewport-fit=cover): the page and
+     the panels that span the screen keep clear of them. env() is 0 everywhere else. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (hover:none) and (pointer:coarse){
+  select,textarea,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]){font-size:16px!important}
+}
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+@media (orientation:landscape) and (max-height:500px){
+  body .sheet,body #bar,body #refineBar,body .foot{left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:699px){   /* from 700 px the comment sheet is a centred panel */
+  body .wls{left:env(safe-area-inset-left);right:env(safe-area-inset-right)}
+}
+
 /* Toasts: one look on every page (position stays each page's own). A leading icon says what kind it is:
    done (check), held for Stash (clock), failed (alert). */
-body .toast{background:var(--toast-bg)!important;color:var(--toast-ink)!important;border-radius:12px!important;font-size:14px!important;
-  padding:9px 14px!important;width:max-content;max-width:min(420px,92vw);box-shadow:0 6px 20px rgba(0,0,0,.45);align-items:center;gap:8px}
-body .toast.on{opacity:1}
-body .toast button,body .tundo{color:var(--toast-act)!important;font-weight:700}
-body .toast[data-kind]::before{content:"";display:inline-block;flex:none;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:currentColor;
+/* Toast (nav.js mcToast): one look on every page */
+.toast{position:fixed;left:50%;bottom:calc(var(--toast-y,24px) + env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,8px);
+  display:flex;align-items:center;gap:8px;width:max-content;max-width:min(420px,92vw);padding:9px 14px;border-radius:12px;
+  background:var(--toast-bg);color:var(--toast-ink);font-size:14px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.45);
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,transform .2s,visibility 0s .2s}
+.toast.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s,transform .2s}
+.toast button,.tundo{pointer-events:auto;flex:none;border:0;background:transparent;color:var(--toast-act);font:inherit;font-weight:700;padding:6px 4px;margin:-6px -4px -6px 4px;cursor:pointer}
+.toast[data-kind]::before{content:"";display:inline-block;flex:none;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:currentColor;
   -webkit-mask:var(--tk) center/contain no-repeat;mask:var(--tk) center/contain no-repeat}
-body .toast[data-kind="done"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M5 12l5 5l10 -10' /%3E %3C/svg%3E")}
-body .toast[data-kind="held"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0' /%3E %3Cpath d='M12 7v5l3 3' /%3E %3C/svg%3E")}
-body .toast[data-kind="bad"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M12 9v4' /%3E %3Cpath d='M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0' /%3E %3Cpath d='M12 16h.01' /%3E %3C/svg%3E")}
-body .toast[data-kind="bad"]::before{background:var(--toast-bad)}
+.toast[data-kind="done"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M5 12l5 5l10 -10' /%3E %3C/svg%3E")}
+.toast[data-kind="held"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0' /%3E %3Cpath d='M12 7v5l3 3' /%3E %3C/svg%3E")}
+.toast[data-kind="bad"]{--tk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' %3E %3Cpath stroke='none' d='M0 0h24v24H0z' fill='none' /%3E %3Cpath d='M12 9v4' /%3E %3Cpath d='M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0' /%3E %3Cpath d='M12 16h.01' /%3E %3C/svg%3E")}
+.toast[data-kind="bad"]::before{background:var(--toast-bad)}
 
 /* a search field with its own clear × (shown only when there is text) */
 .qwrap{position:relative;flex:1;min-width:0;display:flex}
@@ -105,12 +144,16 @@ body .toast[data-kind="bad"]::before{background:var(--toast-bad)}
 .navbtn svg{width:18px;height:18px}
 .navbtn[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
 .navpop{position:absolute;right:0;top:calc(100% + 6px);z-index:60;min-width:190px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.navpop{overflow-y:auto;overscroll-behavior:contain}   /* its height limit is set when it opens (nav.js) */
 .navpop a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;color:var(--ctl);text-decoration:none;font-size:15px;white-space:nowrap}
 .navpop a svg{width:19px;height:19px;flex:none}
 .navpop a:hover,.navpop a:active{background:var(--card)}
 .navpop a.cur{color:var(--sub);opacity:.6}
 .navdiv{height:1px;background:var(--line);margin:6px 4px}
 .navpop a.tool{padding:7px 10px 7px 39px;font-size:14px;color:var(--sub)}
+/* the full text of something shortened with … (nav.js) */
+.mctip{position:fixed;z-index:100;max-width:min(360px,calc(100vw - 24px));max-height:50vh;overflow:auto;padding:8px 12px;border-radius:8px;background:var(--raised);border:1px solid var(--line);
+  box-shadow:0 8px 24px rgba(0,0,0,.45);color:var(--meta);font-size:14px;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere}
 /* page headers: a long title gives way to the buttons; "Update from Stash" shortens on small phones */
 .bar h1{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar .btn{flex:0 0 auto;white-space:nowrap}
@@ -162,3 +205,54 @@ html.has-plinks .psbtn{display:inline-flex}
 .pspop .pskv{flex:1;min-width:0;color:var(--sub);font-size:13px;text-align:right}
 .pspop button[data-psk] svg{width:15px;height:15px;color:var(--sub)}
 .pspop .psback{color:var(--sub);font-size:14px;padding:6px 8px}
+
+/* Controls: one look on every list and form page (SCREENS.md section 4). Pages set colors, widths and side padding;
+   height, corners, text size and the selected look come from here, and dev/tools/inventory.py fails when a page sets
+   them again. Battle pages, Division and Scene Gem hunt keep their own until step 4. */
+.btn,.pager button,.nf button,#refineBar button{min-height:var(--h-ctl);border-radius:var(--r-ctl);font-size:14px}
+select{min-height:var(--h-ctl);border-radius:var(--r-ctl);font-size:14px}
+input:is([type=text],[type=number],[type=search],[type=password],:not([type])),textarea,.q{min-height:var(--h-ctl);border-radius:var(--r-ctl);font-size:16px}
+.seg,.segc{border-radius:var(--r-ctl)}
+.seg button,.segc button{min-height:calc(var(--h-seg) - 6px);border-radius:calc(var(--r-ctl) - 2px);font-size:13px}   /* 36 with the 3 px frame */
+.chip{min-height:var(--h-chip);border-radius:999px;font-size:13px}
+.seg button.on,.segc button.on,.chip.on{background:var(--accent);color:var(--on-accent);box-shadow:none;border-color:var(--accent)}   /* selected: accent fill, never an outline only */
+body header .bar > .btn,body header .bar > select{min-height:0}   /* header controls stay 36 px (rule above) */
+body header .bar > select{padding-top:0;padding-bottom:0}          /* 16 px text fits the 36 px height */
+header .q{min-height:var(--h-head)}                               /* search field in a header row: header height */
+
+/* Pick mark: the round mark in a card's corner that adds the card to a set (Custom members, Performers' Custom, Missing
+   tags). One look everywhere (dev/design/PATTERNS.md): markup <em|span class="ck pm"><b></b></em>, the card gets .sel
+   when picked: accent fill and a white check. 44 px to tap, 22 px to see. */
+.pm{position:absolute;top:0;right:0;z-index:3;width:44px;height:44px;display:flex;align-items:flex-start;justify-content:flex-end;padding:5px;cursor:pointer;background:none;border:0;font-style:normal}
+.pm b{position:relative;display:block;width:22px;height:22px;border-radius:50%;border:1.5px solid rgba(255,255,255,.7);background:rgba(0,0,0,.25);box-shadow:0 1px 3px rgba(0,0,0,.35)}
+.sel .pm b{background:var(--accent);border-color:#fff}
+.sel .pm b::after{content:"";position:absolute;left:6.5px;top:3px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+
+/* Bottom sheet (index, Performers, Scenes; .top opens from the top: Missing tags, tag pickers), its close × and the
+   round icon buttons with a label in its top row. One look on every page (PATTERNS.md). */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:none}
+.sheet-bg.on{display:block}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--card);border-radius:var(--r-sheet) var(--r-sheet) 0 0;
+  max-height:88vh;max-height:88dvh;overflow:auto;padding:14px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(105%);
+  transition:transform .2s ease,visibility .2s;max-width:720px;margin:0 auto;visibility:hidden;box-shadow:0 -8px 24px rgba(0,0,0,.25)}
+.sheet.on{transform:none;visibility:visible}
+.sheet.top{top:0;bottom:auto;border-radius:0 0 var(--r-sheet) var(--r-sheet);transform:translateY(-105%);
+  padding:calc(14px + env(safe-area-inset-top)) 16px 16px;max-height:80vh;max-height:80dvh;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.sheet.top.on{transform:none}
+.sheettop{display:flex;align-items:flex-start;gap:8px;flex-wrap:nowrap;margin:-4px 0 10px}
+.sheettop .sp{flex:1}
+.xbtn{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--sub);
+  display:grid;place-items:center;padding:0;font-size:22px;line-height:1;cursor:pointer}
+.ibtn{display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:var(--ctl);border:0;background:none;padding:0;cursor:pointer;flex:0 0 auto;font:inherit}
+.ibtn .ico{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ctl);display:grid;place-items:center;font-size:19px}
+.ibtn .lb{font-size:11px;line-height:1.2;color:var(--sub);max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibtn.opened{box-shadow:none!important}.ibtn.opened .ico{box-shadow:inset 0 0 0 2px var(--accent)}
+@media (max-width:389px){ .sheettop{gap:5px} .sheettop .xbtn{width:32px;height:32px} }   /* a small phone: the top row still fits */
+
+/* Nothing to show: one look on every page */
+.empty{text-align:center;color:var(--sub);padding:32px 16px;line-height:1.6;grid-column:1/-1}
+.empty a{color:var(--accent)}
+
+/* A picked card: a 3 px accent ring inside, the same on every page (markers, performers, Sprite search, Missing tags;
+   Sprite frames draw it with ::after). PATTERNS.md */
+:is(.th,.pc,.hit,.it).sel{outline:3px solid var(--accent);outline-offset:-3px}

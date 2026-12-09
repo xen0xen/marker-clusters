@@ -1,6 +1,9 @@
 """Updates Marker Clusters from its GitHub releases, the way Stash updates its plugins.
 
-check(): the newest public release and whether it is newer than this copy.
+check(): the newest release and whether it is newer than this copy.
+Two channels (Settings -> Updates): Public, the releases of xen0xen/marker-clusters, and Dev, the releases of a
+private repository (test builds included), read with a GitHub token that can only read that repository. The token
+stays in cache/update.json and is never sent back to a page.
 apply(): downloads that release's update zip for this system, checks it against the SHA-256 that GitHub
 keeps for each release file, copies the old program files to backups/, puts the new ones in place and,
 when requirements.txt changed, installs the new packages. Your own files are never touched: settings.bat /
@@ -24,6 +27,7 @@ import requests
 
 REPO = "xen0xen/marker-clusters"
 API = os.environ.get("MC_UPDATE_API") or f"https://api.github.com/repos/{REPO}/releases/latest"
+GH = os.environ.get("MC_UPDATE_GH") or "https://api.github.com"   # the Dev channel's API (a mock in tests)
 KEEP = {"settings.bat", "settings.sh", "cache", "tools", "backups", ".venv", "__pycache__", ".git"}   # top-level names never written
 SERVE = {"serve.bat", "serve.command", "common.sh"}   # run by the serve window: a change means starting it again by hand
 
@@ -33,22 +37,38 @@ state = {"phase": "", "error": "", "done": None}   # progress of apply(), read b
 
 
 def opts(cache_root: Path):
-    """{auto: check by itself, on by default}"""
+    """{auto: check by itself (on by default), channel, dev_repo, has_token}: what a page may see (never the token)"""
+    o = _read(cache_root)
+    dev = o.get("channel") == "dev" and bool(o.get("dev_repo") and o.get("token"))
+    return {"auto": o.get("auto", True), "checked": o.get("checked"), "latest": o.get("latest"),
+            "channel": "dev" if dev else "public", "dev_repo": o.get("dev_repo") or "", "has_token": bool(o.get("token"))}
+
+
+def _read(cache_root):
     try:
-        o = json.loads((Path(cache_root) / "update.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        o = {}
-    return {"auto": o.get("auto", True), "checked": o.get("checked"), "latest": o.get("latest")}
+        return json.loads((Path(cache_root) / "update.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return {}
 
 
-def set_opts(cache_root: Path, auto=None, **kw):
+def set_opts(cache_root: Path, auto=None, channel=None, dev_repo=None, token=None, **kw):
+    """token: a new one, or "" to forget it. A change of channel, repository or token drops what the last check found."""
     f = Path(cache_root) / "update.json"
-    try:
-        o = json.loads(f.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        o = {}
+    o = _read(cache_root)
     if auto is not None:
         o["auto"] = bool(auto)
+    before = (o.get("channel"), o.get("dev_repo"), o.get("token"))
+    if channel in ("public", "dev"):
+        o["channel"] = channel
+    if dev_repo is not None:
+        dev_repo = dev_repo.strip().strip("/")
+        if dev_repo and not re.fullmatch(r"[\w.-]+/[\w.-]+", dev_repo):
+            raise ValueError("The repository is written as owner/name")
+        o["dev_repo"] = dev_repo
+    if token is not None:
+        o["token"] = token.strip()
+    if (o.get("channel"), o.get("dev_repo"), o.get("token")) != before:
+        o.pop("latest", None); o.pop("checked", None); _cache.update(t=0.0, info=None)
     o.update(kw)
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_suffix(".tmp"); tmp.write_text(json.dumps(o), encoding="utf-8"); os.replace(tmp, f)
@@ -59,7 +79,8 @@ def flag(cache_root: Path, current):
     """What the pages show without asking GitHub: the newest release found by the last check, if newer"""
     o = opts(cache_root)
     latest = o.get("latest")
-    return {"auto": o["auto"], "latest": latest, "newer": bool(latest and newer(latest, current)), "current": current}
+    return {"auto": o["auto"], "latest": latest, "newer": bool(latest and newer(latest, current)), "current": current,
+            "channel": o["channel"], "dev_repo": o["dev_repo"], "has_token": o["has_token"]}
 
 
 def start_auto(cache_root: Path, current_fn, log=print):
@@ -70,7 +91,7 @@ def start_auto(cache_root: Path, current_fn, log=print):
             o = opts(cache_root)
             if o["auto"] and time.time() - (o.get("checked") or 0) > 20 * 3600:
                 try:
-                    info = check(current_fn(), force=True)
+                    info = check(current_fn(), force=True, cache_root=cache_root)
                     set_opts(cache_root, checked=time.time(), latest=info["latest"])
                     if info["newer"]:
                         log(f"[update] {info['latest']} is available (Settings -> Updates)")
@@ -98,22 +119,50 @@ def newer(latest, current):
     return bool(a and b and a > b)
 
 
-def check(current, force=False):
-    """The newest release: {latest, newer, notes, url, asset: {name, size, url, sha256}}. Kept for 10 minutes."""
-    if not force and _cache["info"] and time.time() - _cache["t"] < 600:
+def _source(cache_root):
+    """(channel, repository, token) to read: the Dev channel only with both a repository and a token"""
+    o = _read(cache_root) if cache_root else {}
+    if o.get("channel") == "dev" and o.get("dev_repo") and o.get("token"):
+        return "dev", o["dev_repo"], o["token"]
+    return "public", REPO, ""
+
+
+def _headers(token=""):
+    h = {"Accept": "application/vnd.github+json", "User-Agent": "marker-clusters"}
+    if token:
+        h["Authorization"] = f"Bearer {token}"
+    return h
+
+
+def check(current, force=False, cache_root=None):
+    """The newest release: {latest, newer, notes, url, channel, asset: {name, size, url, sha256, private}}. Kept 10 minutes."""
+    channel, repo, token = _source(cache_root)
+    if not force and _cache["info"] and time.time() - _cache["t"] < 600 and _cache["info"].get("channel") == channel:
         info = dict(_cache["info"])
     else:
-        r = requests.get(API, headers={"Accept": "application/vnd.github+json", "User-Agent": "marker-clusters"},
-                         timeout=15)
+        if channel == "dev":   # every release, test builds too: the highest version number wins
+            r = requests.get(f"{GH}/repos/{repo}/releases?per_page=30", headers=_headers(token), timeout=15)
+            if r.status_code in (401, 403, 404) and "rate limit" not in r.text.lower():
+                raise RuntimeError(f"GitHub did not let this token read {repo}: check the repository name and the token "
+                                   "(it needs read access to Contents of that repository)")
+        else:
+            r = requests.get(API, headers=_headers(), timeout=15)
         if r.status_code == 403 and "rate limit" in r.text.lower():
             raise RuntimeError("GitHub says too many checks from this network. Try again in an hour.")
         r.raise_for_status()
         j = r.json()
+        if channel == "dev":
+            rel = [x for x in j if not x.get("draft") and parse(x.get("tag_name"))]
+            if not rel:
+                raise RuntimeError(f"{repo} has no releases yet")
+            j = max(rel, key=lambda x: parse(x["tag_name"]))
         want = f"-{system()}-update.zip"
         a = next((x for x in j.get("assets") or [] if x.get("name", "").endswith(want)), None)
         info = {"latest": (j.get("tag_name") or "").lstrip("v"), "notes": (j.get("body") or "").strip()[:4000],
                 "url": j.get("html_url"), "published": j.get("published_at"),
-                "asset": a and {"name": a["name"], "size": a.get("size"), "url": a.get("browser_download_url"),
+                "channel": channel, "repo": repo,
+                "asset": a and {"name": a["name"], "size": a.get("size"), "private": channel == "dev",
+                                "url": a.get("url") if channel == "dev" else a.get("browser_download_url"),
                                 "sha256": (a.get("digest") or "").split("sha256:", 1)[-1] if (a.get("digest") or "").startswith("sha256:") else ""}}
         _cache.update(t=time.time(), info=dict(info))
     info["current"] = current
@@ -142,7 +191,7 @@ def _safe_members(z):
     return out
 
 
-def apply(here: Path, current, log=print, busy=None):
+def apply(here: Path, current, log=print, busy=None, cache_root=None):
     """Download, check and install the newest release. Returns {to, restart, manual_restart, packages, plugin_changed}."""
     if not _lock.acquire(blocking=False):
         raise RuntimeError("An update is already running")
@@ -151,7 +200,7 @@ def apply(here: Path, current, log=print, busy=None):
         why = busy() if busy else None
         if why:
             raise RuntimeError(why)
-        info = check(current, force=True)
+        info = check(current, force=True, cache_root=cache_root)
         if not info["newer"]:
             raise RuntimeError(f"Already up to date ({current})")
         a = info.get("asset")
@@ -164,9 +213,12 @@ def apply(here: Path, current, log=print, busy=None):
         work.mkdir(parents=True, exist_ok=True)
         zpath = work / a["name"]
         state["phase"] = f"Downloading {a['name']}"
-        log(f"[update] downloading {a['url']}")
+        log(f"[update] downloading {a['name']} ({info['channel']})")
         h = hashlib.sha256()
-        with requests.get(a["url"], stream=True, timeout=60, headers={"User-Agent": "marker-clusters"}) as r:
+        hd = {"User-Agent": "marker-clusters"}
+        if a.get("private"):   # a private repository's file: through the API with the token (not kept on the redirect)
+            hd.update(Authorization=f"Bearer {_source(cache_root)[2]}", Accept="application/octet-stream")
+        with requests.get(a["url"], stream=True, timeout=60, headers=hd) as r:
             r.raise_for_status()
             with open(zpath, "wb") as f:
                 for chunk in r.iter_content(1 << 16):

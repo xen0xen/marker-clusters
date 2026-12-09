@@ -8,28 +8,25 @@
 <script src="/icons.js"></script>
 <script src="/nav.js"></script>
 <style>
-.hit .pickMoment{position:absolute;top:0;right:0;width:40px;height:40px;border:0;background:transparent;color:white;font-size:24px;text-shadow:0 1px 3px #000;z-index:2;cursor:pointer}
-.hit.picked{outline:2px solid var(--accent);outline-offset:-2px}
 #refineBar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--card);border-top:1px solid var(--line);padding:8px 12px max(8px,env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;justify-content:center}
-#refineBar[hidden]{display:none} #refineBar button{border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:var(--raised)} #refineGo{background:var(--accent)!important;color:var(--on-accent)}
+#refineBar[hidden]{display:none} #refineBar button{border:1px solid var(--line);padding:8px 12px;background:var(--raised)} #refineGo{background:var(--accent)!important;color:var(--on-accent)}
 
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--meta);font:15px/1.5 -apple-system,BlinkMacSystemFont,system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;-webkit-tap-highlight-color:transparent}
 button,select{font:inherit;color:var(--ctl)} input{font:inherit;color:inherit}
 header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);
-  border-bottom:1px solid var(--line);padding:10px 14px 8px;padding-top:max(10px,env(safe-area-inset-top))}
+  border-bottom:1px solid var(--line);padding:10px var(--pad-x) 8px;padding-top:max(10px,env(safe-area-inset-top))}
 .bar{display:flex;align-items:center;gap:10px}
 .bar h1{font-size:16px;margin:0;flex:1}
 .bar a{color:var(--accent);text-decoration:none;font-size:14px}
 .src{font-size:13px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
+main{padding:12px var(--pad-x) 60px;max-width:1100px;margin:0 auto}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
-.seg{display:flex;background:var(--raised);border-radius:10px;padding:3px;gap:2px}
-.seg button{border:0;background:none;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--sub)}
-.seg button.on{background:var(--card);color:var(--meta);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.seg{display:flex;background:var(--raised);padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:6px 10px;color:var(--sub)}
 .chk{display:flex;align-items:center;gap:6px;font-size:13px}
 .muted{color:var(--sub);font-size:13px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.grid{display:grid;grid-template-columns:var(--grid-scene);gap:8px}
 .hit{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;cursor:pointer}
 .fr{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--raised)}
 .fr div{position:absolute;left:0;top:0;width:160px;height:90px;transform-origin:0 0;background-repeat:no-repeat}
@@ -46,21 +43,20 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
 .acts a{font-size:13px;text-decoration:none;border-radius:9px;padding:6px 10px;font-weight:600}
 .acts a.st{background:var(--accent);color:var(--on-accent)}
 .acts a.pl{background:var(--raised);color:var(--meta)}
-.empty{text-align:center;color:var(--sub);padding:30px 0}
 .busy{opacity:.5}
-.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;max-width:100%;
+.chip{border:1px solid var(--line);background:var(--card);padding:6px 12px;max-width:100%;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);text-decoration:line-through}
-.chip.on{border-color:var(--accent);color:var(--accent);text-decoration:none}
+.chip.on{text-decoration:none}
 .off{display:none!important}
 .pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
 .pager:empty{display:none}
-.pager button{border:1px solid var(--line);background:var(--card);color:var(--meta);border-radius:10px;padding:7px 12px;font-size:14px;cursor:pointer}
+.pager button{border:1px solid var(--line);background:var(--card);color:var(--meta);padding:7px 12px;cursor:pointer}
 .pager button[disabled]{opacity:.4;cursor:default}
-.pager select{padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:14px}
+.pager select{padding:6px 8px;border:1px solid var(--line);background:var(--card);color:var(--meta)}
 /* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
 @media (min-width:1000px) and (hover:hover) and (pointer:fine){
-  main{max-width:1680px;padding:14px 24px 60px}
-  .grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  main{max-width:1680px;padding:14px var(--pad-x) 60px}
+  .grid{gap:12px}
 }
 </style>
 <script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
@@ -80,11 +76,11 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
   </div>
   <div class="tools">
     <span class="qwrap"><input id="lq" type="text" enterkeyhint="search" placeholder="Look (English): what is in the picture (e.g. a person wearing lingerie)" autocomplete="off" title="In English: matched against the pictures themselves. Add -words to avoid: lingerie -naked person"
-      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:16px"><button class="qx" id="lqx" aria-label="Clear look" title="Clear">×</button></span>
+      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);background:var(--card);color:var(--meta)"><button class="qx" id="lqx" aria-label="Clear look" title="Clear">×</button></span>
   </div>
   <div class="tools">
     <span class="qwrap"><input id="tq" type="text" enterkeyhint="search" placeholder="Text: describe the scene (titles &amp; details)" autocomplete="off" title="Matched against scene titles and details by meaning, in the language of the text model (Semantic search prep)"
-      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:16px"><button class="qx" id="tqx" aria-label="Clear filter" title="Clear">×</button></span>
+      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);background:var(--card);color:var(--meta)"><button class="qx" id="tqx" aria-label="Clear filter" title="Clear">×</button></span>
   </div>
   <div class="tools" id="twRow" style="display:none">
     <span class="muted">Text strength</span>
@@ -92,8 +88,8 @@ main{padding:12px 14px 60px;max-width:1100px;margin:0 auto}
   </div>
   <div class="tools">
     <span class="qwrap"><input id="fq" type="text" enterkeyhint="search" placeholder="Filter: performer, title, studio, file" autocomplete="off"
-      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:16px"><button class="qx" id="fqx" aria-label="Clear filter" title="Clear">×</button></span>
-    <select id="fps" aria-label="Performer group" style="max-width:36%;min-width:0;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--meta);font-size:14px"></select>
+      style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);background:var(--card);color:var(--meta)"><button class="qx" id="fqx" aria-label="Clear filter" title="Clear">×</button></span>
+    <select id="fps" aria-label="Performer group" style="max-width:36%;min-width:0;padding:8px;border:1px solid var(--line);background:var(--card);color:var(--meta)"></select>
   </div>
   <button id="resetExamples" class="chip off" style="margin:8px 0;text-decoration:none;color:var(--meta)">Remove added examples</button>
   <div class="muted" id="info" style="margin-bottom:10px"></div>
@@ -173,7 +169,7 @@ function render(){
     const thumb = g.xywh&&g.sprite
       ? `<div data-bg data-url="${esc(withKey(j.stash_url+g.sprite,j.stream_key))}" style="background-position:-${g.xywh[0]}px -${g.xywh[1]}px;width:${g.xywh[2]}px;height:${g.xywh[3]}px"></div>`
       : `<img loading="lazy" src="${withKey(`${j.stash_url}/scene/${g.scene_id}/screenshot`,j.stream_key)}" alt="">`;
-    return `<div class="hit" data-i="${i}"><div class="fr">${thumb}<button class="pickMoment" aria-label="Select as search example" aria-pressed="false">○</button><span>${fmt(g.t)}</span></div>
+    return `<div class="hit" data-i="${i}"><div class="fr">${thumb}<button class="pickMoment ck pm" aria-label="Select as search example" aria-pressed="false"><b></b></button><span>${fmt(g.t)}</span></div>
       <div class="b"><div class="t">${esc(g.title)}</div>
       <div class="m">${scoreText(g)}${g.frames>1?` · ${fmt(g.start)}–${fmt(g.end)}`:''}${g.studio?' · '+esc(g.studio):''}</div></div>
       <div class="pfs">${(g.performers||[]).map(n=>`<button data-pf="${esc(n)}">${esc(n)}</button>`).join('')||'<span class="muted">No performers</span>'}</div>
@@ -205,7 +201,7 @@ addEventListener('resize',fit);
 function momentKey(g){return g.scene_id+':'+g.frame;}
 function syncPicks(){
   const rows=S.data?.segments||[];
-  for(const el of document.querySelectorAll('.hit')){const g=rows[Number(el.dataset.i)];if(!g)continue;const on=S.picks.has(momentKey(g)),b=el.querySelector('.pickMoment');el.classList.toggle('picked',on);b.textContent=on?'●':'○';b.setAttribute('aria-pressed',String(on));}
+  for(const el of document.querySelectorAll('.hit')){const g=rows[Number(el.dataset.i)];if(!g)continue;const on=S.picks.has(momentKey(g)),b=el.querySelector('.pickMoment');el.classList.toggle('sel',on);b.setAttribute('aria-pressed',String(on));}
   $('#refineBar').hidden=!S.picks.size;$('#refineCount').textContent=`${S.picks.size} selected`;
 }
 $('#refineClear').onclick=()=>{S.picks.clear();syncPicks();};

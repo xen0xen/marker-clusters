@@ -4,6 +4,11 @@ const MC_ICONS={"grip-vertical":"<path d=\"M8 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\" /
 MC_ICONS["list-check"]='<path d="M3.5 5.5l1.5 1.5l2.5 -2.5" /><path d="M3.5 11.5l1.5 1.5l2.5 -2.5" /><path d="M3.5 17.5l1.5 1.5l2.5 -2.5" /><path d="M11 6l9 0" /><path d="M11 12l9 0" /><path d="M11 18l9 0" />';
 MC_ICONS["diamond"]='<path d="M6 5h12l3 5l-8.5 9.5a.7 .7 0 0 1 -1 0l-8.5 -9.5l3 -5" /><path d="M10 12l-2 -2.2l.6 -1" />';
 MC_ICONS["bookmark"]='<path d="M18 7v14l-6 -4l-6 4v-14a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4z" />';
+MC_ICONS["arrow-back-up"]='<path d="M9 14l-4 -4l4 -4" /><path d="M5 10h11a4 4 0 1 1 0 8h-1" />';
+MC_ICONS["equal"]='<path d="M5 10h14" /><path d="M5 14h14" />';
+MC_ICONS["player-skip-forward"]='<path d="M4 5v14l12 -7z" /><path d="M20 5l0 14" />';
+MC_ICONS["crown"]='<path d="M12 6l4 6l5 -4l-2 10h-14l-2 -10l5 4z" />';
+MC_ICONS["stairs-up"]='<path d="M22 6h-5v5h-5v5h-5v5h-5" /><path d="M6 10v-7" /><path d="M3 6l3 -3l3 3" />';
 /* Marker Clusters' own: the Scenes film strip of the main page header */
 MC_ICONS["scenes"]='<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/>';
 function ic(name,label){ const p=MC_ICONS[name]||''; return `<svg class="ic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${p}</svg>`; }

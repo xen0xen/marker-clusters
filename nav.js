@@ -2,6 +2,19 @@
    Feedback, so any page is one tap from any other (← Back still goes to the screen before).
    Put <span data-navmenu></span> where the button goes. */
 (function(){
+  /* Toast, the same on every page: window.mcToast(msg, undo, kind). undo: a function → an Undo button (it stays longer);
+     kind: done / held / bad (guessed from the words when left out). Pages keep their own toast() as a short name for it.
+     The page needs <div class="toast" id="toast"></div> (made here when missing); a page with a bar at the bottom
+     sets --toast-y on body (the gap above the bottom edge). */
+  window.mcToast=(msg,undo,kind)=>{
+    let t=document.getElementById('toast'); if(!t){ t=document.createElement('div'); t.id='toast'; t.className='toast'; document.body.appendChild(t); }
+    msg=String(msg??''); t.textContent=msg; t.setAttribute('role','status');
+    t.dataset.kind=kind||(/(could ?n.t|couldn|failed|refused|error|not saved|restart)/i.test(msg)?'bad':'done');
+    if(undo){ const b=document.createElement('button'); b.textContent='Undo'; b.className='tundo';
+      b.onclick=e=>{ e.stopPropagation(); t.classList.remove('on'); undo(); }; t.append(b); }
+    t.classList.add('on'); clearTimeout(t._h);
+    t._h=setTimeout(()=>t.classList.remove('on'),undo?5500:Math.min(6000,Math.max(2200,msg.length*45)));   // long messages stay longer
+  };
   /* Covering progress with a bar, for waits the server can't measure (re-cluster, restart, update): the bar runs
      against how long the same kind of wait took last time on this device (kept per kind), slows down near the end
      and fills when done() is called. window.mcProgress(label, kind) → {label(t), done(), close()} */
@@ -44,7 +57,8 @@
         <div class="navpop" hidden>${nu?`<a href="${UPDURL}" class="navupd" data-updnow>${sv('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>')}<span>Update to ${upd.latest}</span></a><div class="navdiv"></div>`:''}${(goneOn?[...PAGES,GONE]:PAGES).map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
           <div class="navdiv"></div>${TOOLS.map(([u,n])=>`<a href="${u}" class="tool ${u===here?'cur':''}"><span>${n}</span></a>`).join('')}</div>`;
       const b=el.querySelector('.navbtn'), pop=el.querySelector('.navpop');
-      b.addEventListener('click',e=>{ e.stopPropagation(); pop.hidden=!pop.hidden; b.setAttribute('aria-expanded',String(!pop.hidden)); });
+      b.addEventListener('click',e=>{ e.stopPropagation(); pop.hidden=!pop.hidden; b.setAttribute('aria-expanded',String(!pop.hidden));
+        if(!pop.hidden) pop.style.maxHeight=Math.max(120,innerHeight-pop.getBoundingClientRect().top-8)+'px'; });   // a low screen (phone on its side): the menu scrolls
       pop.addEventListener('click',e=>{ const a=e.target.closest('a'); if(a&&a.classList.contains('cur')){ e.preventDefault(); pop.hidden=true; } });
     });
     document.dispatchEvent(new CustomEvent('mc:navmount'));   // the menu was (re)drawn: anything that adds entries adds them again
@@ -89,6 +103,38 @@
   };
   document.addEventListener('click',e=>{ const a=e.target.closest('[data-updnow]'); if(!a) return; e.preventDefault();
     document.querySelectorAll('.navpop').forEach(p=>{ p.hidden=true; }); window.mcUpdateNow(upd&&upd.latest); });
+  /* Text shortened with … : the full text in a small box. A mouse gets the browser's own tooltip. On a touch screen
+     plain text opens with a tap; inside something that does its own thing on a tap (a button, a battle card) with a
+     long press, which is then not a tap. data-tip="…" gives the text and opens even when nothing is cut. */
+  let tip=null, tipFor=null, wasFor=null, tapOn=null, lp=0, at=null, eat=false;
+  const cut=el=>{ for(let n=0;el&&el!==document.body&&n<5;el=el.parentElement,n++){
+      if(el.dataset.tip) return el;
+      const c=getComputedStyle(el);
+      if(c.textOverflow==='ellipsis'&&el.scrollWidth>el.clientWidth+1&&!/^(INPUT|SELECT)$/.test(el.tagName)) return el;
+      if(+c.webkitLineClamp>0&&el.scrollHeight>el.clientHeight+1) return el; } return null; };
+  const acts=el=>el.closest('a,button,select,input,textarea,label,summary')||getComputedStyle(el).cursor==='pointer';
+  const full=el=>(el.dataset.tip||el.innerText||'').trim();
+  function hideTip(){ if(tip) tip.remove(); tip=tipFor=null; }
+  function showTip(el){ hideTip(); const t=full(el); if(!t) return;
+    tip=document.createElement('div'); tip.className='mctip'; tip.setAttribute('role','tooltip'); tip.textContent=t; document.body.appendChild(tip); tipFor=el;
+    const r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight;
+    tip.style.left=Math.max(12,Math.min(r.left,innerWidth-w-12))+'px';
+    tip.style.top=(r.bottom+6+h<innerHeight?r.bottom+6:Math.max(8,r.top-h-6))+'px'; }
+  document.addEventListener('pointerdown',e=>{ eat=false; clearTimeout(lp); at=tapOn=null; if(tip&&tip.contains(e.target)) return;
+    wasFor=tipFor; hideTip();
+    if(e.pointerType==='mouse'||!(e.target instanceof Element)||e.target.closest('a')) return;
+    const el=cut(e.target); if(!el) return;
+    at=[e.clientX,e.clientY]; if(!acts(e.target)){ tapOn=el; return; }
+    lp=setTimeout(()=>{ if(el.isConnected){ showTip(el); eat=!!tip; } },500); },true);
+  document.addEventListener('pointermove',e=>{ if(at&&Math.hypot(e.clientX-at[0],e.clientY-at[1])>10){ clearTimeout(lp); tapOn=null; } },true);
+  document.addEventListener('pointercancel',()=>{ clearTimeout(lp); tapOn=null; },true);   // it became a scroll
+  document.addEventListener('pointerup',()=>{ clearTimeout(lp); const el=tapOn; tapOn=null;   // not click: iOS does not pass a tap on plain text up to the document
+    if(el&&el.isConnected&&el!==wasFor) showTip(el); },true);
+  document.addEventListener('contextmenu',e=>{ if(eat) e.preventDefault(); });
+  window.addEventListener('click',e=>{ if(eat){ eat=false; e.preventDefault(); e.stopImmediatePropagation(); } },true);
+  document.addEventListener('scroll',e=>{ if(e.target!==tip) hideTip(); },true); addEventListener('resize',hideTip);
+  document.addEventListener('mouseover',e=>{ if(!(e.target instanceof Element)||!matchMedia('(hover:hover)').matches) return;
+    const el=cut(e.target); if(el&&(!el.title||el.dataset.autotip)&&!el.closest('[title]:not([data-autotip])')){ el.title=full(el); el.dataset.autotip=1; } });
   function unbar(){ if(!upd||!upd.newer) document.querySelectorAll('.updbar').forEach(x=>x.remove()); }
   window.mcNavUpdate=o=>{ if(!o) return; upd=o; try{ sessionStorage.setItem('mc.upd',JSON.stringify(o)); }catch(e){} remount(); unbar(); };
   fetch('/api/update/flag',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(o=>{ if(!o) return;
