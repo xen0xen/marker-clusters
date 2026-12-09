@@ -1138,16 +1138,26 @@ class FetchJob:
         cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "fetch"] + extra
         self.start_cmd(app, cmd, opts)
 
-    def start_cmd(self, app, cmd, opts):
+    def start_cmd(self, app, cmd, opts, threads=0, low=False):
+        """threads: a cap on the CPU threads of the numeric libraries (0: none); low: below-normal priority"""
         import subprocess
         env = os.environ.copy()
         env.update({"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"})
+        if threads:
+            for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+                env[k] = str(threads)
+        kw = {}
+        if low:   # other work on this PC goes first
+            if os.name == "nt":
+                kw["creationflags"] = 0x00004000   # BELOW_NORMAL_PRIORITY_CLASS
+            else:
+                kw["preexec_fn"] = lambda: os.nice(10)
         if app.args.api_key:
             env["STASH_API_KEY"] = app.args.api_key   # keep it off the command line
         self.lines, self.progress, self.code, self.ended = [], None, None, None
         self.started, self.opts = time.strftime("%H:%M:%S"), opts
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
-                                     text=True, encoding="utf-8", errors="replace", bufsize=1)
+                                     text=True, encoding="utf-8", errors="replace", bufsize=1, **kw)
         threading.Thread(target=self._pump, daemon=True).start()
 
     def _pump(self):
@@ -2569,8 +2579,9 @@ class App:
         reigns = self.bm_reigns(bid)
         lad = [k for k in lad if k in info]
         # to qualify (place by halving): never fought here, or not since as many bouts as there are members
-        # (the champion and #2 never qualify)
-        need = [k for k in lad[2:] if k not in last or len(blog) - 1 - last[k] >= len(lad)]
+        # (the champion never; #2 does (1.48.96): chosen, it goes straight to the title match, otherwise it would only
+        # ever meet a climber on its sixth straight win and could sit at #2 for good)
+        need = [k for k in lad[1:] if k not in last or len(blog) - 1 - last[k] >= len(lad)]
         cur = lad[0] if lad else None
         reign = reigns[-1] if reigns and reigns[-1]["id"] == cur and reigns[-1]["to"] is None else None
         b = self.bm_get(bid) or {}
@@ -4246,15 +4257,8 @@ def make_handler(app: App):
                         ids = [str(x) for x in data.get("ids", [])]
                         if not ids:
                             return self.json(400, {"error": "No scenes selected"})
-                        q = sp.root(app.cache.root) / "queue.json"
-                        write_json(q, ids)
-                        prefix = (json.loads(os.environ["MARKER_CLUSTER_SPRITE_CMD"]) if os.environ.get("MARKER_CLUSTER_SPRITE_CMD")
-                                  else [sys.executable, str(HERE / "sprites.py")])
-                        cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "build",
-                                        "--ids-file", str(q), "--model", app.cache.model, "--pretrained", app.cache.pretrained]
-                        if data.get("force"):
-                            cmd.append("--force")
-                        app.sprite_job.start_cmd(app, cmd, {"count": len(ids), "force": bool(data.get("force"))})
+                        app.auto.sprite_start(ids, {"count": len(ids), "force": bool(data.get("force")), "full": bool(data.get("full"))},
+                                              "queue.json", ["--force"] if data.get("force") else [], full=bool(data.get("full")))
                         return self.json(200, app.sprite_job.status())
                     if path == "/api/sprites/stop":
                         if app.sprite_job.running():
@@ -4316,11 +4320,7 @@ def make_handler(app: App):
                             return self.json(400, {"error": "This model needs extra packages. Run setup_text (.bat on Windows, .command on Mac) once, then Restart server."})
                         if app.text_job.running():
                             return self.json(409, {"error": "Already building"})
-                        prefix = (json.loads(os.environ["MARKER_CLUSTER_TEXT_CMD"]) if os.environ.get("MARKER_CLUSTER_TEXT_CMD")
-                                  else [sys.executable, str(HERE / "text_embed.py")])
-                        cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root),
-                                        "build", "--model", mid]
-                        app.text_job.start_cmd(app, cmd, {"model": mid})
+                        app.auto.text_start(mid, {"model": mid, "full": bool(data.get("full"))}, full=bool(data.get("full")))
                         return self.json(200, app.text_job.status())
                     if path == "/api/text/stop":
                         if app.text_job.running():

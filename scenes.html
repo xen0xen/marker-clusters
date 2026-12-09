@@ -29,7 +29,7 @@ main{padding:10px var(--pad-x) 60px;max-width:1100px;margin:0 auto}
 .search input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);background:var(--card)}
 .search .x{border:0;background:var(--raised);border-radius:var(--r-ctl);padding:0 12px;cursor:pointer}
 .search .ps{max-width:34%;min-width:0;padding:0 8px;border:1px solid var(--line);background:var(--card)}
-.ctl{display:flex;gap:6px;margin-bottom:6px}
+.ctl{display:flex;gap:8px;margin-bottom:6px;align-items:center}
 .ctl select{flex:1;min-width:0;padding:8px 6px;border:1px solid var(--line);background:var(--card)}
 select.on{border-color:var(--accent);color:var(--accent)}
 .note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--sub);margin-bottom:8px}
@@ -101,10 +101,9 @@ select.on{border-color:var(--accent);color:var(--accent)}
 <main>
   <div class="search">
     <span class="qwrap"><input id="q" type="text" enterkeyhint="search" placeholder="Filter: title, code, studio, performer, tag, file" autocomplete="off"><button class="qx" id="qx" aria-label="Clear filter" title="Clear">×</button></span>
-    <select class="ps" id="ps" aria-label="Performer group"></select>
   </div>
   <div class="ctl">
-    <select id="sort" aria-label="Sort">
+    <select id="sort" data-fsel="arrows-sort" data-fsel-sort aria-label="Sort">
       <option value="date-">Release date: newest</option><option value="date+">Release date: oldest</option>
       <option value="updated-">Updated: newest</option><option value="updated+">Updated: oldest</option>
       <option value="added-">Added: newest</option><option value="added+">Added: oldest</option>
@@ -117,15 +116,16 @@ select.on{border-color:var(--accent);color:var(--accent)}
       <option value="plays-" class="play">Plays: most</option><option value="last-" class="play">Last played: newest</option>
       <option value="o-">O count: most</option>
     </select>
-    <select id="show" aria-label="Show">
+    <select id="ps" data-fsel="users" aria-label="Performer group"></select>
+    <select id="set" data-fsel="marker" aria-label="Custom cluster"></select>
+    <select id="show" data-fsel="rating" aria-label="Show">
       <option value="all">All scenes</option><option value="mk">With markers</option><option value="nomk">No markers</option>
       <option value="rated">Rated</option><option value="unrated">Unrated</option>
       <option value="org">Organized</option><option value="unorg">Not organized</option>
     </select>
-    <select id="set" aria-label="Custom cluster"></select>
   </div>
   <div class="note" id="note" style="display:none"></div>
-  <div class="muted" id="sum" style="margin:2px 0 8px"></div>
+  <div class="muted" style="margin:2px 0 8px"><span id="sum"></span><span data-fnote></span></div>
   <div class="grid" id="grid"></div>
   <div class="pager" id="pager"></div>
 </main>

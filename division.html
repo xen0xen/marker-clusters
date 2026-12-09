@@ -304,13 +304,19 @@ body.title .tr.me .bar{background:var(--gold)}
      at the bottom.
    - (1.48.44) One rule for every run: see nextIdx(). (Qualifying by halving was removed in 1.48.77.)
    - Who goes next: a third each: one of #3-#10, one that never fought here or not in as many bouts as there are
-     members, anyone else from #3 down (fewest bouts first); not one that went this visit.
+     members (#2 included: its run is the title match), anyone else from #3 down (fewest bouts first); not one that
+     went this visit.
    - A climber fights the one directly above it. A win takes that place and it fights on; a loss or a draw ends
      its climb and another one goes up.
    - Beating #2 brings the title match against #1 (the champion). A title match also counts in the overall rating,
      whoever wins (the cards show the overall rating then, in its own color). A champion's defenses = title matches won.
    Skip: another climber. Undo: the last bout is taken back on the PC (ladder and, for a title match, overall). */
 const $=s=>document.querySelector(s);
+// Videos taken off the arena (next pair, result, empty message) let go of their file and decoder at once,
+// instead of whenever the browser cleans up (phones have only a few video decoders)
+new MutationObserver(ms=>{ for(const m of ms) for(const n of m.removedNodes){ if(n.nodeType!==1) continue;
+  (n.tagName==='VIDEO'?[n]:n.querySelectorAll('video')).forEach(v=>{ v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); }); } })
+  .observe(document.getElementById('arena'),{childList:true,subtree:true});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>{ t=Math.floor(t||0); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0'); };
 const BM=new URLSearchParams(location.search).get('bm');
@@ -349,7 +355,7 @@ function makeCands(again){
   const out=[], add=id=>{ if(id&&!out.includes(id)) out.push(id); };
   const pool=()=>S.lad.slice(from).filter(id=>ok(id)&&!out.includes(id));
   add(pick(S.lad.slice(from,10).filter(ok)));
-  add(pick((S.need||[]).filter(id=>ok(id)&&pos(id)>=from&&!out.includes(id))));
+  add(pick((S.need||[]).filter(id=>ok(id)&&pos(id)>=1&&!out.includes(id))));   // #2 too, when it has waited (its run: the title match)
   add(few(pool()));
   while(out.length<3&&pool().length) add(pick(pool()));   // three: they fit one screen
   if(!out.length){ if(!again&&(S.tried.size||(S.cands||[]).length)){ S.tried.clear(); S.cands=[]; return makeCands(true); } S.cands=[]; return; }

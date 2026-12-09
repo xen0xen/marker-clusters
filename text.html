@@ -48,6 +48,7 @@ td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;font-
 td:first-child,th:first-child{text-align:left}
 </style>
 <script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
+<script src="/icons.js"></script>
 <script src="/nav.js"></script>
 </head>
 <body>
@@ -60,6 +61,7 @@ td:first-child,th:first-child{text-align:left}
     <label>Text model</label>
     <div class="row" style="margin-top:6px">
       <select id="modelSel" style="flex:1"></select>
+      <select id="cpu" title="CPU use of this run: the Settings choice (low priority, few cores) or all of it"><option value="">CPU as in Settings</option><option value="full">Full power</option></select>
       <button class="btn" id="build">Build</button>
       <button class="btn" id="stop" style="display:none">Stop</button>
     </div>
@@ -173,7 +175,9 @@ document.addEventListener('click',e=>{
     if($('#checkOut').style.display!=='none') check(); return; }
 });
 $('#modelSel').onchange=e=>{ S.model=e.target.value; MEM.set('model',S.model); renderModel(); rerun(); $('#checkOut').style.display='none'; };
-$('#build').onclick=async()=>{ try{ renderJob(await api('/api/text/build',{model:S.model})); poll(); }catch(e){ alert(e.message); } };
+$('#build').onclick=async()=>{ try{ renderJob(await api('/api/text/build',{model:S.model,full:$('#cpu').value==='full'})); poll(); }catch(e){ alert(e.message); } };
+try{ $('#cpu').value=localStorage.getItem('mc.txCpu')||''; }catch(e){}   // remembered on this device
+$('#cpu').onchange=()=>{ try{ localStorage.setItem('mc.txCpu',$('#cpu').value); }catch(e){} };
 $('#stop').onclick=async()=>{ await api('/api/text/stop',{}); setTimeout(poll,800); };
 $('#go').onclick=search;
 $('#q').addEventListener('keydown',e=>{ if(e.key==='Enter') search(); });

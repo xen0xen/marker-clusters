@@ -33,7 +33,7 @@ main{padding:10px var(--pad-x) 90px;max-width:1100px;margin:0 auto}
 .frow{display:flex;gap:6px}
 .frow input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);background:var(--bg)}
 .frow select{flex:1;min-width:0;padding:7px 6px;border:1px solid var(--line);background:var(--bg)}
-#fps{max-width:38%}
+
 .seg{display:inline-flex;border:1px solid var(--line);overflow:hidden}
 .seg button{border:0;background:var(--card);padding:5px 10px;cursor:pointer}
 .chip.ign{opacity:.5}
@@ -106,16 +106,16 @@ main{padding:10px var(--pad-x) 90px;max-width:1100px;margin:0 auto}
     <select id="dis" aria-label="Not needed suggestions"><option value="hide">Hide not needed</option><option value="show">Show not needed</option></select>
     <button class="btn" id="wbtn" aria-expanded="false">Weights</button>
     <button class="btn" id="fbtn" aria-expanded="false">Filters</button>
-    <span class="muted" id="sum"></span>
+    <span class="muted"><span id="sum"></span><span data-fnote></span></span>
   </div>
   <div class="fbox" id="wbox" hidden>
     <div id="wrows"></div>
-    <div class="frow" style="align-items:center"><span class="muted" style="flex:1;font-size:12px">How much each kind of reason counts. Remembered per target.</span><button class="btn" id="wreset">Reset</button></div>
+    <div class="frow" style="align-items:center"><span class="muted" style="flex:1;font-size:12px">How much each kind of reason counts. Remembered per target.</span><button class="ficon" id="wreset" aria-label="Reset weights" title="Reset weights"><span class="ic-slot" data-ic="reset"></span></button></div>
   </div>
   <div class="fbox" id="fbox" hidden>
-    <div class="frow"><span class="qwrap"><input id="fq" type="text" enterkeyhint="search" placeholder="Filter: title, tag, scene, performer, file" autocomplete="off"><button class="qx" id="fqx" aria-label="Clear filter" title="Clear">×</button></span><select id="fps" aria-label="Performer group"></select></div>
-    <div class="frow"><select id="fshow" aria-label="Show"></select><select id="fset" aria-label="Custom cluster"></select>
-      <button class="btn" id="freset">Reset</button></div>
+    <div class="frow"><span class="qwrap"><input id="fq" type="text" enterkeyhint="search" placeholder="Filter: title, tag, scene, performer, file" autocomplete="off"><button class="qx" id="fqx" aria-label="Clear filter" title="Clear">×</button></span></div>
+    <div class="frow"><select id="fps" data-fsel="users" aria-label="Performer group"></select><select id="fset" data-fsel="marker" aria-label="Custom cluster"></select><select id="fshow" data-fsel="rating" aria-label="Show"></select>
+      <button class="ficon" id="freset" aria-label="Reset filters" title="Reset filters"><span class="ic-slot" data-ic="reset"></span></button></div>
     <div class="muted" style="font-size:12px">Narrows the list, like the Wall tab (it looks in titles, file names, performers and tags). The tags at the top stay the tags to add.</div>
   </div>
   <div class="grid" id="grid"></div>
@@ -126,7 +126,7 @@ main{padding:10px var(--pad-x) 90px;max-width:1100px;margin:0 auto}
   <button class="btn" id="selNone" title="Clear the selection">Clear</button>
   <button class="btn" id="disRest" title="Save the selected (when Tag editing is on) and mark the other shown suggestions as not needed">Rest not needed</button>
   <span class="sp"></span>
-  <button class="btn pri" id="save" disabled>Save</button>
+  <button class="btn pri" id="save" disabled><span class="ic-slot" data-ic="save"></span>Save</button>
 </div>
 <div class="sheet-bg" id="bg"></div>
 <div class="sheet top" id="panel">
@@ -272,7 +272,7 @@ function pager(el,page,pages,go){
   el.querySelector('select').onchange=e=>to(+e.target.value);
 }
 function updFoot(){
-  const n=S.sel.size; $('#save').textContent=n?`Save (${n})`:'Save';
+  const n=S.sel.size; $('#save').innerHTML=ic('save')+(n?`Save (${n})`:'Save');
   $('#save').disabled=!n||!S.allow; $('#selAll').disabled=$('#disRest').disabled=!S.items.length; $('#selNone').disabled=!n;
   $('#disRest').textContent=n&&S.allow?`Save ${n}, rest not needed`:'Rest not needed';
 }
@@ -354,7 +354,7 @@ $('#dis').onchange=()=>{ MEM.set('dis',$('#dis').value); recommend(); };
 $('#save').onclick=async()=>{
   const ids=[...S.sel], names=S.tags.map(tagName).join(' + ');
   if(!confirm(`Add ${names} to ${ids.length} ${unit(ids.length)} in Stash?`)) return;
-  $('#save').disabled=true; $('#save').textContent='Saving…';
+  $('#save').disabled=true; $('#save').innerHTML=ic('save')+'Saving…';
   const s=await saveIds(ids);
   await recommend();
   if(!s.ok){ toast(s.error||'Save failed'); return; }

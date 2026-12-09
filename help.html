@@ -207,7 +207,7 @@ ol.steps>li{margin:8px 0}
 <li><b>?</b>: opens this help. The round icons open <b>Scenes</b> (film) and <b>Performers</b> (person).</li>
 <li><span class="b">Re-cluster</span>: rebuilds the clusters with the current settings. A dot appears on it after you change settings or tags, or when new markers arrive.</li>
 <li><b>Status line</b>: markers used → clusters, markers in no cluster, markers left out as blank (black previews), tags used as features, last update.</li>
-<li><b>Tabs</b>: Auto / Custom / Wall / Tags / Settings.</li>
+<li><b>Tabs</b>: Auto / Custom / Wall / Divisions. <b>Settings</b> is in the page menu (☰), under the pages.</li>
 <li><b>Filter</b>: narrow by tag, performer, title, studio, studio code or file. Spaces mean AND; <code>-word</code> excludes. It only changes what's shown, not the clustering.</li>
 <li>The <b>×</b> inside the filter box clears it. The <b>options</b> button (sliders) next to it opens a small menu: <b>Clear filter</b> (text and options), <b>Show</b> (all, rated only, unrated only; Auto and Custom) and <b>Search in</b> (everything, marker tags, scene tags, scene / studio / code, or performers). Options in force show as chips under the filter, each with its own ×; the button gets a dot.</li>
 <li><b>★</b>: rated markers only.</li>
@@ -349,7 +349,7 @@ ol.steps>li{margin:8px 0}
 </ul></div>
 
 <h3 id="s-settings">Settings</h3>
-<p>Settings come in five groups.</p>
+<p>Settings come in seven groups; the row of buttons at the top jumps to each.</p>
 <div class="shot"><img src="/help_img/settings1.jpg" alt="Settings 1" loading="lazy">
 <ul>
 <li><b>Viewing</b>
@@ -364,16 +364,21 @@ ol.steps>li{margin:8px 0}
   <li><span class="b">Update from Stash</span>: imports new and changed markers (same as the fetch script). Tag-only changes take seconds. Markers deleted in Stash are kept here.</li>
   <li><b>Automation</b>: what happens when the Stash plugin reports changes (needs the plugin; see "the Stash plugin" in docs/GUIDE.md).</li>
   <li><b>Tag editing</b>: off by default. When on, Marker Clusters may change marker tags in Stash: Add tag and tap-to-remove in marker details, <span class="b">Tag all</span>, and saving in Missing tags. Tag edits made one marker at a time (Add tag and tap-to-remove in marker details, Copy tags in battles) show at once. Marker Clusters gathers a marker's edits and writes them to Stash together, in the background, a few seconds after the last one: <span class="b">Undo</span> in the toast takes that one edit out before Stash sees it. You don't have to wait: other pages can be opened right away, and an edit held when the server stops is written when it starts again. Later, Settings → Recent edits undoes them. This is the only feature that changes Stash data. <b>Recent edits</b> lists the last 30 edits with <span class="b">Undo</span>.</li>
-  <li><b>Search preparation</b>: links to Sprite search prep and Semantic search prep. Optional and slow; run them by hand.</li>
+  </ul></li>
+<li><b>Search</b>
+  <ul>
+  <li><b>Search preparation</b>: links to Sprite search prep and Semantic search prep. Optional; not needed for clusters, ratings or battles.</li>
+  <li><b>Background work</b>: CPU cores for sprite and semantic search runs (low priority, 2 cores by default), and whether they run by themselves at night or when the PC is idle (see Sprite search prep below).</li>
   </ul></li>
 <li><b>Your data</b>
   <ul>
   <li><b>Backup</b>: <b>Data</b> (small: ratings, clusters, settings and logs, plus settings.bat with the Stash API key, so keep it private) or <b>Full</b> (large: also markers, vectors and thumbnails), saved on the PC or downloaded. <span class="b">Restore from a file…</span> puts one back; restart the server afterwards. A Data backup is also made at each server start (the last 10 are kept). The folder on the PC can be changed.</li>
+  <li><b>Gone</b>: a record of what is deleted in Stash (☰ → Gone).</li>
   <li><b>Access password</b>: off by default. When set, a device that opens Marker Clusters first gets a sign-in page; after entering the password once it stays signed in (about 400 days, or until signed out). Devices are listed with their last visit and can be renamed or signed out. This PC (127.0.0.1) never needs the password, so a forgotten one can be changed there.</li>
   </ul></li>
 <li><b>Clustering</b> (folded, advanced): the values below, leaving out blank previews (with <span class="b">Fetch blank previews again</span> once they are generated in Stash), Flip-invariant (with <span class="b">Make flip vectors</span> the first time), the <b>Image model</b> (vectors are kept per model; a new model also needs Sprite search prep again), the <b>Image neighbor check</b>, and the last run's timings. They take effect on <span class="b">Re-cluster</span>.</li>
-<li><b>Web search</b>: sites to look things up on (e.g. works you don't have). Give each a name and an address with <code>{name}</code> where the words go, and pick its encoding (UTF-8 for nearly every site; older Japanese sites may want EUC-JP or Shift_JIS). A 🔍 then shows by performer names in marker, scene and performer details: pick what to look up (performer, title, studio code or studio, whichever the details have), the performer if there are several, then the site. Steps with only one choice are skipped.</li>
-<li><b>Other</b>: Face recognition (Visage), <span class="b">Restart server</span> (after updating the program files by hand) and <span class="b">Updates</span> (check for and install a new release; see 3-6).</li>
+<li><b>Extras</b>: Face recognition (Visage), and <b>Web search</b>: sites to look things up on (e.g. works you don't have). Give each a name and an address with <code>{name}</code> where the words go, and pick its encoding (UTF-8 for nearly every site; older Japanese sites may want EUC-JP or Shift_JIS). A 🔍 then shows by performer names in marker, scene and performer details: pick what to look up (performer, title, studio code or studio, whichever the details have), the performer if there are several, then the site. Steps with only one choice are skipped.</li>
+<li><b>Program</b>: <span class="b">Updates</span> (check for and install a new release; see 3-6) and <span class="b">Restart server</span> (after updating the program files by hand).</li>
 </ul></div>
 <div class="shot"><img src="/help_img/settings2.jpg" alt="Settings 2" loading="lazy">
 <table>
@@ -393,7 +398,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Fetch changed markers</b> (on): fetches the changes about 20 s after the last one (markers are often added in a row).</li>
 <li><b>Generate previews for new markers</b> (off): asks Stash to generate the previews of just the new or moved markers, waits for Stash to finish, then fetches them. This adds files to Stash's generated folder but changes no data.</li>
 <li><b>Refresh the scene list</b> (on): for Scenes and Sprite search prep.</li>
-<li><b>Vectorize sprites of new scenes</b> (off): scenes added from now on are vectorized once Stash has generated their sprites.</li>
+<li><b>Sprites of new scenes</b>: now under Settings → Search → Background work → <b>New scenes</b> (Off / Right away / In the time set there), once Stash has generated their sprites.</li>
 </ul>
 <p>Stash has no notice for "generating finished". So only while something is waiting (markers still showing "Pending Generate", new scenes without sprites) Marker Clusters asks Stash's job queue every 30 s, and goes on when the jobs are done. With nothing waiting, nothing is asked.</p>
 <p><b>Installing the plugin</b></p>
@@ -420,6 +425,7 @@ ol.steps>li{margin:8px 0}
 <li><b>Vectorize the top N</b>: process the first N rows of the list. Choose <b>Skip done</b>, <b>Re-check</b> (redo only scenes whose sprite changed) or <b>Redo done</b> (redo everything).</li>
 <li><span class="b">Start</span>: begins. Progress is shown while running, and it can be stopped.</li>
 <li><b>Rows</b>: ✓99 is the number of frames done. Each row can be redone or opened in Stash.</li>
+<li><b>CPU and schedule</b> (Settings → Search → Background work): sprite and semantic search runs use low priority and at most the chosen number of CPU cores (2 by default). <b>Run by itself</b> does the work <b>At night</b> (hours on the PC's clock) or <b>When this PC is idle</b> (no mouse or keyboard for a while; Windows and Mac): sprites not vectorized yet, a few scenes at a time (scenes marked "No sprite" are tried again a week later, after the others), and semantic search for new and changed scenes once a day (on one core). When its time is over it stops between steps and goes on next time. On this page and on Semantic search prep, <b>Full power</b> (next to Start / Build) runs at normal priority on every core, as before.</li>
 </ul></div>
 
 <h3 id="s-scenes">Scenes</h3>

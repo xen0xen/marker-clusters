@@ -188,6 +188,12 @@ def cmd_build(args):
     d = model_dir(args.cache_dir, args.model)
     meta_path, vec_path = d / "meta.json", d / "vectors.npz"
     meta = read_json(meta_path, {})
+    if getattr(args, "threads", 0):   # Settings → Background work → CPU cores
+        try:
+            import torch
+            torch.set_num_threads(int(args.threads))
+        except ImportError:
+            pass
     enc = get_encoder(args.cache_dir, args.model, args.device)
 
     if args.model == "tfidf":   # refit on everything each time (seconds to tens of seconds)
@@ -214,7 +220,16 @@ def cmd_build(args):
     vecs = {}
     t1 = time.time()
     step = 64
+    stop = Path(args.stop_file) if getattr(args, "stop_file", None) else None
+    paused = False
+    if stop and stop.exists():
+        stop.unlink()
     for c in range(0, len(todo), step):
+        if stop and stop.exists():   # the background schedule's time is over: keep what is done, the rest next time
+            stop.unlink()
+            log(f"Paused after {c} of {len(todo)} (the background schedule's time is over)")
+            paused = True
+            break
         part = todo[c:c + step]
         # titles as they are; long details are split and averaged
         titles = [s["title"] for s in part if s["title"]]
@@ -269,7 +284,8 @@ def cmd_build(args):
     np.savez(tmp, ids=np.array(ids, dtype=str), **arrs, **{f"has_{f}": has[f] for f in FIELDS})
     replace_file(tmp, vec_path)
     write_json(meta_path, {"model": args.model, "hash": {k: v for k, v in hashes.items() if k in set(ids)},
-                           "dim": dim, "built": time.strftime("%Y-%m-%d %H:%M:%S")})
+                           "dim": dim,   # a paused run keeps the last full build's time, so the schedule goes on next time
+                           "built": (meta.get("built") or "") if paused else time.strftime("%Y-%m-%d %H:%M:%S")})
     log(f"Done: {len(ids)} ({time.time() - t0:.0f}s)")
 
 
@@ -390,6 +406,8 @@ def main():
     b = sub.add_parser("build")
     b.add_argument("--model", default=DEFAULT_MODEL, choices=[m["id"] for m in TEXT_MODELS])
     b.add_argument("--device", default="auto")
+    b.add_argument("--threads", type=int, default=0, help="CPU threads for the text model (0: as many as it likes)")
+    b.add_argument("--stop-file", default="", help="stop between batches when this file appears")
     b.set_defaults(func=cmd_build)
     args = ap.parse_args()
     args.func(args)

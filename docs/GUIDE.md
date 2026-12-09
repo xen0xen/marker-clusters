@@ -96,7 +96,8 @@ What happens on a notice is chosen in Settings → **Automation**, one switch ea
 - **Fetch changed markers** (on): fetches the changes about 20 s after the last notice.
 - **Generate previews for new markers** (off): asks Stash (`metadataGenerate` with only those marker IDs, no overwrite) to make their previews, then fetches them when Stash's jobs are done. Adds files to Stash's generated folder; changes no data.
 - **Refresh the scene list** (on): for Scenes and Sprite search prep.
-- **Vectorize sprites of new scenes** (off): scenes added from now on, once Stash has generated their sprites.
+- **Sprites of new scenes**: set in Settings → Search → Background work → **New scenes**: Off, Right away (once Stash
+  has generated their sprites), or In the time set there (night or idle).
 
 Clustering never runs automatically; Re-cluster gets a dot when new markers arrive. Stash has no hook for "generating finished": only while something is waiting (markers still "Pending Generate", new scenes without sprites) does Marker Clusters check Stash's job queue, every 30 s, for up to 24 h. Stash runs the plugin once per changed item, so a big scan starts it many times (each run is short). Notices that arrive while Marker Clusters is off are lost, but the next Fetch catches up. Notices come from the same PC, so they need no password.
 
@@ -290,6 +291,14 @@ Prepares searching your videos for scenes like a cluster. Each frame of the spri
 - A scene that already has vectors keeps them when Stash doesn't answer (network error, sprites being regenerated); only scenes without vectors are marked as having no sprite. If the graphics card runs out of memory, the batch is halved and the scene tried again.
 - Stored in `cache/sprites/<model>/v/`, about 10 MB per 10,000 frames. For searching, the same vectors are also kept in one file (`pack_v.bin`, `pack_t.bin`, `pack.json` next to `v/`), so search reads one file instead of one per scene: the same size again on disk. It is made on the first search after updating, added to as scenes are vectorized, written anew when a scene is redone, and rebuilt from `v/` by itself if it goes missing or doesn't match. Backups leave it out.
 - Play count and last played need a fairly recent Stash; if unavailable, those items are hidden.
+- **CPU and schedule** (Settings → Search → Background work): every sprite and semantic search run (prep pages, new
+  scenes, the schedule) uses low priority and at most the chosen number of CPU cores (1, 2, 4, half or all; 2 by default).
+  **Run by itself** works **At night** between the hours you choose (on the PC's clock, whatever the time zone of the
+  phone you use) or **When this PC is idle** (no mouse or keyboard for 5–60 minutes; Windows and Mac). It does the
+  sprites not vectorized yet a few scenes at a time (5–50, then a short pause; scenes marked "No sprite" are tried again
+  a week later, after all the others), and updates semantic search for new and
+  changed scenes once a day on one core (once it has been built). When its time is over it stops between steps and goes on next time. With a GPU the image model runs there, so the CPU setting matters less. On this page, **Full power** (the
+  selector next to Start, remembered on the device) runs at normal priority on every core, as before.
 
 ## Finding similar moments in videos (Sprite search)
 
@@ -313,7 +322,6 @@ Searches all vectorized sprite frames for frames like a cluster, and lists match
 - **Refine**: ○ on result cards (any page), then **Refine search**: the picked frames join the examples (their sprite vectors, up to 64) and the search runs again, without making markers or changing Custom clusters. **Remove n added examples** goes back. Lasts only while the page is open.
 - **Paging and memory**: the server keeps the last 4 searches' results in memory (key: examples, filters, text, data versions), so further pages and repeats are quick ("cached" in the status line); a server restart or any data change clears them. Filters are applied before scoring, so a narrow filter makes the search much faster.
 - While a sprite vectorizing job runs, searches keep using the index loaded before it started; newly vectorized scenes show up once the job finishes.
-
 
 ## Scenes
 
@@ -421,7 +429,7 @@ With **Play rated** on, rated markers on the Wall tab play a tiny video. For tha
 
 How many play at once is set per device (Settings → Thumbnail videos → Play rated on this device), because phones differ a lot in how many videos they can decode at the same time:
 - **Whole page**: every rated marker on the page at once.
-- **On screen**: only those on screen, at most 12 (4 with Large); the rest are let go of.
+- **On screen**: only those on screen, at most 18 (4 with Large); the rest are let go of.
 - **Auto** (default): whole page, but if a quarter of a page's videos still haven't started after 8 and 16 seconds, that device switches itself to On screen and remembers it (choosing Auto again resets it).
 
 Videos rather than animated webp images: a video is decoded as it plays and keeps only a few frames, an animated image keeps decoded frames in the page's own memory, and with many of them iPhones reloaded the page.

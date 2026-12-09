@@ -98,8 +98,8 @@ function render(){
   $('#list').innerHTML=(S.opts.on?'':$('#list').innerHTML)+list.slice(S.pg*PG,S.pg*PG+PG).map(x=>{
     const kind=x.k==='s'?'Scene':x.k==='m'?'Marker':'Performer';
     const pic=x.k==='m'?`<div class="th"><img loading="lazy" src="/gone/img/m_${encodeURIComponent(x.id)}.jpg" alt="" onerror="this.remove()"></div>`
-      :x.k==='s'?`<div class="th">${x.img?`<img loading="lazy" src="/gone/img/s_${encodeURIComponent(x.id)}.jpg" alt="" onerror="this.remove()">`:ic('movie')}</div>`
-      :`<div class="th p">${ic('user-search')}</div>`;
+      :x.k==='s'?`<div class="th">${x.img?`<img loading="lazy" src="/gone/img/s_${encodeURIComponent(x.id)}.jpg" alt="" onerror="this.remove()">`:ic('scenes')}</div>`
+      :`<div class="th p">${ic('user')}</div>`;
     const title=x.k==='m'?`${x.title||'Marker'} · ${fmtT(x.s)}`:(x.title||x.file||kind+' '+x.id);
     const pf=a=>(a||[]).length>6?a.slice(0,6).join(', ')+` +${a.length-6}`:(a||[]).join(', ');   // long casts stay on one or two lines
     const sub=x.k==='m'?[x.scene,pf(x.performers)]:x.k==='s'?[pf(x.performers),x.studio,x.date]:[x.dis,x.gender&&x.gender.toLowerCase(),x.scenes!=null&&`${x.scenes} scenes`];

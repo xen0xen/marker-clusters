@@ -32,20 +32,18 @@
       close(){ clearInterval(iv); el.remove(); } };
   };
   const sv=p=>`<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
-  const PAGES=[
-    ['/','Markers',sv('<path d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v4H4zM14 15h6v4h-6z"/>')],
-    ['/scenes','Scenes',sv('<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/>')],
-    ['/performers','Performers',sv('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.8-3.9 3.8-6 7.5-6s6.7 2.1 7.5 6"/>')],
-    ['/feedback','Feedback',sv('<path d="M8 9h8"/><path d="M8 13h6"/><path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1 -3 3h-5l-5 3v-3h-2a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12z"/>')],
-  ];
+  const I=n=>sv((typeof MC_ICONS==="object"?MC_ICONS:{})[n]||'');   // icons.js: the same drawings as on the pages
+  const PAGES=[['/','Markers',I('marker')],['/scenes','Scenes',I('scenes')],['/performers','Performers',I('user')],['/feedback','Feedback',I('feedback')]];
   // second group: tools and their prep pages (smaller, under a divider)
   const TOOLS=[['/?view=tags','Tags for clustering'],['/find','Sprite search'],['/sprites','Sprite search prep'],['/text','Semantic search prep'],['/pairing','Missing tags'],['/help','Help']];
   // Gone (what was deleted in Stash) is listed only when it is turned on in Settings
   let goneOn=false; try{ goneOn=sessionStorage.getItem('mc.gone')==='1'; }catch(e){}
-  const GONE=['/gone','Gone',sv('<path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12"/><path d="M9 7V4h6v3"/>')];
+  const GONE=['/gone','Gone',I('gone')];
   // a newer release (found by the server's daily check): a dot on the menu button, an entry at the top of the menu,
   // and once per release a slim bar at the bottom (Later hides it for that release)
   let upd=null; try{ upd=JSON.parse(sessionStorage.getItem('mc.upd')||'null'); }catch(e){}
+  // Settings: the last page entry, after Gone (a view of the Markers page)
+  const SETTINGS=['/?view=settings','Settings',I('settings')];
   const UPDURL='/?view=settings&box=updBox';
   const here=location.pathname.replace(/\.html$/,'').replace(/\/index$/,'/')||'/';
   function mount(){
@@ -53,16 +51,38 @@
       if(el.dataset.done) return; el.dataset.done=1;
       el.classList.add('navm');
       const nu=upd&&upd.newer;
-      el.innerHTML=`<button class="navbtn" aria-label="Go to${nu?' (an update is available)':''}" aria-haspopup="true" aria-expanded="false" title="Go to another page">${sv('<path d="M4 6h16M4 12h16M4 18h16"/>')}${nu?'<span class="navdot"></span>':''}</button>
-        <div class="navpop" hidden>${nu?`<a href="${UPDURL}" class="navupd" data-updnow>${sv('<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>')}<span>Update to ${upd.latest}</span></a><div class="navdiv"></div>`:''}${(goneOn?[...PAGES,GONE]:PAGES).map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
+      el.innerHTML=`<button class="navbtn" aria-label="Go to${nu?' (an update is available)':''}" aria-haspopup="true" aria-expanded="false" title="Go to another page">${I('menu')}${nu?'<span class="navdot"></span>':''}</button>
+        <div class="navpop" hidden>${nu?`<a href="${UPDURL}" class="navupd" data-updnow>${I('arrow-up')}<span>Update to ${upd.latest}</span></a><div class="navdiv"></div>`:''}${[...PAGES,...(goneOn?[GONE]:[]),SETTINGS].map(([u,n,i])=>`<a href="${u}" class="${u===here?'cur':''}">${i}<span>${n}</span></a>`).join('')}
           <div class="navdiv"></div>${TOOLS.map(([u,n])=>`<a href="${u}" class="tool ${u===here?'cur':''}"><span>${n}</span></a>`).join('')}</div>`;
       const b=el.querySelector('.navbtn'), pop=el.querySelector('.navpop');
       b.addEventListener('click',e=>{ e.stopPropagation(); pop.hidden=!pop.hidden; b.setAttribute('aria-expanded',String(!pop.hidden));
         if(!pop.hidden) pop.style.maxHeight=Math.max(120,innerHeight-pop.getBoundingClientRect().top-8)+'px'; });   // a low screen (phone on its side): the menu scrolls
       pop.addEventListener('click',e=>{ const a=e.target.closest('a'); if(a&&a.classList.contains('cur')){ e.preventDefault(); pop.hidden=true; } });
     });
-    document.dispatchEvent(new CustomEvent('mc:navmount'));   // the menu was (re)drawn: anything that adds entries adds them again
+    fsel(); document.dispatchEvent(new CustomEvent('mc:navmount'));   // the menu was (re)drawn: anything that adds entries adds them again
   }
+  /* Filter boxes (one look on every page, see dev/design/PATTERNS.md): <select data-fsel="icon"> becomes a small icon
+     button with the select lying over it (a tap opens the full list). A choice other than the first / "all" lights it
+     with a funnel; data-fsel-sort keeps a sort unlit. The chosen ones, and the sort, are listed with their icons in
+     the page's [data-fnote] (only the boxes on show: a hidden tab's don't count). Values set by code are picked up too. */
+  const FI=n=>((typeof MC_ICONS==="object"?MC_ICONS:{})[n]?sv(MC_ICONS[n]):'');
+  const fOn=el=>!!el.value&&el.value!=='all'&&!el.disabled;
+  function fsel(){
+    document.querySelectorAll('.ic-slot:empty').forEach(x=>x.innerHTML=FI(x.dataset.ic));
+    document.querySelectorAll('select[data-fsel]').forEach(el=>{
+      let b=el.parentElement;
+      if(!b.classList.contains('fsel')){ b=document.createElement('span'); b.className='fsel'; el.before(b); b.append(el);
+        b.insertAdjacentHTML('afterbegin',FI(el.dataset.fsel)+(el.hasAttribute('data-fsel-sort')?'':'<span class="pf">'+FI('filter')+'</span>')); }
+      b.classList.toggle('on',!el.hasAttribute('data-fsel-sort')&&fOn(el)); b.title=el.selectedOptions[0]?.text||''; });
+    document.querySelectorAll('[data-fnote]').forEach(n=>{
+      const parts=[...document.querySelectorAll('select[data-fsel]')].filter(el=>!el.closest('.view:not(.on)')&&!el.disabled&&(el.hasAttribute('data-fsel-sort')||fOn(el)))
+        .map(el=>`<span class="fn">${FI(el.dataset.fsel)} ${(el.selectedOptions[0]?.text||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</span>`);
+      const h=parts.length?' · '+parts.join(' · '):''; if(n.innerHTML!==h) n.innerHTML=h; });
+  }
+  window.mcFsel=fsel;
+  document.addEventListener('change',e=>{ if(e.target.matches?.('select[data-fsel]')) fsel(); });
+  let fLast='';   // code that sets a value (links, saved filters) fires no event: a light check twice a second
+  setInterval(()=>{ const k=[...document.querySelectorAll('select[data-fsel]')].map(el=>el.value+(el.disabled?'-':'')+(el.closest('.view:not(.on)')?'':'v')+el.options.length).join('|'); if(k!==fLast){ fLast=k; fsel(); } },500);
   document.addEventListener('click',e=>{ if(!e.target.closest('.navm')) document.querySelectorAll('.navpop').forEach(p=>{ p.hidden=true; p.previousElementSibling?.setAttribute('aria-expanded','false'); }); });
   function bar(){
     if(!upd||!upd.newer||document.querySelector('.updbar')||/^\/(setup|login)/.test(location.pathname)) return;

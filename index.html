@@ -43,7 +43,7 @@ main{padding:12px var(--pad-x) 80px;max-width:1200px;margin:0 auto}
 .search input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);
   background:var(--card);color:var(--meta)}
 .search .x{border:0;background:var(--raised);border-radius:var(--r-ctl);padding:0 12px;white-space:nowrap;font-size:14px}
-.search .x.opt,.search .x.rt{width:40px;padding:0;display:grid;place-items:center;font-size:19px;flex:none}
+.search .x.opt,.search .x.rt{width:44px;padding:0;display:grid;place-items:center;font-size:19px;flex:none}
 .search .x.opt.on{width:auto;padding:0 10px;font-size:12px}
 .qwrap{position:relative;flex:1;min-width:0;display:flex}
 .qwrap input{flex:1;min-width:0;padding-right:34px!important}
@@ -67,6 +67,7 @@ main{padding:12px var(--pad-x) 80px;max-width:1200px;margin:0 auto}
 .fmenu .fm-seg button{border:1px solid var(--line);background:var(--card);color:var(--meta);border-radius:999px;padding:5px 11px;font-size:13px}
 .fmenu .fm-seg button.on{border-color:var(--accent);color:var(--on-accent);background:var(--accent);font-weight:600}
 .fmenu .fm-r{justify-content:flex-start;font-size:14px}
+body:not([data-view=list]) #lsum, body[data-view=list] #stat{display:none}
 .search .ps{max-width:34%;min-width:0;padding:0 8px;border:1px solid var(--line);background:var(--card);color:var(--meta)}
 .search .ps.on{border-color:var(--accent);color:var(--accent)}
 #v-list input:disabled,#v-list select:disabled{opacity:.4}
@@ -128,7 +129,7 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .chips .chip.pf{background:transparent;outline:1px solid var(--accent);color:var(--accent)}
 .addtag{margin:-2px 0 10px}
 .lctl select.on{border-color:var(--accent);color:var(--accent)}
-.lctl{display:flex;gap:6px;margin-bottom:6px}
+.lctl{display:flex;gap:8px;margin-bottom:8px;align-items:center}   /* the same gap and box width (44, 40 below 360 px) as the row above, so the columns line up */
 .lctl select{flex:1;min-width:0;padding:8px 6px;border:1px solid var(--line);background:var(--card);color:var(--meta)}
 .th .rk{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;padding:1px 6px;border-radius:8px}
 .local{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:4px 0 10px}
@@ -174,6 +175,17 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .noise{opacity:.92}
 
 /* settings */
+#playMode .rec{display:block;font-size:9px;font-weight:600;letter-spacing:.03em;opacity:.75;line-height:1.1}
+.sjump{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px -14px 4px;padding:0 14px}
+.sjump::-webkit-scrollbar{display:none}
+.sjump .chip{flex:none}
+.sjump .chip{text-decoration:none;color:var(--meta);background:var(--raised);border:1px solid var(--line);padding:0 12px;display:inline-flex;align-items:center}
+.set.sc{margin-bottom:12px;padding:12px 14px}
+.sth{font-weight:600;font-size:15px}
+.sdesc{margin:4px 0 8px;color:var(--sub);font-size:13px;line-height:1.45}
+.svwhat{display:grid;gap:6px;margin:8px 0 0}
+.svwhat select{min-height:32px;padding:2px 6px;margin:0 2px}
+.sgh{scroll-margin-top:135px}   /* below the sticky header and tabs */
 .sgh{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--sub);margin:22px 2px 8px}
 .sgh:first-of-type{margin-top:4px}
 .sgh small{font-weight:500;text-transform:none;letter-spacing:0}
@@ -253,6 +265,12 @@ a.btn.simbtn{display:flex;justify-content:center;text-align:center;width:100%;te
   background:linear-gradient(rgba(0,0,0,.6),transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
 .setbar select{flex:1}.setbar input{flex:1;padding:7px 9px}
 .setbar .btn{flex:none;padding:7px 10px;white-space:nowrap}
+.setbar a.btn:has(>.ic-slot){display:inline-flex;gap:6px;align-items:center}
+/* Custom's two rows: on phones New, Sprite search and Reset are icons (their title says the rest), so the cluster
+   menu and the name keep their room; Save and Delete keep their word down to 360 px (narrow phones, or Android at a
+   larger display size: icons only) */
+@media (max-width:599px){ .setbar .btn .bl2{display:none} .setbar .btn:has(.bl2){padding:7px 11px} }
+@media (max-width:359px){ .setbar .btn .bl{display:none} .setbar .btn{padding:7px 11px} }
 .setinfo{font-size:12px;color:var(--sub);margin:-2px 0 6px}
 .upd{position:sticky;bottom:12px;z-index:6;display:none;width:100%;margin-top:10px;border:0;background:var(--accent);color:var(--on-accent);
   padding:12px;border-radius:12px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.2)}
@@ -329,9 +347,10 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 .dbat:hover{background:color-mix(in srgb,var(--mark) 26%,var(--card))}.dbat:active{transform:scale(.98)}
 .dbat:disabled{opacity:.45}
 .ddot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dc);margin-right:6px;vertical-align:1px}
-.search .x.divb{width:40px;padding:0;display:grid;place-items:center;font-size:19px;flex:none;color:var(--sub)}
+.search .x.divb{width:44px;padding:0;display:grid;place-items:center;font-size:19px;flex:none;color:var(--sub)}
 .search .x.divb.on{background:var(--raised);color:var(--mark);box-shadow:inset 0 0 0 2px var(--mark)}
 .search .x.divb:disabled{opacity:.45}
+@media (max-width:359px){ .search .x.opt,.search .x.rt,.search .x.divb{width:40px} }   /* after the rules above: lines up with the 40 px boxes below */
 .dedit{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid color-mix(in srgb,var(--dc) 45%,var(--line));border-radius:12px;padding:6px 6px 6px 10px;margin:0 0 8px}
 .dedit b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--head)}
 @media (prefers-reduced-motion:reduce){.dcard{transition:none}.dcard:hover{transform:none}.dmedia>video{display:none}}
@@ -347,7 +366,9 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 .dord{display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--dc) 10%,var(--card));border:1px solid color-mix(in srgb,var(--dc) 35%,var(--line));border-radius:12px;padding:8px 8px 8px 12px}
 .dord .dn{flex:1;min-width:0;font-weight:650;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dord .btn{width:40px;padding:6px 0}
-#divOrd{padding:5px 12px;font-size:13px}
+#divOrd.btn{padding:5px 12px;font-size:13px}
+.dord{border:0;background:none;color:var(--meta);padding:10px;margin:-8px -8px -8px 0;cursor:pointer;border-radius:50%;font-size:19px;display:inline-flex}   /* just the icon, like the rainbow */
+.dord .ic{display:block}
 #divCol{margin-left:auto;align-self:center;font-size:13px;display:inline-flex;align-items:center}
 #divCol.btn{padding:5px 12px}
 .dcol{border:0;background:none;padding:12px;margin:-8px -8px -8px 0;cursor:pointer;border-radius:50%}   /* just the rainbow, no box */
@@ -389,23 +410,25 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 .dlin div{position:relative;padding:5px 0 9px;font-size:14px}.dlin small{display:block;color:var(--dim);font-size:12px}
 .dlin div::before{content:"";position:absolute;left:-21px;top:10px;width:12px;height:12px;border-radius:50%;background:var(--dot,var(--line))}
 .dchips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.dchips span{padding:3px 9px;border-radius:99px;background:var(--raised);font-size:12px;color:var(--ctl)}
+.svrow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:6px 0;font-size:14px}
+.svrow select{min-height:36px;padding:4px 8px}
+[data-sv][hidden]{display:none}
 </style>
 <script>/* signed out (password changed or device removed): go to the sign-in page */(()=>{const f=window.fetch;window.fetch=async(...a)=>{const r=await f(...a);if(r.status===401&&r.headers.get("X-MC-Login"))location.href="/login?next="+encodeURIComponent(location.pathname+location.search);return r;};})();</script>
 </head>
-<body>
+<body data-view="clusters">
 <header id="hdr">
   <div class="bar">
     <h1>Marker Clusters <a class="help" href="/help" target="_blank" rel="noopener" aria-label="Help">?</a></h1>
     <span data-navmenu></span>
     <button class="run" id="run">Re-cluster<i class="dot"></i></button>
   </div>
-  <div class="stat" id="stat">Loading…</div>
+  <div class="stat"><span id="stat">Loading…</span><span id="lsum"></span><span id="psNote" data-fnote></span></div>
   <nav>
     <button data-v="clusters" class="on">Auto</button>
     <button data-v="explore">Custom</button>
     <button data-v="list">Wall</button>
     <button data-v="div">Divisions</button>
-    <button data-v="settings">Settings</button>
   </nav>
 </header>
 
@@ -414,7 +437,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <div class="search">
       <span class="qwrap"><input id="cq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off"><button class="qx" data-qx="cq" aria-label="Clear filter" title="Clear filter">×</button></span>
       <button class="x opt" data-clear="cq" aria-label="Filter options"></button>
-      <select class="ps" id="cps" aria-label="Performer group"></select>
+      <select id="cps" data-fsel="users" aria-label="Performer group"></select>
     </div>
     <div class="muted" style="margin:-4px 0 10px">Space = AND, <code>-word</code> = exclude</div>
     <div id="clusters"></div>
@@ -425,15 +448,15 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <div class="seeds">
       <div class="setbar">
         <select id="setSel" aria-label="Custom clusters"></select>
-        <button class="btn" id="setNew">New</button>
-        <a class="btn" id="setFind" href="#" style="text-decoration:none;white-space:nowrap" title="Search vectorized videos (sprites) for similar moments">Sprite search ↗</a>
+        <button class="btn" id="setNew" aria-label="New"><span class="ic-slot" data-ic="plus"></span><span class="bl bl2">New</span></button>
+        <a class="btn" id="setFind" href="#" style="text-decoration:none;white-space:nowrap" title="Search vectorized videos (sprites) for similar moments" aria-label="Sprite search"><span class="ic-slot" data-ic="layout-grid"></span><span class="bl bl2">Sprite search ↗</span></a>
         <button class="btn" id="setTag" data-bulk="custom" style="display:none;white-space:nowrap" title="Add a tag to every member in Stash">Tag all</button>
       </div>
       <div class="setbar">
         <input id="setName" type="text" placeholder="Name" autocomplete="off">
-        <button class="btn" id="setSave">Save</button>
-        <button class="btn" id="setReset" title="Remove every member (and excluded one) from this cluster">Reset</button>
-        <button class="btn" id="setDel">Delete</button>
+        <button class="btn" id="setSave" aria-label="Save"><span class="ic-slot" data-ic="save"></span><span class="bl">Save</span></button>
+        <button class="btn" id="setReset" title="Remove every member (and excluded one) from this cluster" aria-label="Reset"><span class="ic-slot" data-ic="reset"></span><span class="bl bl2">Reset</span></button>
+        <button class="btn" id="setDel" aria-label="Delete"><span class="ic-slot" data-ic="delete"></span><span class="bl">Delete</span></button>
       </div>
       <div class="setinfo" id="setInfo"></div>
       <div class="seedrow" id="posRow"></div>
@@ -454,7 +477,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <div class="search" style="position:relative;top:auto;padding:0 0 8px">
       <span class="qwrap"><input id="exq" type="text" enterkeyhint="search" placeholder="Filter suggestions: tag, performer, title" autocomplete="off"><button class="qx" data-qx="exq" aria-label="Clear filter" title="Clear filter">×</button></span>
       <button class="x opt" data-clear="exq" aria-label="Filter options"></button>
-      <select class="ps" id="exps" aria-label="Performer group"></select>
+      <select id="exps" data-fsel="users" aria-label="Performer group"></select>
     </div>
     <p class="muted" style="margin:-4px 0 8px">Suggestions · tap ○ to add</p>
     <div class="grid" id="exgrid"></div>
@@ -466,32 +489,32 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <div class="search">
       <span class="qwrap"><input id="lq" type="text" enterkeyhint="search" placeholder="Filter: tag, performer, title, studio, file" autocomplete="off"><button class="qx" data-qx="lq" aria-label="Clear filter" title="Clear filter">×</button></span>
       <button class="x opt" data-clear="lq" aria-label="Filter options"></button>
-      <select class="ps" id="lset" aria-label="Custom cluster"></select>
       <button class="x divb" id="lDiv" aria-label="New division from these filters" title="New division from these filters"></button>
     </div>
     <div class="lctl">
-      <select id="lsort" aria-label="Sort">
+      <select id="lsort" data-fsel="arrows-sort" data-fsel-sort aria-label="Sort">
         <option value="r-">Rating: high first</option><option value="r+">Rating: low first</option>
         <option value="new">Newest markers</option><option value="old">Oldest markers</option>
         <option value="scene">Scene title</option><option value="time">Time in video</option>
         <option value="loss">Losses: most first</option><option value="uniq">Unlike any other</option></select>
-      <select id="lshow" aria-label="Show">
+      <select id="lps" data-fsel="users" aria-label="Performer group"></select>
+      <select id="lset" data-fsel="marker" aria-label="Cluster"></select>
+      <select id="lshow" data-fsel="rating" aria-label="Show">
         <option value="all">All markers</option><option value="rated">Rated</option><option value="unrated">Unrated</option>
         <option value="po">Performers edited</option></select>
-      <select id="lps" aria-label="Performer group"></select>
+      <span class="sp" style="flex:1"></span>
+      <label class="ftog" title="Large thumbnails"><input type="checkbox" id="lbig" aria-label="Large thumbnails"><span class="ic-slot" data-ic="maximize"></span></label>
+      <label class="ftog" title="Play rated: rated markers play their video"><input type="checkbox" id="lplay" aria-label="Play rated"><span class="ic-slot" data-ic="play"></span></label>
     </div>
     <div id="ldivEdit" class="dedit" hidden></div>
     <div id="lscene" style="margin:2px 0 4px"></div>
-    <div id="lrow" style="display:flex;align-items:center;gap:8px;margin:2px 0 8px"><span class="muted" id="lsum" style="min-width:0;font-size:13px"></span><span class="sp" style="flex:1"></span>
-      <label class="chk" style="font-size:13px"><input type="checkbox" id="lbig"> Large</label>
-      <label class="chk" style="font-size:13px"><input type="checkbox" id="lplay"> Play rated</label></div>
     <div class="grid" id="lgrid"></div>
     <div class="pager" id="lPager"></div>
   </section>
 
   <section class="view" id="v-div">
     <div id="divHome">
-      <div class="dvh"><h2>Title holders</h2><span class="muted" id="divSum"></span><button class="dcol" id="divCol" hidden aria-label="Division colors"><span class="rainbow"></span></button><button class="btn" id="divOrd" hidden>Reorder</button></div>
+      <div class="dvh"><h2>Title holders</h2><span class="muted" id="divSum"></span><button class="dcol" id="divCol" hidden aria-label="Division colors"><span class="rainbow"></span></button><button class="dord" id="divOrd" hidden aria-label="Reorder divisions" title="Reorder"></button></div>
       <div class="dgrid" id="divGrid"></div>
       <div class="dvh" id="hallH" hidden><h2>Hall of Fame</h2><span class="muted">longest reigns</span></div>
       <div id="divHall"></div>
@@ -528,29 +551,30 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
   </section>
 
   <section class="view" id="v-settings">
-    <h2 class="sgh">Viewing</h2>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px">
-      <label style="font-weight:600">Preview in marker details</label>
-      <p class="muted" style="margin:4px 0 8px">Animated image: the short webp, light. Video: Stash's marker preview video (more data), with a speaker button for sound.</p>
+    <nav class="sjump" aria-label="Settings sections"><a class="chip" href="#sg-view">Viewing</a><a class="chip" href="#sg-stash">Stash</a><a class="chip" href="#sg-search">Search</a><a class="chip" href="#sg-data">Your data</a><a class="chip" href="#sg-clu">Clustering</a><a class="chip" href="#sg-extra">Extras</a><a class="chip" href="#sg-prog">Program</a></nav>
+    <h2 class="sgh" id="sg-view">Viewing</h2>
+    <div class="set sc">
+      <div class="sth">Preview in marker details</div>
+      <p class="sdesc">Animated image is light. Video is Stash's preview video, with sound.</p>
       <div class="seg" id="pvKind"><button data-pk="webp">Animated image</button><button data-pk="video">Video</button></div>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px">
-      <label style="font-weight:600">Title on big views</label>
-      <p class="muted" style="margin:4px 0 8px">What marker details and battles show first, before the time. On this device.</p>
-      <div class="seg" id="bigTitle"><button data-bt="title">Marker title</button><button data-bt="perf">Performers</button><button data-bt="scene">Scene title</button><button data-bt="code">Studio code</button></div>
+    <div class="set sc">
+      <div class="sth">Title on big views</div>
+      <p class="sdesc">Shown first in marker details and battles (this device).</p>
+      <div class="seg" id="bigTitle"><button data-bt="title">Marker</button><button data-bt="perf">Performers</button><button data-bt="scene">Scene</button><button data-bt="code">Code</button></div>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px">
-      <label style="font-weight:600">Thumbnail videos (Play rated)</label>
-      <p class="muted" style="margin:4px 0 8px">Tiny videos of rated markers (240p, 15 s from the marker time, no sound), made one at a time in the background with ffmpeg, so a whole page can play at once in Wall's Play rated. Until one is made, Stash's preview is used.</p>
+    <div class="set sc">
+      <div class="sth">Thumbnail videos (Play rated)</div>
+      <p class="sdesc">Small 15-second clips of rated markers, made one at a time with ffmpeg, so Wall's Play rated can play a whole page.</p>
       <label class="chk" style="justify-content:flex-start"><input type="checkbox" id="mcpAuto"> Make one when a marker gets a rating</label>
       <div style="margin-top:10px;font-size:14px;font-weight:600">Play rated on this device</div>
-      <div class="seg" id="playMode" style="margin-top:4px"><button data-pm="auto">Auto</button><button data-pm="page">Whole page</button><button data-pm="screen">On screen</button></div>
+      <div class="seg" id="playMode" style="margin-top:4px"><button data-pm="auto">Auto</button><button data-pm="page">Whole page</button><button data-pm="screen">On screen <span class="rec">Recommended</span></button></div>
       <p class="muted" id="playModeNote" style="margin:4px 0 0;font-size:12px"></p>
       <div class="tools" style="margin:8px 0 0"><button class="btn" id="mcpAll">Make for all rated markers</button><span class="muted" id="mcpStat"></span></div>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px">
-      <label style="font-weight:600">External player</label>
-      <p class="muted" style="margin:4px 0 8px">Adds a button next to “Stash ↗” in the marker details.</p>
+    <div class="set sc">
+      <div class="sth">External player</div>
+      <p class="sdesc">A button next to “Stash ↗” in the marker details.</p>
       <div class="tools" style="margin-bottom:6px">
         <div class="seg" id="plMode">
           <button data-pm="one">One player</button>
@@ -558,12 +582,12 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
         </div>
         <select id="plSel" style="padding:7px 10px;border:1px solid var(--line);background:var(--card);color:var(--meta)"></select>
       </div>
-      <p class="muted" style="margin:0">Infuse (8.4.7 or later), Stashy and PotPlayer start at the marker time. The others start from the beginning (or where the player last stopped).</p>
+      <p class="muted" style="margin:0;font-size:12px">Infuse (8.4.7+), Stashy and PotPlayer start at the marker time; the others from the beginning.</p>
     </div>
-    <h2 class="sgh">Stash</h2>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="fetchBox">
-      <label style="font-weight:600">Update from Stash</label>
-      <p class="muted" style="margin:4px 0 8px">Gets new and changed markers. Only markers whose preview changed are processed again; tag edits are picked up in seconds. With the Stash plugin (below) this happens by itself.</p>
+    <h2 class="sgh" id="sg-stash">Stash</h2>
+    <div class="set sc" id="fetchBox">
+      <div class="sth">Update from Stash</div>
+      <p class="sdesc">New and changed markers; only changed previews are processed again. With the Stash plugin this happens by itself.</p>
       <div class="tools" style="margin-bottom:6px">
         <button class="btn" id="fetchRun">Update from Stash</button>
         <button class="btn" id="fetchStop" style="display:none">Stop</button>
@@ -572,39 +596,53 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       </div>
       <div class="muted" id="fetchStat"></div>
       <pre class="t" id="fetchLog" style="max-height:180px;overflow:auto;margin:6px 0 0;display:none"></pre>
-      <p class="muted" style="margin:8px 0 0"><a href="/setup" style="color:var(--ctl)">Stash connection</a>: change the Stash address or API key, or add the Stash plugin (on this PC).</p>
+      <p class="muted" style="margin:8px 0 0"><a href="/setup" style="color:var(--ctl)">Stash connection</a>: address, API key, Stash plugin.</p>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="autoBox">
-      <label style="font-weight:600">Automation (Stash plugin)</label>
-      <p class="muted" style="margin:4px 0 4px">Needs the Marker Clusters plugin in Stash (see README → Automation); without it, use Update from Stash.</p>
+    <div class="set sc" id="autoBox">
+      <div class="sth">Automation (Stash plugin)</div>
+      <p class="sdesc">Acts on Stash's notices: needs the Marker Clusters plugin in Stash (Help → Automation).</p>
       <p class="muted" style="margin:0 0 8px" id="autoHook">Loading…</p>
       <div class="autos">
-        <label class="chk"><input type="checkbox" data-auto="marker_fetch"><span><b>Fetch changed markers</b><br><span class="muted">Like Update from Stash, for the changes only. Waits about 20 s after the last change.</span></span></label>
-        <label class="chk"><input type="checkbox" data-auto="gen_previews"><span><b>Generate previews for new markers</b><br><span class="muted">Asks Stash to make the previews of just those markers (files in Stash's generated folder; no data changes), then fetches them when Stash is done.</span></span></label>
-        <label class="chk"><input type="checkbox" data-auto="scene_list"><span><b>Refresh the scene list</b><br><span class="muted">For Scenes and Sprite search prep, when scenes are added or edited.</span></span></label>
-        <label class="chk"><input type="checkbox" data-auto="sprite_vec"><span><b>Vectorize sprites of new scenes</b><br><span class="muted">Only scenes added from now on, once Stash has generated their sprites. Uses the CPU for a while.</span></span></label>
+        <label class="chk"><input type="checkbox" data-auto="marker_fetch"><span><b>Fetch changed markers</b><br><span class="muted">About 20 s after the last change.</span></span></label>
+        <label class="chk"><input type="checkbox" data-auto="gen_previews"><span><b>Generate previews for new markers</b><br><span class="muted">Asks Stash to make them, then fetches them.</span></span></label>
+        <label class="chk"><input type="checkbox" data-auto="scene_list"><span><b>Refresh the scene list</b><br><span class="muted">For Scenes and Sprite search prep.</span></span></label>
       </div>
       <div class="muted" id="autoAct" style="margin-top:6px"></div>
-      <p class="muted" style="margin:6px 0 0">Clustering never runs by itself: Re-cluster gets a dot when new markers arrive.</p>
+      <p class="muted" style="margin:6px 0 0">Clustering never runs by itself: Re-cluster gets a dot when markers change.</p>
       <details style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Recent automatic actions</summary><div id="autoLog" class="muted" style="margin-top:4px;font-size:13px"></div></details>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px">
+    <div class="set sc">
       <label class="chk" style="font-weight:600;justify-content:flex-start"><input type="checkbox" id="allowWrite"> Tag editing (writes to Stash)</label>
-      <p class="muted" style="margin:4px 0 0">Lets Marker Clusters change marker tags in Stash: Add tag and tap-to-remove in the marker details, Tag all, and saving in Missing tags. Every change is logged and can be undone below. Off by default.</p>
+      <p class="sdesc" style="margin-bottom:0">Add and remove marker tags from here (marker details, Tag all, Missing tags). Every change is logged and can be undone. Off by default.</p>
       <details id="tagLogBox" style="margin-top:8px"><summary style="cursor:pointer;font-size:14px">Recent edits (undo)</summary><div id="tagLog" style="margin-top:6px"></div></details>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px">
-      <label style="font-weight:600">Search preparation (optional, slow)</label>
-      <p class="muted" style="margin:4px 0 8px">Not needed for clusters, ratings or battles. Each runs by hand and can be stopped and continued later.</p>
+    <h2 class="sgh" id="sg-search">Search</h2>
+    <div class="set sc">
+      <div class="sth">Search preparation (optional)</div>
+      <p class="sdesc">Not needed for clusters, ratings or battles. Can be stopped and continued later.</p>
       <div style="display:grid;gap:6px;font-size:14px">
-        <div><a href="/sprites" style="color:var(--accent)">Sprite search prep ↗</a> <span class="muted">— lets Search sprites find similar moments anywhere in whole videos. Hours for a large library.</span></div>
-        <div><a href="/text" style="color:var(--accent)">Semantic search prep ↗</a> <span class="muted">— lets searches match titles and descriptions by meaning.</span></div>
+        <div><a href="/sprites" style="color:var(--accent)">Sprite search prep ↗</a> <span class="muted">— similar moments anywhere in whole videos (hours for a large library)</span></div>
+        <div><a href="/text" style="color:var(--accent)">Semantic search prep ↗</a> <span class="muted">— titles and descriptions matched by meaning</span></div>
       </div>
     </div>
-    <h2 class="sgh">Your data</h2>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="bkBox">
-      <label style="font-weight:600">Backup</label>
-      <p class="muted" style="margin:4px 0 8px"><b>Data</b> (small): ratings, battles, Custom and Auto clusters, performers, settings, tag edit log and the like, plus settings.bat with the Stash API key (keep it private). <b>Full</b> (large): also markers, vectors and thumbnails, so nothing has to be rebuilt. A Data backup is also made each time the server starts (the last 10 are kept).</p>
+    <div class="set sc" id="svBox">
+      <div class="sth">Background work</div>
+      <p class="sdesc">Sprite and semantic search runs use low priority and these CPU cores, so other work on this PC goes first (their prep pages can still run one at Full power). New scenes: their sprites, once Stash has made them.</p>
+      <div class="svrow"><span>CPU cores</span><select data-autov="sv_threads" aria-label="CPU cores"><option value="1">1</option><option value="2">2</option><option value="4">4</option><option value="-1">Half</option><option value="0">All</option></select></div>
+      <div class="svrow"><span>New scenes</span><select id="svNew" aria-label="Sprites of new scenes"><option value="off">Off</option><option value="now">Right away</option><option value="sched">In the time below</option></select><span class="muted">(Stash plugin)</span></div>
+      <div class="svrow"><span>Run by itself</span><select data-autov="sv_mode" aria-label="Run by itself"><option value="off">Off</option><option value="night">At night</option><option value="idle">When this PC is idle</option></select></div>
+      <div class="svrow" data-sv="night"><span>From</span><select data-autov="sv_from" aria-label="From"><option value="0">0:00</option><option value="1">1:00</option><option value="2">2:00</option><option value="3">3:00</option><option value="4">4:00</option><option value="5">5:00</option><option value="6">6:00</option><option value="7">7:00</option><option value="8">8:00</option><option value="9">9:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option></select><span>to</span><select data-autov="sv_to" aria-label="To"><option value="0">0:00</option><option value="1">1:00</option><option value="2">2:00</option><option value="3">3:00</option><option value="4">4:00</option><option value="5">5:00</option><option value="6">6:00</option><option value="7">7:00</option><option value="8">8:00</option><option value="9">9:00</option><option value="10">10:00</option><option value="11">11:00</option><option value="12">12:00</option><option value="13">13:00</option><option value="14">14:00</option><option value="15">15:00</option><option value="16">16:00</option><option value="17">17:00</option><option value="18">18:00</option><option value="19">19:00</option><option value="20">20:00</option><option value="21">21:00</option><option value="22">22:00</option><option value="23">23:00</option></select><span class="muted" id="svPc">(this PC's clock)</span></div>
+      <div class="svrow" data-sv="idle"><span>After</span><select data-autov="sv_idle" aria-label="Idle minutes"><option value="5">5 min</option><option value="10">10 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="60">60 min</option></select><span>without mouse or keyboard</span></div>
+      <div class="svwhat" data-sv="on">
+        <label class="chk"><input type="checkbox" data-autob="sv_sprites"><span>Sprites not vectorized yet, <select data-autov="sv_chunk" aria-label="Scenes at a time"><option value="5">5</option><option value="10">10</option><option value="20">20</option><option value="50">50</option></select> scenes at a time</span></label>
+        <label class="chk"><input type="checkbox" data-autob="sv_text"><span>Semantic search: new and changed scenes, once a day, on 1 core <span class="muted">(once it has been built)</span></span></label>
+      </div>
+      <div class="muted" id="svStat" style="margin-top:6px"></div>
+    </div>
+    <h2 class="sgh" id="sg-data">Your data</h2>
+    <div class="set sc" id="bkBox">
+      <div class="sth">Backup</div>
+      <p class="sdesc"><b>Data</b> (small): ratings, battles, clusters, performers, settings and logs, plus settings.bat with the API key (keep it private). <b>Full</b> (large): also markers, vectors and thumbnails. A Data backup is made at each server start (the last 10 are kept).</p>
       <div class="tools" style="margin-bottom:6px;align-items:center">
         <span class="muted" style="min-width:96px">Save on the PC</span>
         <button class="btn" data-bksave="0">Data</button>
@@ -628,9 +666,9 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       </details>
       <details id="bkListBox" style="margin-top:6px"><summary style="cursor:pointer;font-size:14px">Backups on the PC</summary><div id="bkList" style="margin-top:6px"></div></details>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="goneBox">
+    <div class="set sc" id="goneBox">
       <label class="chk" style="font-weight:600"><input type="checkbox" id="goneOn"> Gone: keep a record of what is deleted in Stash</label>
-      <p class="muted" style="margin:4px 0 6px">Scenes, markers and performers deleted in Stash are listed on the Gone page (☰ → Gone), with their details and your 👍 / 👎, comments and ratings, kept on this PC. While on, markers deleted in Stash are shown only there: they leave Auto, Wall, Custom and search. Off: nothing new is recorded, the page is hidden, and deleted markers are back in the lists, marked Deleted.</p>
+      <p class="sdesc">What is deleted in Stash is listed on the Gone page (☰ → Gone) with its details and your 👍 / 👎, comments and ratings, kept on this PC; deleted markers leave the other lists. Off: nothing new is recorded and deleted markers stay in the lists, marked Deleted.</p>
       <details id="goneMore"><summary style="cursor:pointer;font-size:14px">What to keep</summary>
         <label class="chk" style="margin-top:8px;align-items:flex-start"><input type="checkbox" checked disabled> <span>Details and your records <span class="muted">(always: titles, performers, tags, studio, ratings, 👍 / 👎, comments, when it went; tiny)</span></span></label>
         <label class="chk" style="margin-top:6px;align-items:flex-start"><input type="checkbox" id="goneSum"> <span>A summary of how a scene looked <span class="muted">(a few numbers from its sprite vectors, not a picture; a few KB a scene). Lets a future "what you would delete" suggestion compare looks, also for scenes without markers.</span></span></label>
@@ -639,14 +677,14 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
         <div class="tools" style="margin:8px 0 0"><button class="btn" id="goneForget">Forget all records</button></div>
       </details>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="pwBox">
-      <label style="font-weight:600">Access password</label>
+    <div class="set sc" id="pwBox">
+      <div class="sth">Access password</div>
       <p class="muted" style="margin:4px 0 8px" id="pwState">Loading…</p>
       <div class="pwf" id="pwf"></div>
       <div class="tools" style="margin:8px 0 0"><button class="btn" id="pwSet">Set password</button><button class="btn" id="pwOff">Remove password</button></div>
       <div id="devList"></div>
     </div>
-    <h2 class="sgh">Clustering</h2>
+    <h2 class="sgh" id="sg-clu">Clustering</h2>
     <details class="adv" id="advBox"><summary>Values, image model and checks <span class="muted">(advanced · take effect on Re-cluster)</span></summary>
     <div class="set" id="settings"></div>
     <div class="set" style="margin:12px 0;padding:12px 14px">
@@ -671,10 +709,10 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     </div>
     <pre class="t" id="timings"></pre>
     </details>
-    <h2 class="sgh">Other</h2>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="vzSet">
-      <label style="font-weight:600">Face recognition (Visage)</label>
-      <p class="muted" style="margin:4px 0 8px">Adds <b>Identify</b> to the performers in the marker details: frames of the marker are sent to the face recognition backend, and the scene's performers it finds are suggested. Results are saved only when you tap one, and only here (not in Stash).</p>
+    <h2 class="sgh" id="sg-extra">Extras</h2>
+    <div class="set sc" id="vzSet">
+      <div class="sth">Face recognition (Visage)</div>
+      <p class="sdesc">Adds <b>Identify</b> to the performers in the marker details: frames of the marker are sent to the face recognition backend, and the scene's performers it finds are suggested. Results are saved only when you tap one, and only here (not in Stash).</p>
       <div class="pwf">
         <select id="vzKind" style="padding:9px 10px;border:1px solid var(--line);background:var(--bg);color:var(--meta)"></select>
         <input type="url" id="vzUrl" placeholder="Address" autocomplete="off">
@@ -682,28 +720,29 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <p class="muted" id="vzNote" style="margin:6px 0 0;font-size:12px"></p>
       <div class="tools" style="margin:8px 0 0"><button class="btn" id="vzSave">Save</button><button class="btn" id="vzTest">Test connection</button><span class="muted" id="vzTestRes"></span></div>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="plBox">
-      <label style="font-weight:600">Web search</label>
-      <p class="muted" style="margin:4px 0 8px;font-size:13px">Search a site you like with one tap, as if you typed into its search box (handy for works you don't have). To add a site: search for any word on it, copy the address of the results page, and replace that word with <b class="plreq">{name}</b>. <b class="plreq">Without {name} it can't work.</b> Then the 🔍 by performer names (marker, scene and performer details) searches it for a performer, title, studio code or studio.</p>
+    <div class="set sc" id="plBox">
+      <div class="sth">Web search</div>
+      <p class="sdesc">The 🔍 by performer names searches a site you like for a performer, title, studio code or studio. To add one: search for any word there, copy the results page's address and put <b class="plreq">{name}</b> in place of that word (<b class="plreq">it needs {name}</b>).</p>
       <details id="plMore"><summary style="cursor:pointer;font-size:14px" id="plSum">Sites</summary>
         <div id="plRows" style="margin-top:8px"></div>
         <p class="muted" style="margin:2px 0 6px;font-size:12px">Encoding: UTF-8 suits nearly every site. If a search finds nothing or shows garbled text, the site is an older one: try EUC-JP or Shift_JIS for Japanese sites.</p>
         <div class="tools" style="margin:6px 0 0"><button class="btn" id="plAdd">Add a site</button><button class="btn" id="plSave">Save</button><span class="muted" id="plRes"></span></div>
       </details>
     </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px">
-      <label style="font-weight:600">Server</label>
-      <div class="tools" style="margin:6px 0 0">
-        <button class="btn" id="restartBtn">Restart server</button>
-        <span class="muted" id="restartNote">Only needed after replacing the program files.</span>
-      </div>
-    </div>
-    <div class="set" style="margin-bottom:12px;padding:12px 14px" id="updBox">
-      <label style="font-weight:600">Updates</label>
+    <h2 class="sgh" id="sg-prog">Program</h2>
+    <div class="set sc" id="updBox">
+      <div class="sth">Updates</div>
       <p class="muted" id="updTxt" style="margin:6px 0 0;overflow-wrap:anywhere"></p>
       <label class="muted" style="display:flex;gap:8px;align-items:center;margin:8px 0 0;font-weight:400"><input type="checkbox" id="updAuto"> Check by itself once a day</label>
       <div class="tools" style="margin:8px 0 0"><button class="btn" id="updCheck">Check for updates</button><button class="btn pri" id="updGo" style="position:relative" hidden>Update</button><a class="muted" id="updNotes" target="_blank" rel="noopener" hidden>What's new</a></div>
-      <p class="muted" style="margin:8px 0 0;font-size:12px">Updates come from the releases on GitHub. Your settings, cache and tools stay as they are; the old program files are kept in backups/. The Stash plugin updates in Stash: Settings → Plugins → Available Plugins → Add Source, with the address <span style="user-select:all;word-break:break-all">https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml</span>.</p>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">From the releases on GitHub; settings and cache stay, the old program files go to backups/. The Stash plugin updates in Stash: Settings → Plugins → Available Plugins → Add Source, with the address <span style="user-select:all;word-break:break-all">https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml</span>.</p>
+    </div>
+    <div class="set sc">
+      <div class="sth">Server</div>
+      <div class="tools" style="margin:6px 0 0">
+        <button class="btn" id="restartBtn">Restart server</button>
+        <span class="muted" id="restartNote">Only needed after replacing the program files by hand.</span>
+      </div>
     </div>
   </section>
 </main>
@@ -748,6 +787,8 @@ const toast=(m,u,k)=>mcToast(m,u,k);   // nav.js: undo → an Undo button; kind:
 /* ── Remember filters, sort orders and the open tab on this device (restored after a reload; a ?q= link still wins) ── */
 const MEM={k:'mc.markers', all(){ try{ return JSON.parse(localStorage.getItem(this.k)||'{}'); }catch(e){ return {}; } },
   get(n){ return this.all()[n]; }, set(n,v){ try{ const o=this.all(); o[n]=v; localStorage.setItem(this.k,JSON.stringify(o)); }catch(e){} }};
+// The Divisions tab opens on its list: an open division is kept only when coming back (browser back) to this page
+try{ if(performance.getEntriesByType('navigation')[0]?.type!=='back_forward') MEM.set('divOpen',''); }catch(e){}
 const MEM_FIELDS=['cq','exq','lq','lsort','lshow','tq'];   // restored before the first render
 const MEM_LATE=['cps','exps','lps','lset'];                // dropdowns filled later: restored once their options exist
 function memRestore(){
@@ -756,12 +797,14 @@ function memRestore(){
   if(tf){ S.tagFilter=tf; document.querySelectorAll('#tfilter button').forEach(b=>b.classList.toggle('on',b.dataset.f===tf)); }
   if(ts){ S.tagSort=ts; document.querySelectorAll('#tsort button').forEach(b=>b.classList.toggle('on',b.dataset.s===ts)); }
 }
+const PS_IDS=['cps','exps','lps','lset','lsort','lshow'];
+const psSync=()=>window.mcFsel?.();   // nav.js: the filter boxes and the header list (data-fnote)
 function memLate(el, fire){   // once per page load: put back the saved choice if it still exists
   if(el.dataset.memDone) return; el.dataset.memDone=1;
   const v=MEM.get(el.id); if(!v||el.value===v||![...el.options].some(o=>o.value===v)) return;
   el.value=v; el.classList.toggle('on',true); if(fire) setTimeout(()=>el.dispatchEvent(new Event('change')),0);
 }
-for(const ev of ['input','change']) document.addEventListener(ev,e=>{ const id=e.target.id; if(MEM_FIELDS.includes(id)||MEM_LATE.includes(id)) MEM.set(id,e.target.value); });
+for(const ev of ['input','change']) document.addEventListener(ev,e=>{ const id=e.target.id; if(PS_IDS.includes(id)) psSync(); if(MEM_FIELDS.includes(id)||MEM_LATE.includes(id)) MEM.set(id,e.target.value); });
 
 async function load(){
   if(!S._memDone){ S._memDone=1; memRestore(); fbtnSync(); }
@@ -796,7 +839,7 @@ async function load(){
   if(!S._linkDone&&(UP.get('scene')||UP.get('m'))){   // from the Scenes page: one scene's markers, or one marker's details
     S._linkDone=S._qApplied=S._viewRestored=1; history.replaceState(null,'','/');
     if(UP.get('scene')){ S.listScene=UP.get('scene'); showView('list'); }
-    else { const v=MEM.get('view'); if(v&&v!=='clusters'&&$('#v-'+v)) showView(v); }
+    else { const v=MEM.get('view'); if(v&&v!=='clusters'&&v!=='settings'&&$('#v-'+v)) showView(v); }
     if(UP.get('m')&&S.markers[UP.get('m')]) openSheet(UP.get('m'));
   }   // when coming from another page, e.g. "this performer's markers"
   if(UP.get('view')==='list'&&!S._linkDone){   // a ranking from another page: Wall filtered by a custom cluster (set) or a performer group (ps)
@@ -811,7 +854,7 @@ async function load(){
     const box=UP.get('box'); if(box) setTimeout(()=>{ const el=document.getElementById(box); if(el){ el.scrollIntoView({block:'center'}); el.querySelector('details')?.setAttribute('open',''); } },300);
   }
   if(qp!==null && !S._qApplied){ S._qApplied=true; $('#cq').value=qp; MEM.set('cq',qp); showView('clusters'); renderClusters(); history.replaceState(null,'','/'); }
-  else if(!S._viewRestored){ const v=MEM.get('view'); if(v&&v!=='clusters'&&$('#v-'+v)) showView(v); }
+  else if(!S._viewRestored){ const v=MEM.get('view'); if(v&&v!=='clusters'&&v!=='settings'&&$('#v-'+v)) showView(v); }   // Settings opens from the page menu only
   S._viewRestored=1;
 }
 /* Ignored tags: only the changes are sent (add / remove), and the server's full list comes back. So a page left
@@ -892,6 +935,7 @@ function renderPerfSets(){   // performer sets (groups saved in Performers)
     el.innerHTML=`<option value="">All performers</option>`+(S.perfSets||[]).map(x=>`<option value="${x.id}">${escapeHtml(x.name)} · ${x.count}</option>`).join('');
     if([...el.options].some(o=>o.value===cur)) el.value=cur; el.classList.toggle('on',!!el.value);
     memLate(el, true); }
+  psSync();
 }
 function renderClusters(){
   const box=$('#clusters');
@@ -1137,12 +1181,13 @@ let currentView='clusters';
 function showView(v, fresh=false){
   if(v!==currentView) viewScroll[currentView]=window.scrollY;
   const previous=currentView; currentView=v;
-  MEM.set('view',v);
+  MEM.set('view',v); document.body.dataset.view=v;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id==='v-'+v));
   if(v==='tags') renderTags();
   if(v==='div') renderDivs();
   else document.querySelectorAll('#v-div video').forEach(x=>{ x.pause(); x.removeAttribute('src'); x.load(); x.remove(); });   // champions stop off this tab
+  psSync();
   pwFields(v==='settings');
   if(v==='settings'){ loadAuth(); loadAuto(); loadMcp(); syncPlayMode(); bkPoll(); loadBk(); updLoad(); loadPl(); }
   // Only the open tab keeps its thumbnails in the page: the others are emptied and drawn again when opened
@@ -1574,6 +1619,7 @@ function renderList(keep){
   $('#lgrid').innerHTML=ids.slice(off,off+LP).map((id,j)=>{ const i=off+j; return thumb(id,'',sort==='uniq'&&uq(id)!=null?[`#${i+1}`,M[id].r!=null&&`★${M[id].r}`].filter(Boolean).join(' · '):sort==='loss'&&M[id].L?[`${M[id].L} lost`,M[id].r!=null&&`★${M[id].r}`].filter(Boolean).join(' · '):ranked&&M[id].r!=null?`#${i+1} · ★${M[id].r}`:(M[id].r!=null?`★${M[id].r}`:'')); }).join('');
   $('#lPager').innerHTML=pagerHtml(S.listPage,pages,false,'data-lpg');
   if(pages>1) $('#lsum').textContent+=` · ${off+1}–${Math.min(ids.length,off+LP)}`;
+  psSync();
   watchPlay();
 }
 
@@ -1581,7 +1627,7 @@ function renderList(keep){
    Stash's preview). Videos are decoded as they play and don't keep frames (unlike animated images).
    How many play at once depends on the phone, so each device chooses (Settings → Play rated on this device):
      page   = every rated marker on the page at once (fine on recent iPhones)
-     screen = only the ones on screen, at most about a screenful (12, or 4 with Large); others are let go of
+     screen = only the ones on screen, at most about a screenful (18, or 4 with Large); others are let go of
      auto   = page, but if this device can't keep up (videos that don't start), it switches itself to screen
    and remembers that. */
 const PLAYMODE_KEY='mc.playmode', PLAYAUTO_KEY='mc.playauto';
@@ -1611,7 +1657,7 @@ function watchPlay(){
   const obs=S.playObs=new IntersectionObserver(es=>{
     if(S.playObs!==obs||(S.sheetId&&!sidePanel())||!$('#v-list').classList.contains('on'))return;
     for(const e of es) e.isIntersecting?vis.add(e.target):vis.delete(e.target);
-    const cap=$('#lbig').checked?4:12;
+    const cap=$('#lbig').checked?4:18;
     const on=new Set([...vis].sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top||a.getBoundingClientRect().left-b.getBoundingClientRect().left).slice(0,cap));
     document.querySelectorAll('#lgrid .th[data-on]').forEach(t=>{ if(!on.has(t)) stopPlay(t); });
     on.forEach(startPlay);
@@ -1636,7 +1682,8 @@ function syncBigTitle(){ const v=bigTitle(); document.querySelectorAll('#bigTitl
 function syncPlayMode(){
   let m='auto'; try{ m=localStorage.getItem(PLAYMODE_KEY)||'auto'; }catch(e){}
   document.querySelectorAll('#playMode button').forEach(b=>b.classList.toggle('on',b.dataset.pm===m));
-  const n=$('#playModeNote'); if(n) n.textContent=m==='auto'?(playMode()==='screen'?'Auto: this device plays only the ones on screen (it couldn’t keep up with a whole page).':'Auto: a whole page plays at once; if this device can’t keep up it switches to on screen.'):'';
+  const n=$('#playModeNote'); if(n) n.textContent=(m==='auto'?(playMode()==='screen'?'Auto: this device plays only the ones on screen (it couldn’t keep up with a whole page). ':'Auto: a whole page plays at once (up to 45 videos); if this device can’t keep up it switches to on screen. '):m==='page'?'Up to 45 videos at once. ':'')
+    +'On screen is recommended: at most 18 at once (4 with Large), lighter on the phone and the PC.';
 }
 function stopPlay(t){
   delete t.dataset.on;
@@ -1769,6 +1816,35 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('[data-bks
   if(!ok){ $('#bkStat').textContent=j.error||'Restart the server after updating'; return; } bkShow(j); });
 
 /* ── Automation (notices from the Stash plugin) ── */
+function renderSv(a){   // Settings → Background work: CPU, when it runs by itself, what it does
+  const o=a.opts||{}, v=a.sv||{}, m=o.sv_mode||'off';
+  document.querySelectorAll('[data-autov]').forEach(c=>{ if(document.activeElement!==c&&o[c.dataset.autov]!=null) c.value=String(o[c.dataset.autov]); });
+  document.querySelectorAll('[data-autob]').forEach(c=>c.checked=!!o[c.dataset.autob]);
+  if(document.activeElement!==$('#svNew')) $('#svNew').value=!o.sprite_vec?'off':o.sv_new==='sched'&&m!=='off'?'sched':'now';
+  $('#svNew').querySelector('[value=sched]').disabled=m==='off';   // needs a time below
+  document.querySelectorAll('[data-sv]').forEach(r=>r.hidden=!(r.dataset.sv===m||(r.dataset.sv==='on'&&m!=='off')));
+  if(v.pc_time) $('#svPc').textContent=`(this PC's clock: now ${v.pc_time})`;
+  const left=v.left==null?'':v.left?`${v.left} scene${v.left===1?'':'s'} without sprite vectors`:'All sprites vectorized';
+  let t;
+  if(v.bg) t=v.stopping?'Pausing after the step in hand (outside its time)':`Working in the background (${v.text?'semantic search':'sprites'}) · ${v.threads||'all'} core${v.threads===1?'':'s'}, low priority`;
+  else if(v.running) t=`A ${v.text?'semantic search':'sprite'} run is going (started by hand or for new scenes)`;
+  else if(m==='night') t=[left,`runs ${o.sv_from}:00–${o.sv_to}:00 on this PC's clock${v.open?' (now)':''}`].filter(Boolean).join(' · ');
+  else if(m==='idle') t=!v.idle_ok?'This PC does not tell how long it has been idle: use At night instead'
+    :[left,`starts after ${o.sv_idle} min idle (idle now: ${Math.floor((v.idle_s||0)/60)} min)`].filter(Boolean).join(' · ');
+  else t=left;
+  if(m!=='off'&&o.sv_text) t+=v.text_built?` · semantic search built ${v.text_built.slice(5,16)}`:' · semantic search not built yet';
+  $('#svStat').textContent=t||'';
+}
+document.querySelectorAll('[data-autov]').forEach(c=>c.addEventListener('change',async()=>{
+  const v=c.dataset.autov==='sv_mode'?c.value:Number(c.value);
+  const [ok,j]=await postJSON('/api/auto/opts',{[c.dataset.autov]:v}); if(ok) renderAuto(j); }));
+document.addEventListener('click',e=>{ const a=e.target.closest('.navpop a[href="/?view=settings"]'); if(!a) return;
+  e.preventDefault(); a.closest('.navpop').hidden=true; showView('settings'); scrollTo(0,0); });   // Settings from the page menu, without a reload
+document.querySelectorAll('.sjump a').forEach(x=>x.addEventListener('click',e=>{ e.preventDefault(); document.querySelector(x.getAttribute('href'))?.scrollIntoView({behavior:'smooth'}); }));   // no # in the address
+$('#svNew').onchange=async e=>{ const v=e.target.value;
+  const [ok,j]=await postJSON('/api/auto/opts',{sprite_vec:v!=='off',...(v==='off'?{}:{sv_new:v})}); if(ok) renderAuto(j); };
+document.querySelectorAll('[data-autob]').forEach(c=>c.addEventListener('change',async()=>{
+  const [ok,j]=await postJSON('/api/auto/opts',{[c.dataset.autob]:c.checked}); if(ok) renderAuto(j); }));
 function renderAuto(a){
   S.autoState=a;
   const h=a.last_hook;
@@ -1783,6 +1859,7 @@ function renderAuto(a){
   else if(!a.queued&&!a.want_fetch) act.push('Idle: nothing is waiting for Stash, so it is not being checked');
   $('#autoAct').textContent=act.join(' · ');
   $('#autoLog').innerHTML=(a.history||[]).map(x=>`<div>${escapeHtml(x.t)} · ${escapeHtml(x.msg)}</div>`).join('')||'Nothing yet.';
+  renderSv(a);
 }
 /* ── Own preview videos ── */
 function renderMcp(j){
@@ -2032,7 +2109,8 @@ document.addEventListener('click',e=>{
   const cl=e.target.closest('[data-clear]'); if(cl){ const id=cl.dataset.clear;
     if(id==='tq'){ const i=$('#'+id); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); return; }   // Tags tab: just clear
     if(document.querySelector(`.fmenu[data-for="${id}"]`)) document.querySelectorAll('.fmenu').forEach(x=>x.remove()); else fmenu(id); return; }
-  const nv=e.target.closest('nav button'); if(nv){ showView(nv.dataset.v); return; }
+  const nv=e.target.closest('nav button'); if(nv){ if(nv.dataset.v==='div') MEM.set('divOpen','');   // the tab always opens the list
+    showView(nv.dataset.v); return; }
   const f=e.target.closest('#tfilter button'); if(f){ S.tagFilter=f.dataset.f; MEM.set('tfilter',S.tagFilter);
     document.querySelectorAll('#tfilter button').forEach(b=>b.classList.toggle('on',b===f)); renderTags(); return; }
   const so=e.target.closest('#tsort button'); if(so){ S.tagSort=so.dataset.s; MEM.set('tsort',S.tagSort);
@@ -2177,7 +2255,7 @@ function drawDivs(){
   $('#divOne').hidden=true; $('#divHome').hidden=false;
   const bouts=S.divs.reduce((a,d)=>a+d.battles,0);
   $('#divSum').textContent=S.divs.length?`${S.divs.length} division${S.divs.length>1?'s':''} · ${bouts} bouts`:'';
-  $('#divOrd').hidden=S.divs.length<2||!!S.divColor; $('#divOrd').textContent=S.divReorder?'Done':'Reorder'; $('#divOrd').classList.toggle('primary',!!S.divReorder);
+  $('#divOrd').hidden=S.divs.length<2||!!S.divColor; $('#divOrd').innerHTML=S.divReorder?'Done':ic('arrows-sort'); $('#divOrd').className=S.divReorder?'btn primary':'dord';   // the sort icon; Done while reordering
   $('#divCol').hidden=!S.divs.length||!!S.divReorder; $('#divCol').innerHTML=S.divColor?'Done':'<span class="rainbow"></span>'; $('#divCol').className=S.divColor?'btn primary':'dcol';
   if(S.divColor){   // choosing colors: one row per division, its name and the eight colors
     $('#divGrid').innerHTML=S.divs.map(d=>`<div class="dord" style="--dc:var(--dv${d.hue||0})"><span class="ddot"></span><span class="dn">${escapeHtml(d.name)}</span>
@@ -2212,7 +2290,7 @@ function drawDiv(id, all){
   const rows=(all||d.top).slice(1);
   box.style.setProperty('--dc',`var(--dv${d.hue||0})`); box.className='dtheme';
   const pills=d.battles?[`${d.defenses} defense${d.defenses===1?'':'s'}`, d.since&&`since ${dDate(d.since)}`, `${d.battles} bouts`].filter(Boolean):['No bouts yet'];
-  box.innerHTML=`<div class="dtop"><button class="btn" id="divBack" aria-label="Back to the divisions">←<span class="bkw"> Divisions</span></button><span class="sp"></span><button class="btn" id="divRen">Rename</button><button class="btn" id="divWall">Edit filter</button><button class="btn" id="divReset">Reset</button><button class="btn" id="divDel">Delete</button></div>
+  box.innerHTML=`<div class="dtop"><button class="btn" id="divBack" aria-label="Back to the divisions">←<span class="bkw"> Divisions</span></button><span class="sp"></span><button class="btn" id="divRen">Rename</button><button class="btn" id="divWall">Edit filter</button><button class="btn" id="divReset">Reset</button><button class="btn" id="divDel">${ic('delete')}Delete</button></div>
     <h2 class="dhead" style="margin:6px 0 0;font-size:24px">${escapeHtml(d.name)}</h2>
     <div class="dchips">${chips.map(c=>`<span>${escapeHtml(c)}</span>`).join('')}<small class="muted" style="align-self:center">${d.members} markers · live</small></div>
     ${d.champ?`<div class="dhero2"><span class="dmedia ${t?'tier-'+t[1]:''}" data-pv="${d.champ}" data-full="1" data-m="${d.champ}" role="button" tabindex="0" aria-label="Champion: open the marker">${dImg(d.champ)}<i class="dbadge ${t?'ink-'+t[1]:''}">${CROWN}${!d.battles?'Top seed':'Champion'+(t?' · '+t[2]:'')}</i>
@@ -2266,7 +2344,7 @@ const wallFilterOn=()=>!!($('#lq').value.trim()||$('#lset').value||$('#lps').val
 function divbSync(){ const b=$('#lDiv'); if(!b) return; const on=wallFilterOn()&&!S.listScene; b.innerHTML=DIVB; b.disabled=!on; b.classList.toggle('on',on);
   const ed=$('#ldivEdit'); ed.hidden=!S.editDiv;
   if(S.editDiv){ ed.style.setProperty('--dc',`var(--dv${S.editDiv.hue})`);
-    ed.innerHTML=`<b><span class="ddot"></span>${escapeHtml(S.editDiv.name)}</b><button class="btn primary" id="divSaveF" ${on?'':'disabled'}>Save filter</button><button class="btn" id="divCancelF" aria-label="Stop editing">×</button>`; } }
+    ed.innerHTML=`<b><span class="ddot"></span>${escapeHtml(S.editDiv.name)}</b><button class="btn primary" id="divSaveF" ${on?'':'disabled'}>${ic('save')}Save filter</button><button class="btn" id="divCancelF" aria-label="Stop editing">×</button>`; } }
 async function divSaveFilter(id, name){
   const lset=$('#lset').value, ac=lset.startsWith('a:')?(S.result?.clusters||[]).find(c=>'a:'+c.label===lset):null;
   return postJSON('/api/bookmarks/save',{...(id?{id}:{}),...(name?{name}:{}),filter:{lq:$('#lq').value.trim(),scope:fopt('lq','scope')||'all',lset,lps:$('#lps').value,lshow:$('#lshow').value},auto:ac?ac.members:null}); }
@@ -2281,7 +2359,7 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('#divSaveF')&&S.editDiv){ const ed=S.editDiv; const [ok,j]=await divSaveFilter(ed.id);
     if(!ok){ toast(j.error||'Not saved'); return; } S.editDiv=null; divbSync(); MEM.set('divOpen',ed.id); S.psMem={}; toast('Filter saved'); showView('div',true); } });
 addEventListener('pageshow',()=>{ if(currentView==='div') renderDivs(); });   // back from a division's battle: its new standings
-$('#lps').onchange=async e=>{ e.target.classList.toggle('on',!!e.target.value);
+$('#lps').onchange=async e=>{ e.target.classList.toggle('on',!!e.target.value); psSync();
   if(e.target.value){ const r=await fetch('/api/perf/sets/members?id='+e.target.value); const j=await r.json(); S.listPs=new Set(j.members||[]); }
   else S.listPs=null;
   renderList(); };
@@ -2294,11 +2372,11 @@ $('#allowWrite').addEventListener('change',async e=>{
   S.allowWrite=(await r.json()).allow_write; S.stashTags=null; toast(S.allowWrite?'Tag editing on':'Tag editing off');
   renderClusters(); renderSeeds(); syncExploreControls(); if($("#tagLogBox").open) loadTagLog();
 });
-$('#cps').onchange=async e=>{ e.target.classList.toggle('on',!!e.target.value);
+$('#cps').onchange=async e=>{ e.target.classList.toggle('on',!!e.target.value); psSync();
   if(e.target.value){ const r=await fetch('/api/perf/sets/members?id='+e.target.value); const j=await r.json(); S.perfSetMembers=new Set(j.members||[]); }
   else S.perfSetMembers=null;
   renderClusters(); };
-$('#exps').onchange=e=>{ e.target.classList.toggle('on',!!e.target.value); S.exPage=0; runExplore(); };
+$('#exps').onchange=e=>{ e.target.classList.toggle('on',!!e.target.value); psSync(); S.exPage=0; runExplore(); };
 let exqT; $('#exq').addEventListener('input',()=>{ clearTimeout(exqT); exqT=setTimeout(()=>{ S.exPage=0; runExplore(); },300); });
 $('#tq').addEventListener('input',deb(renderTags));
 document.addEventListener('change',e=>{

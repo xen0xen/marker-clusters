@@ -200,6 +200,11 @@ header{flex:none;background:var(--bg);border-bottom:1px solid var(--line);paddin
    (ranking.py): hand ratings are the starting point, the shown rating comes from the order (0-100, spread out).
    A marker has at most 10 battles per visit; the same two meet at most once in 4 hours. */
 const $=s=>document.querySelector(s);
+// Videos taken off the arena (next pair, result, empty message) let go of their file and decoder at once,
+// instead of whenever the browser cleans up (phones have only a few video decoders)
+new MutationObserver(ms=>{ for(const m of ms) for(const n of m.removedNodes){ if(n.nodeType!==1) continue;
+  (n.tagName==='VIDEO'?[n]:n.querySelectorAll('video')).forEach(v=>{ v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); }); } })
+  .observe(document.getElementById('arena'),{childList:true,subtree:true});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>{ t=Math.floor(t||0); const h=Math.floor(t/3600), m=Math.floor(t%3600/60), s=t%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0'); };
 const S={hist:[], pairs:[], log:[], skip:new Set(), rested:new Set(), n:0, res:[], r0:0};   // res: every result, top's view; r0: where this part began

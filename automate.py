@@ -16,12 +16,23 @@ every 30 s, and goes on when its jobs are done. Nothing is polled while nothing 
 """
 import json
 import os
+import sys
 import threading
 import time
 
 from marker_cluster import log, read_json, write_json
 
 DEFAULTS = {"marker_fetch": True, "gen_previews": False, "scene_list": True, "sprite_vec": False}
+# Sprite vectorizing (Settings): CPU threads (0 all, -1 half) and the background schedule: off / night (hours from-to) /
+# idle (minutes without mouse or keyboard on this PC), a few scenes at a time with a pause between
+SV = {"sv_threads": 2, "sv_mode": "off", "sv_from": 1, "sv_to": 7, "sv_idle": 10, "sv_chunk": 20,
+      "sv_sprites": True, "sv_text": True,
+      "sv_new": "now"}   # new scenes (sprite_vec on): "now" as soon as Stash made their sprites, or "sched": in the schedule's time   # what the schedule does: sprites not done yet; semantic search kept up to date
+MISSING_RETRY = 7 * 24 * 3600   # s: a scene marked "no sprite" is tried again by the schedule after this long
+TEXT_BG_THREADS = 1       # the schedule's semantic search update: one core, whatever the CPU setting (user)
+TEXT_EVERY = 20 * 3600   # s: the schedule updates semantic search at most this often (Stash has no notice for text edits)
+SV_PAUSE = int(os.environ.get("MC_SV_PAUSE", 120))   # s between two batches
+SV_CHECK = 30                                       # s between looks at the schedule
 QUIET = int(os.environ.get("MC_AUTO_QUIET", 20))         # s without new notices before acting (markers are often added in a row)
 MAX_DELAY = 120     # s: act at the latest this long after the first notice
 JOB_POLL = int(os.environ.get("MC_AUTO_POLL", 30))      # s between job-queue checks while waiting for Stash to generate
@@ -34,7 +45,11 @@ class Auto:
         self.app = app
         self.path = app.cache.root / "auto.json"
         d = read_json(self.path, {})
-        self.opts = {**DEFAULTS, **d.get("opts", {})}
+        self.opts = {**DEFAULTS, **SV, **d.get("opts", {})}
+        self.sv_next = time.time() + min(60, SV_PAUSE)   # the background schedule starts a minute after the server
+        self.sv_check = 0.0
+        self.sv_left = None               # scenes not vectorized yet (refreshed by the schedule)
+        self.sv_stopping = False
         self.pending_scenes = set(d.get("pending_scenes", []))     # new scenes waiting for sprites (until vectorized)
         self.sprite_tries = dict(d.get("sprite_tries", {}))        # scene → vectorizing runs started for it
         self.last_hook = d.get("last_hook")                         # {"t", "type", "id"}
@@ -75,6 +90,22 @@ class Auto:
             for k in DEFAULTS:
                 if k in new:
                     self.opts[k] = bool(new[k])
+            for k, v in new.items():   # sprite vectorizing: checked values only
+                if k == "sv_mode" and v in ("off", "night", "idle"):
+                    self.opts[k] = v
+                elif k in ("sv_sprites", "sv_text"):
+                    self.opts[k] = bool(v)
+                elif k == "sv_new" and v in ("now", "sched"):
+                    self.opts[k] = v
+                elif k in SV and k not in ("sv_mode", "sv_sprites", "sv_text", "sv_new"):
+                    try:
+                        v = int(v)
+                    except (TypeError, ValueError):
+                        continue
+                    ok = {"sv_threads": (-1, 64), "sv_from": (0, 23), "sv_to": (0, 23), "sv_idle": (1, 240), "sv_chunk": (1, 500)}[k]
+                    if ok[0] <= v <= ok[1]:
+                        self.opts[k] = v
+            self.sv_check = 0.0
             if not self.opts["sprite_vec"]:
                 self.pending_scenes.clear()
             self._save()
@@ -89,7 +120,18 @@ class Auto:
             waiting.append(f"{len(self.pending_scenes)} new scenes without sprites")
         e = self.ev
         queued = len(e["markers"]) + len(e["scenes"])
-        return {"opts": self.opts, "last_hook": self.last_hook, "fetch_seq": self.fetch_seq,
+        job, tj = self.app.sprite_job, self.app.text_job
+        if not job.running():
+            try:
+                self.sv_left = len(self._sv_todo())
+            except Exception:
+                pass
+        sv = {"left": self.sv_left, "running": job.running() or tj.running(), "text": tj.running(),
+              "bg": bool((job.running() and job.opts.get("bg")) or (tj.running() and tj.opts.get("bg"))),
+              "pc_time": time.strftime("%H:%M"), "text_built": self._text_last()[1],
+              "open": self._sv_open(), "idle_s": idle_seconds(), "idle_ok": idle_seconds() is not None,
+              "threads": TEXT_BG_THREADS if (tj.running() and tj.opts.get("bg")) else self.sv_threads(), "stopping": bool(self.sv_stopping and (job.running() or tj.running()))}
+        return {"opts": self.opts, "last_hook": self.last_hook, "fetch_seq": self.fetch_seq, "sv": sv,
                 "queued": queued, "act_in": max(0, int(min(e["last"] + QUIET, e["first"] + MAX_DELAY) - time.time())) if queued else None,
                 "want_fetch": self.want_fetch, "waiting": waiting,
                 "polling": bool(self.wait_since), "last_poll": self.last_poll,
@@ -148,6 +190,10 @@ class Auto:
                 if self.pending_markers and self.opts["marker_fetch"]:
                     self._start_wait()
         self.fetch_was_running = running
+
+        if now >= self.sv_check:
+            self.sv_check = now + SV_CHECK
+            self._sv_tick(now)
 
         # act on notices once they have quietened down
         e = self.ev
@@ -221,6 +267,10 @@ class Auto:
         except Exception as ex:
             self.note(f"Could not refresh the scene list: {ex}")
 
+    def _new_wait(self):
+        """New scenes wait for the background schedule's time (Settings → Background work → New scenes)"""
+        return self.opts.get("sv_new") == "sched" and self.opts.get("sv_mode", "off") != "off" and not self._sv_open()
+
     def _try_sprites(self):
         """Vectorize the waiting new scenes whose sprites exist now; keep waiting for the rest"""
         import sprites as sp
@@ -252,16 +302,16 @@ class Auto:
             data = stash.get_bytes(vtt) if vtt else None
             if data and b"-->" in data:
                 ready.append(sid)
+        if ready and self._new_wait():   # ready, but they go in the schedule's time
+            if getattr(self, "_told_wait", None) != len(ready):
+                self._told_wait = len(ready)
+                self.note(f"{len(ready)} new scene(s) ready: vectorized in the background time")
+            if len(ready) < len(self.pending_scenes):
+                self._start_wait()   # the others still wait for Stash
+            return
+        self._told_wait = None
         if ready:
-            q = sp.root(app.cache.root) / "queue_auto.json"
-            write_json(q, ready)
-            import sys
-            from marker_cluster import HERE
-            prefix = (json.loads(os.environ["MARKER_CLUSTER_SPRITE_CMD"]) if os.environ.get("MARKER_CLUSTER_SPRITE_CMD")
-                      else [sys.executable, str(HERE / "sprites.py")])
-            cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "build",
-                            "--ids-file", str(q), "--model", app.cache.model, "--pretrained", app.cache.pretrained]
-            app.sprite_job.start_cmd(app, cmd, {"count": len(ready), "force": False, "auto": True})
+            self.sprite_start(ready, {"count": len(ready), "force": False, "auto": True}, "queue_auto.json")
             for sid in ready:
                 self.sprite_tries[sid] = self.sprite_tries.get(sid, 0) + 1
             self.note(f"Vectorizing sprites of {len(ready)} new scene(s)")
@@ -315,3 +365,154 @@ class Auto:
         if need_s:
             self._refresh_scenes("Stash finished its jobs")
             self._try_sprites()
+
+    # ── sprite vectorizing: CPU use and the background schedule ──
+    def sv_threads(self):
+        """The thread cap for the image model: the setting, with -1 = half the cores and 0 = no cap"""
+        n = int(self.opts.get("sv_threads", 2))
+        if n == -1:
+            return max(1, (os.cpu_count() or 2) // 2)
+        return max(0, n)
+
+    def sprite_start(self, ids, opts, qname, extra=(), full=False):
+        """Start a sprite vectorizing run (Sprite search prep, new scenes, the background schedule): low priority, with
+        the CPU cap from Settings, and a stop file the schedule can use to end it between scenes. full: a run started by
+        hand with Full power: normal priority, no cap (as before 1.48.81)"""
+        import sprites as sp
+        from marker_cluster import HERE
+        app = self.app
+        r = sp.root(app.cache.root)
+        q = r / qname
+        write_json(q, list(ids))
+        prefix = (json.loads(os.environ["MARKER_CLUSTER_SPRITE_CMD"]) if os.environ.get("MARKER_CLUSTER_SPRITE_CMD")
+                  else [sys.executable, str(HERE / "sprites.py")])
+        th = 0 if full else self.sv_threads()
+        cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "build",
+                        "--ids-file", str(q), "--model", app.cache.model, "--pretrained", app.cache.pretrained,
+                        "--threads", str(th), "--stop-file", str(r / "stop.flag")] + list(extra)
+        self.sv_stopping = False
+        app.sprite_job.start_cmd(app, cmd, opts, threads=th, low=not full)
+
+    def _sv_open(self):
+        """Is it the background schedule's time now?"""
+        o = self.opts
+        if o.get("sv_mode") == "night":
+            h, a, b = time.localtime().tm_hour, int(o["sv_from"]), int(o["sv_to"])
+            return a <= h < b if a < b else (h >= a or h < b) if a != b else True
+        if o.get("sv_mode") == "idle":
+            s = idle_seconds()
+            return s is not None and s >= int(o["sv_idle"]) * 60
+        return False
+
+    def _sv_todo(self, retry=False):
+        """Scenes with no sprite vectors yet, newest first. retry: also scenes marked "no sprite" a week ago or more
+        (Stash may have made their sprites since), after all the others"""
+        import sprites as sp
+        app = self.app
+        scenes = read_json(sp.root(app.cache.root) / "scenes.json", {}).get("scenes", [])
+        index = read_json(sp.model_dir(app.cache.root, app.cache.model, app.cache.pretrained) / "index.json", {})
+        todo = [s["id"] for s in scenes if s.get("vtt") and s.get("sprite") and s["id"] not in index]
+        if retry:
+            old = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(time.time() - MISSING_RETRY))
+            todo += [s["id"] for s in scenes if s.get("vtt") and (index.get(s["id"]) or {}).get("missing")
+                     and (index[s["id"]].get("t") or "") <= old]
+        return todo
+
+    def text_start(self, model, opts, full=False, threads=None):
+        """Start a semantic search build (Semantic search prep or the schedule), like sprite_start"""
+        import text_embed as te
+        from marker_cluster import HERE
+        app = self.app
+        prefix = (json.loads(os.environ["MARKER_CLUSTER_TEXT_CMD"]) if os.environ.get("MARKER_CLUSTER_TEXT_CMD")
+                  else [sys.executable, str(HERE / "text_embed.py")])
+        th = 0 if full else (threads or self.sv_threads())
+        cmd = prefix + ["--stash-url", app.args.stash_url, "--cache-dir", str(app.cache.root), "build", "--model", model,
+                        "--threads", str(th), "--stop-file", str(te.text_root(app.cache.root) / "stop.flag")]
+        self.sv_stopping = False
+        app.text_job.start_cmd(app, cmd, opts, threads=th, low=not full)
+
+    def _text_last(self):
+        """(model, when) of the latest semantic search build, or (None, None) when it was never built"""
+        import text_embed as te
+        best = (None, None)
+        try:
+            for m in te.TEXT_MODELS:
+                b = read_json(te.model_dir(self.app.cache.root, m["id"]) / "meta.json", {}).get("built")
+                if b and (best[1] is None or b > best[1]):
+                    best = (m["id"], b)
+        except Exception:
+            pass
+        return best
+
+    def _sv_tick(self, now):
+        import sprites as sp
+        import text_embed as te
+        app, job, tj = self.app, self.app.sprite_job, self.app.text_job
+        for j, flag in ((job, sp.root(app.cache.root) / "stop.flag"), (tj, te.text_root(app.cache.root) / "stop.flag")):
+            if j.running():
+                if j.opts.get("bg") and not self._sv_open() and not self.sv_stopping:   # its time is over: stop between steps
+                    try:
+                        flag.write_text("stop", encoding="utf-8")
+                        self.sv_stopping = True
+                        self.note("Background work: pausing (outside its time)")
+                    except OSError:
+                        pass
+                self.sv_next = max(self.sv_next, now + SV_PAUSE)   # a pause after any run before the next one
+                return
+        self.sv_stopping = False
+        try:
+            todo = self._sv_todo(retry=True)
+            self.sv_left = len(self._sv_todo())
+        except Exception:
+            todo = []
+        o = self.opts
+        if o.get("sv_mode", "off") == "off" or now < self.sv_next or app.fetch.running() or not self._sv_open():
+            return
+        # new scenes that waited for this time (Background work → New scenes: in the scheduled time)
+        if self.pending_scenes and o.get("sprite_vec"):
+            self._try_sprites()
+            if app.sprite_job.running():
+                self.sv_next = now + SV_PAUSE
+                return
+        # semantic search (short): new and changed scene texts, once a day, only where it was built before
+        model, built = self._text_last()
+        if o.get("sv_text") and model:
+            try:
+                age = now - time.mktime(time.strptime(built, "%Y-%m-%d %H:%M:%S"))
+            except (TypeError, ValueError):
+                age = TEXT_EVERY
+            if age >= TEXT_EVERY:
+                self.text_start(model, {"model": model, "bg": True}, threads=TEXT_BG_THREADS)
+                self.note(f"Background work: updating semantic search ({model})")
+                self.sv_next = now + SV_PAUSE
+                return
+        if o.get("sv_sprites") and todo:
+            part = todo[:int(o.get("sv_chunk", 20))]
+            self.sprite_start(part, {"count": len(part), "force": False, "bg": True}, "queue_bg.json")
+            self.note(f"Background work: vectorizing sprites of {len(part)} scene(s) ({self.sv_left} not done yet)")
+            self.sv_next = now + SV_PAUSE
+
+
+# ── idle time of this PC (the background schedule's "when idle") ──
+def idle_seconds():
+    """Seconds since the last mouse or keyboard input on this PC; None where that cannot be read"""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class LII(ctypes.Structure):
+                _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+            li = LII()
+            li.cbSize = ctypes.sizeof(LII)
+            if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(li)):
+                return None
+            return ((ctypes.windll.kernel32.GetTickCount() - li.dwTime) & 0xFFFFFFFF) / 1000.0
+        if sys.platform == "darwin":
+            import re
+            import subprocess
+            out = subprocess.run(["ioreg", "-c", "IOHIDSystem", "-d", "4"], capture_output=True, text=True, timeout=5).stdout
+            m = re.search(r'"HIDIdleTime" = (\d+)', out)
+            return int(m.group(1)) / 1e9 if m else None
+    except Exception:
+        return None
+    return None

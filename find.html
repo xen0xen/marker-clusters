@@ -89,10 +89,10 @@ main{padding:12px var(--pad-x) 60px;max-width:1100px;margin:0 auto}
   <div class="tools">
     <span class="qwrap"><input id="fq" type="text" enterkeyhint="search" placeholder="Filter: performer, title, studio, file" autocomplete="off"
       style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);background:var(--card);color:var(--meta)"><button class="qx" id="fqx" aria-label="Clear filter" title="Clear">×</button></span>
-    <select id="fps" aria-label="Performer group" style="max-width:36%;min-width:0;padding:8px;border:1px solid var(--line);background:var(--card);color:var(--meta)"></select>
+    <select id="fps" data-fsel="users" aria-label="Performer group"></select>
   </div>
   <button id="resetExamples" class="chip off" style="margin:8px 0;text-decoration:none;color:var(--meta)">Remove added examples</button>
-  <div class="muted" id="info" style="margin-bottom:10px"></div>
+  <div class="muted" style="margin-bottom:10px"><span id="info"></span><span data-fnote></span></div>
   <div class="grid" id="grid"></div>
   <div class="pager" id="pager"></div>
   <div id="refineBar" hidden><span id="refineCount" class="muted"></span><button id="refineClear">Clear picks</button><button id="refineGo">Refine search</button></div>

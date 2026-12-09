@@ -328,7 +328,15 @@ def cmd_build(args):
         return None
 
     same_err, last_err = 0, None   # the same error scene after scene also stops the run
+    stop = Path(args.stop_file) if getattr(args, "stop_file", None) else None
+    if stop and stop.exists():
+        stop.unlink()
     for n, sid in enumerate(ids, 1):
+        if stop and stop.exists():   # the background schedule asks to stop (its time is over): between scenes
+            stop.unlink()
+            log(f"Paused after {n - 1} of {len(ids)} scenes (the background schedule's time is over)")
+            ids = ids[:n - 1]   # the summary below counts what was done
+            break
         s = scenes.get(sid)
         if not s:
             continue
@@ -357,6 +365,9 @@ def cmd_build(args):
                     t = time.time()
                     if embedder is None:
                         try:
+                            if getattr(args, "threads", 0):   # Settings → Sprite vectorizing → CPU cores
+                                import torch
+                                torch.set_num_threads(int(args.threads))
                             embedder = mc.Embedder(args.model, args.pretrained, args.device)
                         except Exception as e:   # no scene can be done without it
                             raise Fatal(f"the image model could not be loaded: {e}")
@@ -707,6 +718,8 @@ def main():
     b.add_argument("--pretrained", default=mc.DEFAULT_MODEL[1])
     b.add_argument("--device", default="auto")
     b.add_argument("--batch", type=int, default=64)
+    b.add_argument("--threads", type=int, default=0, help="CPU threads for the image model (0: as many as it likes)")
+    b.add_argument("--stop-file", default="", help="stop between scenes when this file appears")
     b.add_argument("--force", action="store_true", help="re-process even if done and unchanged")
     b.add_argument("--generated", default=os.environ.get("STASH_GENERATED", ""),
                    help="Stash's generated folder if Stash does not report one this PC can read (Docker), or off")

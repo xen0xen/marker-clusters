@@ -175,7 +175,7 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
       <div class="tools">
         <input type="text" id="pName" placeholder="Name" autocomplete="off" style="flex:1">
         <button class="btn" id="pSave">Save</button>
-        <button class="btn" id="pDel">Delete</button>
+        <button class="btn" id="pDel"><span class="ic-slot" data-ic="delete"></span>Delete</button>
       </div>
       <div class="muted" id="pInfo" style="margin:-2px 0 6px"></div>
       <div class="mrow" id="pMem"></div>
@@ -234,7 +234,7 @@ function renderWeights(){
      <div class="muted" style="margin:-2px 0 4px 80px;font-size:12px">${both?'Markers (scenes you picked) ↔ Sprites (whole scenes). Performers with only one use that one.':
        S.lookParts.length?`Look uses ${S.lookParts[0]} only for now.`:'No image data yet.'}</div>`)+
     `<div class="tools" style="margin:6px 0 0"><span class="muted" style="flex:1">Mix averages only the views both performers have data for. 0 turns a view off.</span>
-      <button class="btn" id="wReset">Reset</button></div>`;
+      <button class="ficon" id="wReset" aria-label="Reset weights" title="Reset weights">${ic('reset')}</button></div>`;
 }
 let wt;
 /* Each run gets a number: an answer that comes back after a newer run started is dropped */
@@ -320,7 +320,7 @@ async function openPerf(id, push=true){
   // to the performer opened before (similar performers open one after another)
   sh.innerHTML=`<div class="sheettop">${S.stack.length>1?`<button class="ibtn" id="pback" title="The performer opened before">${ib(back,'Back')}</button>`:''}
       <a class="ibtn" href="${S.stash}/performers/${id}" target="_blank" rel="noopener" title="Open in Stash">${ib(ic('external-link'),'Stash')}</a>
-      ${p.markers?`<a class="ibtn" href="/?q=${encodeURIComponent(p.name)}" title="This performer's markers in Auto clusters">${ib(ic('layout-grid'),`Markers ${p.markers}`)}</a>`:''}
+      ${p.markers?`<a class="ibtn" href="/?q=${encodeURIComponent(p.name)}" title="This performer's markers in Auto clusters">${ib(ic('marker'),`Markers ${p.markers}`)}</a>`:''}
       ${p.lib_scenes?`<a class="ibtn" href="/scenes?q=${encodeURIComponent(p.name)}" title="This performer's scenes">${ib(ic('scenes'),`Scenes ${p.lib_scenes}`)}</a>`:''}
       ${p.markers>1?`<a class="ibtn" href="/battle?pf=${encodeURIComponent(id)}" title="Winner stays on between this performer's markers (rated or not); the winner goes on to the rating battle">${ib(ic('swords'),'Battle')}</a>`:''}
       <span class="sp"></span><button class="xbtn" id="close" aria-label="Close" title="Close">×</button></div>
@@ -583,7 +583,7 @@ for(const ev of ['input','change']) document.addEventListener(ev,e=>{ const go=e
     S.weights.look_sprites=Number(e.target.value); e.target.nextElementSibling.textContent=lookLabel(S.weights.look_sprites); if(go) saveWeights(); return; }
   const v=e.target.dataset&&e.target.dataset.w; if(!v) return;
   S.weights[v]=Number(e.target.value); e.target.nextElementSibling.textContent=S.weights[v].toFixed(2); if(go) saveWeights(); });
-document.addEventListener('click',e=>{ if(e.target.id==='wReset'){ S.weights={...S.defaults}; renderWeights(); saveWeights(); } });
+document.addEventListener('click',e=>{ if(e.target.closest('#wReset')){ S.weights={...S.defaults}; renderWeights(); saveWeights(); } });
 document.addEventListener('change',e=>{ if(e.target.id==='uo'){ S.unratedOnly=e.target.checked; openPerf(S.stack[S.stack.length-1], false); } });
 let qt; $('#q').addEventListener('input',()=>{ clearTimeout(qt); qt=setTimeout(renderList,150); });
 $('#sort').onchange=()=>{ S.shuffled=0; renderList(); }; $('#minr').onchange=runDiscover; $('#grun').onclick=runGroups; $('#gsort').onchange=()=>{ S.gPage=0; renderGroups(); };
