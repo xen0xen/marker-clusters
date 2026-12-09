@@ -1795,7 +1795,13 @@ $('#mcpAuto').onchange=e=>loadMcp({auto:e.target.checked});
 $('#mcpAll').onclick=()=>loadMcp({all:true});
 async function loadAuto(){
   try{ const r=await fetch('/api/auto'); if(!r.ok) return; const a=await r.json();
-    if(S.autoSeq!=null && a.fetch_seq!==S.autoSeq && !S.fetchPolling){ await load(); markDirty(); toast('New markers fetched. Tap Re-cluster to sort them in'); }
+    if(S.autoSeq!=null && a.fetch_seq!==S.autoSeq && !S.fetchPolling){   // a fetch ran (the Stash plugin saw a marker change)
+      const key=m=>`${m.s}|${m.t}|${[...(m.g||[])].sort()}|${[...(m.sg||[])].sort()}`, was=new Map(Object.entries(S.markers||{}).map(([k,m])=>[k,key(m)]));
+      await load();
+      // only what clustering uses counts: new or removed markers, a moved time, marker or scene tags (never ratings)
+      const now=S.markers||{}, added=Object.keys(now).filter(k=>!was.has(k)).length, gone=[...was.keys()].filter(k=>!now[k]).length,
+            moved=Object.keys(now).filter(k=>was.has(k)&&was.get(k)!==key(now[k])).length;
+      if(added||gone||moved){ markDirty(); toast(added?`${added} new marker${added>1?'s':''} fetched. Tap Re-cluster to sort them in`:'Markers changed in Stash. Tap Re-cluster to sort them again'); } }
     S.autoSeq=a.fetch_seq; renderAuto(a);
   }catch(e){}
 }
