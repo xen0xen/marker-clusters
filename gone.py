@@ -23,7 +23,8 @@ from pathlib import Path
 import numpy as np
 
 DEFAULT = {"on": False, "keep_summary": True, "keep_thumb": False}
-REASONS = ("dislike", "duplicate", "space", "broken")
+REASONS = ("dislike", "quality", "duplicate", "space", "broken")   # quality = Quality (the video itself): low quality, burned-in text, ...
+OLD_REASONS = {"subs": "quality"}   # 1.48.102-test had Burned-in subtitles on its own
 
 
 def root(cache_dir) -> Path:
@@ -245,7 +246,8 @@ def state(app):
             x["mc"] = {k: w.get(k) for k in ("v", "c") if w.get(k)}
         items.append(x)
     for x in items:
-        x["reason"] = j["reasons"].get(x["key"])
+        r = j["reasons"].get(x["key"])
+        x["reason"] = OLD_REASONS.get(r, r)
         x["notes"] = j["notes"].get(x["key"], [])
         for f in ("performers", "tags"):
             x[f] = _names(x.get(f))

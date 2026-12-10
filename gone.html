@@ -19,13 +19,20 @@ header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 9
 .bar{display:flex;align-items:center;gap:12px}
 .bar h1{font-size:16px;margin:0;flex:1}
 .bar a{color:var(--accent);text-decoration:none;font-size:14px}
-.filters{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+.filters{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+/* the same head as Scenes and Wall: the text filter, then the boxes (sort, kind, reason), then what is chosen */
+.ctl{display:flex;gap:8px;align-items:center}
+.fnline{font-size:13px;color:var(--sub);margin-top:6px}
+/* the reason: one small menu per item (it was a row of four chips on every item) */
+.why{position:relative;display:inline-flex;align-items:center;gap:4px;height:28px;border:1px solid var(--line);border-radius:999px;color:var(--sub);font-size:12.5px;padding:0 10px}
+.why.on{border-color:var(--accent);color:var(--head);background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.why select{position:absolute;inset:0;opacity:0;font-size:16px;width:100%;cursor:pointer}
 .segc{display:flex;background:var(--raised);padding:3px;gap:2px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .segc::-webkit-scrollbar{display:none}
 .segc button{flex:none}
 .segc button{border:0;background:none;padding:0 10px;color:var(--sub);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .segc button .n{font-variant-numeric:tabular-nums;color:var(--dim);font-size:12px}
-.q{flex:1;min-width:140px;border:1px solid var(--line);background:var(--card);color:var(--meta);font:inherit;padding:0 10px}
+.q{width:100%;min-height:var(--h-ctl);border:1px solid var(--line);background:var(--card);color:var(--meta);font:inherit;padding:0 10px}
 main{padding:4px var(--pad-x) 60px;max-width:760px;margin:0 auto}
 .it{padding:14px 0;border-bottom:1px solid var(--line)}
 .top{display:flex;gap:12px;align-items:flex-start}
@@ -66,9 +73,16 @@ main{padding:4px var(--pad-x) 60px;max-width:760px;margin:0 auto}
 <header>
   <div class="bar"><a href="/" id="back">← Back</a><h1>Gone</h1><span data-navmenu></span></div>
   <div class="filters">
-    <div class="segc" id="kind"></div>
     <input class="q" id="q" type="search" placeholder="Filter: title, performer, tag, studio, note" autocomplete="off">
+    <div class="ctl">
+      <select id="sort" data-fsel="arrows-sort" data-fsel-sort aria-label="Sort">
+        <option value="">Gone: newest</option><option value="old">Gone: oldest</option><option value="r">Rating: high first</option></select>
+      <select id="kind" data-fsel="list-details" aria-label="Kind"></select>
+      <select id="why" data-fsel="list-check" aria-label="Reason">
+        <option value="">All reasons</option><option value="dislike">Not my taste</option><option value="quality">Quality</option><option value="duplicate">Duplicate</option><option value="space">Space</option><option value="broken">Broken</option><option value="none">No reason yet</option><option value="note">With a note</option></select>
+    </div>
   </div>
+  <div class="fnline"><span id="sum"></span><span data-fnote></span></div>
 </header>
 <main id="list"></main>
 <script>
@@ -78,9 +92,11 @@ main{padding:4px var(--pad-x) 60px;max-width:760px;margin:0 auto}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KINDS=[['','All'],['s','Scenes'],['m','Markers'],['p','Performers']];
-const RS={dislike:'Not my taste',duplicate:'Duplicate',space:'Space',broken:'Broken'};
-const S={items:[],kind:'',q:'',pg:0,opts:{}};
-try{ S.kind=sessionStorage.getItem('mc.gone.kind')||''; }catch(e){}
+const RS={dislike:'Not my taste',quality:'Quality',duplicate:'Duplicate',space:'Space',broken:'Broken'};
+const S={items:[],kind:'',q:'',why:'',o:'',pg:0,opts:{}};
+try{ const g=JSON.parse(sessionStorage.getItem('mc.gone.f')||'{}'); S.kind=g.kind||''; S.why=g.why||''; S.o=g.o||''; }catch(e){}
+const saveF=()=>{ try{ sessionStorage.setItem('mc.gone.f',JSON.stringify({kind:S.kind,why:S.why,o:S.o})); }catch(e){} };
+const okWhy=x=>!S.why||(S.why==='none'?!x.reason:S.why==='note'?(x.notes||[]).length>0:x.reason===S.why);
 $('#back').addEventListener('click',e=>{ if(history.length>1&&document.referrer.startsWith(location.origin)){ e.preventDefault(); history.back(); } });
 async function load(){
   const j=await (await fetch('/api/gone')).json(); S.items=j.items||[]; S.opts=j.opts||{}; render(); }
@@ -88,9 +104,13 @@ function fmtT(s){ s=Math.floor(+s||0); const h=Math.floor(s/3600),m=Math.floor(s
 function hay(x){ return [x.title,x.scene,x.file,x.studio,x.code,...(x.performers||[]),...(x.tags||[]),...(x.notes||[]).map(n=>n.text)].join(' ').toLowerCase(); }
 function render(){
   const cnt={'':S.items.length}; for(const x of S.items) cnt[x.k]=(cnt[x.k]||0)+1;
-  $('#kind').innerHTML=KINDS.map(([k,n])=>`<button data-k="${k}" class="${S.kind===k?'on':''}">${n} <span class="n">${cnt[k]||0}</span></button>`).join('');
+  const kh=KINDS.map(([k,n])=>`<option value="${k}">${k?n:'All kinds'} (${cnt[k]||0})</option>`).join('');
+  if($('#kind').innerHTML!==kh) $('#kind').innerHTML=kh; $('#kind').value=S.kind; $('#why').value=S.why; $('#sort').value=S.o;
   const words=S.q.toLowerCase().split(/\s+/).filter(Boolean);
-  const list=S.items.filter(x=>(!S.kind||x.k===S.kind)&&words.every(w=>hay(x).includes(w)));
+  const list=S.items.filter(x=>(!S.kind||x.k===S.kind)&&okWhy(x)&&words.every(w=>hay(x).includes(w)));
+  const rt=x=>x.rating==null||x.rating===''?-1:+x.rating;
+  if(S.o==='old') list.sort((a,b)=>String(a.gone||'').localeCompare(String(b.gone||''))); else if(S.o==='r') list.sort((a,b)=>rt(b)-rt(a));
+  $('#sum').textContent=`${list.length} of ${S.items.length}`; window.mcFsel?.();
   if(!S.opts.on){ $('#list').innerHTML=`<p class="empty">Gone is off: deleted scenes and performers are not being recorded.<br>Turn it on in <a href="/?view=settings&box=goneBox">Settings → Gone</a>.</p>`+(list.length?'':''); if(!list.length) return; }
   else if(!list.length){ $('#list').innerHTML=`<p class="empty">${S.items.length?'Nothing matches.':'Nothing deleted in Stash yet.<br>Scenes and performers are noted when their lists are updated (Sprite search prep → Update, the Performers page, or by themselves with the Stash plugin).'}</p>`; return; }
   const PG=40, pages=Math.max(1,Math.ceil(list.length/PG)); S.pg=Math.min(S.pg,pages-1);
@@ -114,18 +134,14 @@ function render(){
       ${sub.filter(Boolean).length?`<div class="sub">${esc(sub.filter(Boolean).join(' · '))}</div>`:''}${tags?`<div class="sub">${esc(tags)}</div>`:''}
       <div class="st">${st}</div></div></div>${cm?`<div class="cm">${esc(cm)}<div class="w">from Feedback</div></div>`:''}
       ${notes?`<div class="notes">${notes}</div>`:''}${S.noting===x.key?`<div class="nf"><textarea id="noteText" placeholder="A note about this one (kept here only, not on Feedback)"></textarea><button data-savenote>Save</button></div>`:''}
-      <div class="act"><span class="lbl">Why:</span>${Object.entries(RS).map(([k,n])=>`<button class="rs${x.reason===k?' on':''}" data-r="${k}">${n}</button>`).join('')}
+      <div class="act"><label class="why${x.reason?' on':''}">Why: ${esc(RS[x.reason]||'—')} ▾<select data-why aria-label="Why it was deleted"><option value="">No reason</option>${Object.entries(RS).map(([k,n])=>`<option value="${k}"${x.reason===k?' selected':''}>${n}</option>`).join('')}</select></label>
       <button class="nb" data-note>${wlSvg('cm')}Note</button>
       ${x.k!=='m'?`<button class="fg" data-forget title="Drop this record">Forget</button>`:''}</div></article>`; }).join('')
     +(pages>1?`<div class="pager"><button data-pg="-1" ${S.pg?'':'disabled'}>‹ Prev</button><span class="muted">${S.pg+1} / ${pages}</span><button data-pg="1" ${S.pg<pages-1?'':'disabled'}>Next ›</button></div>`:'');
 }
 document.addEventListener('click',async e=>{
-  const k=e.target.closest('#kind button'); if(k){ S.kind=k.dataset.k; S.pg=0; try{ sessionStorage.setItem('mc.gone.kind',S.kind); }catch(_){} render(); return; }
   const p=e.target.closest('[data-pg]'); if(p){ S.pg+=+p.dataset.pg; render(); scrollTo(0,0); return; }
   const it=e.target.closest('.it'); if(!it) return; const key=it.dataset.key, x=S.items.find(y=>y.key===key);
-  const r=e.target.closest('[data-r]');
-  if(r){ const reason=x.reason===r.dataset.r?null:r.dataset.r; x.reason=reason; render();
-    fetch('/api/gone/reason',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,reason})}).catch(()=>{}); return; }
   if(e.target.closest('[data-note]')){ S.noting=S.noting===key?null:key; render(); setTimeout(()=>$('#noteText')?.focus(),0); return; }
   if(e.target.closest('[data-savenote]')){ const text=($('#noteText')?.value||'').trim(); if(!text) return;
     const j=await (await fetch('/api/gone/note',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,text})})).json();
@@ -138,6 +154,10 @@ document.addEventListener('click',async e=>{
     S.items=S.items.filter(y=>y.key!==key); render(); }
 });
 $('#q').addEventListener('input',e=>{ S.q=e.target.value; S.pg=0; render(); });
+[['#kind','kind'],['#why','why'],['#sort','o']].forEach(([s,k])=>$(s).addEventListener('change',e=>{ S[k]=e.target.value; S.pg=0; saveF(); render(); }));
+document.addEventListener('change',e=>{ const w=e.target.closest('[data-why]'); if(!w) return;   // an item's reason
+  const key=w.closest('.it').dataset.key, x=S.items.find(y=>y.key===key), reason=w.value||null; x.reason=reason; render();
+  fetch('/api/gone/reason',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,reason})}).catch(()=>{}); });
 load();
 </script>
 </body>

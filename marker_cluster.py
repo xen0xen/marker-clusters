@@ -1827,6 +1827,8 @@ class App:
             return (0, -x.get("last", 0)) if i is None else (1, i)
         for it in sorted(wl["items"], key=okey):
             e = dict(it)
+            if f'{it["k"]}:{it["id"]}' in pos:
+                e["pl"] = 1   # placed by hand (in My order); the rest are new, shown above it
             if it["k"] == "m":
                 m = by_id.get(it["id"])
                 if m:

@@ -19,8 +19,11 @@ header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 9
 .bar{display:flex;align-items:center;gap:12px}
 .bar h1{font-size:16px;margin:0;flex:1}
 .bar a{color:var(--accent);text-decoration:none;font-size:14px}
-.filters{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.q{flex:1;min-width:140px;border:1px solid var(--line);background:var(--card);color:var(--meta);font:inherit;padding:0 10px}
+.filters{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+/* the same head as Scenes and Wall: the text filter, then the boxes (sort, kind, reaction), then what is chosen */
+.ctl{display:flex;gap:8px;align-items:center}
+.fnline{font-size:13px;color:var(--sub);margin-top:6px}
+.q{width:100%;min-height:var(--h-ctl);border:1px solid var(--line);background:var(--card);color:var(--meta);font:inherit;padding:0 10px}
 /* SegmentedControl (Mantine): one raised track, the chosen one on a darker pill */
 .segc{display:flex;background:var(--raised);padding:3px;gap:2px}
 .segc button{border:0;background:none;padding:0 10px;color:var(--sub);display:inline-flex;align-items:center;gap:5px;cursor:pointer}
@@ -64,21 +67,45 @@ main{padding:4px var(--pad-x) 60px;max-width:760px;margin:0 auto}
 /* drag and drop: the grip moves an item; the list keeps that order */
 .grip{flex:none;width:32px;height:40px;margin:-4px -8px 0 0;border:0;background:none;color:var(--dim);display:grid;place-items:center;cursor:grab;touch-action:none;padding:0}
 .grip svg{width:18px;height:18px}
-.it.drag{position:relative;z-index:5;background:var(--card);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.45);opacity:.95}
+/* pressed: the grip lights at once; lifted (moved past the tap threshold): the card rises under the finger, framed in
+   the accent, and the others slide out of its way */
 .it.drag .grip{color:var(--accent);cursor:grabbing}
+.it.drag{border-radius:12px;background:color-mix(in srgb,var(--accent) 7%,transparent);transition:background .12s}
+.it.lift{position:relative;z-index:5;background:var(--raised);box-shadow:0 18px 40px rgba(0,0,0,.6),0 0 0 2px var(--accent);will-change:transform}
+.it.settle{transition:transform .16s ease-out,box-shadow .16s}
+.it.shift{transition:transform .18s ease}
 body.dragging{user-select:none;-webkit-user-select:none}
-.reset{height:30px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ctl);font-size:13px;padding:0 12px;cursor:pointer}
+body.sorted .grip{display:none}
+/* My order: new items (not placed by hand yet) under "New", above the ones placed by hand */
+.sec{display:flex;align-items:baseline;gap:8px;padding:14px 0 2px;color:var(--sub);font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+.sec .n{font-variant-numeric:tabular-nums;color:var(--dim);font-weight:400}
+.sec .h{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:400;color:var(--dim)}
+/* "Use as my order": in a view sort, makes that order My order (with Undo) */
+.useo{height:var(--h-ctl);border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ctl);font-size:13px;padding:0 12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+.useo svg{width:16px;height:16px}
+/* the grip's menu (a tap on the grip): Move to top / bottom of My order */
+.gm{position:fixed;z-index:60;min-width:180px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.gm button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;color:var(--ctl);font:inherit;font-size:15px;cursor:pointer;white-space:nowrap}
+.gm button svg{width:19px;height:19px;flex:none}
+.gm button:active,.gm button:hover{background:var(--card)}
 </style>
 </head>
 <body>
 <header>
   <div class="bar"><a href="/" id="back">← Back</a><h1>Feedback</h1><span data-navmenu></span></div>
   <div class="filters">
-    <div class="segc" id="f" role="tablist"></div>
-    <div class="segc" id="kind"><button data-k="" class="on">All</button><button data-k="m">Markers</button><button data-k="s">Scenes</button><button data-k="p">Performers</button></div>
     <input class="q" id="q" type="search" placeholder="Filter: title, scene, performer, comment" autocomplete="off">
-    <button class="reset" id="reset" style="display:none" title="Forget the order set by dragging">Latest first</button>
+    <div class="ctl">
+      <select id="sort" data-fsel="arrows-sort" data-fsel-sort aria-label="Sort">
+        <option value="">My order</option><option value="new">Latest activity</option><option value="old">Oldest first</option><option value="r">Rating: high first</option></select>
+      <select id="kind" data-fsel="list-details" aria-label="Kind">
+        <option value="">All kinds</option><option value="m">Markers</option><option value="s">Scenes</option><option value="p">Performers</option></select>
+      <select id="f" data-fsel="feedback" aria-label="Liked, disliked or comments"></select>
+      <span style="flex:1"></span>
+      <button class="useo" id="useo" style="display:none" title="Make this order My order (Undo right after)"><span class="ic-slot" data-ic="list-check"></span>Use as my order</button>
+    </div>
   </div>
+  <div class="fnline"><span id="sum"></span><span data-fnote></span></div>
 </header>
 <main>
   <div id="list"><div class="empty">…</div></div>
@@ -86,8 +113,10 @@ body.dragging{user-select:none;-webkit-user-select:none}
 </main>
 <div class="toast" id="toast"></div>
 <script>
-/* Feedback: 👍 Liked, 👎 Disliked and comments on markers, scenes and performers, latest activity first, or in the order set by
-   dragging (kept on the server; new items above the ones placed by hand).
+/* Feedback: 👍 Liked, 👎 Disliked and comments on markers, scenes and performers. My order (the default) is the order set
+   by hand, kept on the server: new items come first under "New", then the placed ones. The other sorts only change the
+   view, never My order; "Use as my order" replaces it (with Undo). Drag the grip, or tap it for Move to top / bottom. */
+/*
    Each item: its picture (green or red frame for the thumb), what it is, when it got its thumb, and its comments
    (the latest two; "Show all" for the rest). The picture and the title open the marker or scene details;
    "Comment" opens the comment sheet (watch.js), where comments are added or removed. */
@@ -96,8 +125,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=s=>{ s=Math.floor(s||0); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); };
 const toast=(m,u,k)=>mcToast(m,u,k);   // nav.js
 const K='mc.feedback', st=(()=>{ try{ return JSON.parse(localStorage.getItem(K)||'{}'); }catch(e){ return {}; } })();
-const S={f:st.f||'all', k:st.k||'', pg:0, items:[], tv:0, now:0, open:new Set()};
-const save=()=>{ try{ localStorage.setItem(K,JSON.stringify({f:S.f,k:S.k})); }catch(e){} };
+const S={f:st.f||'all', k:st.k||'', o:st.o||'', pg:0, items:[], tv:0, now:0, open:new Set()};
+const save=()=>{ try{ localStorage.setItem(K,JSON.stringify({f:S.f,k:S.k,o:S.o})); }catch(e){} };
 const FILTERS=[['all','All',''],['up','Liked','up'],['down','Disliked','down'],['talk','Comments only','cm']];
 const keep=(x,f)=>f==='all'||(f==='talk'?!x.v:x.v===f);
 // the filter box: every word must be in what the item is (title, scene, performers, …) or in its comments
@@ -105,18 +134,42 @@ const nrm=s=>String(s||'').normalize('NFKC').toLowerCase();
 const hay=x=>x._h??=nrm([x.t,x.st,x.dis,...(x.pf||[]),...(x.comments||[]).map(c=>c.text)].join(' '));
 const words=()=>nrm(($('#q')?.value||'').trim()).split(/\s+/).filter(Boolean);
 const match=x=>{ const w=words(); return !w.length||w.every(t=>hay(x).includes(t)); };
-async function load(){ const j=await (await fetch('/api/watch')).json(); S.items=j.items||[]; S.tv=j.tv; S.now=j.now; S.ordered=!!j.ordered; render(); }
+async function load(){ const j=await (await fetch('/api/watch')).json(); S.items=j.items||[]; S.tv=j.tv; S.now=j.now; render(); }
+const kOf=x=>x.k+':'+x.id;
+const tt=x=>Math.max(x.last||0,x.vt||x.added||0,...(x.comments||[]).map(c=>c.t||0));   // last activity
+const rv=x=>x.r??-1;
+function sorted(list){   // the view's order; My order = the server's order (new first, then placed)
+  const a=[...list];
+  if(S.o==='new') a.sort((p,q)=>tt(q)-tt(p)); else if(S.o==='old') a.sort((p,q)=>tt(p)-tt(q)); else if(S.o==='r') a.sort((p,q)=>rv(q)-rv(p));
+  return a;
+}
+// My order changes: the keys placed by hand, in order. Applied here at once, then saved; undo puts the old list back.
+async function setOrder(keys,msg,undoable=true){
+  const prev=S.items.filter(x=>x.pl).map(kOf), set=new Set(keys), by=new Map(S.items.map(x=>[kOf(x),x]));
+  S.items=[...S.items.filter(x=>!set.has(kOf(x))).map(x=>(delete x.pl,x)),...keys.map(k=>by.get(k)).filter(Boolean).map(x=>(x.pl=1,x))];
+  render();
+  try{ const r=await fetch('/api/watch/order',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(keys.length?{order:keys}:{reset:true})}); if(!r.ok) throw 0;
+    if(msg) toast(msg,undoable?()=>setOrder(prev,'Undone',false):null); }
+  catch(_){ toast('Could not save the order'); load(); }
+}
 function onFeedbackChange(){ load(); }
-$('#q').addEventListener('input',()=>{ S.pg=0; render(); });   // called by watch.js after a thumb or a comment changes
+$('#q').addEventListener('input',()=>{ S.pg=0; render(); });
+[['#f','f'],['#kind','k'],['#sort','o']].forEach(([s,k])=>$(s).addEventListener('change',e=>{ S[k]=e.target.value; S.pg=0; save(); render(); }));   // called by watch.js after a thumb or a comment changes
 function render(){
   const inKind=S.items.filter(x=>(!S.k||x.k===S.k)&&match(x));
-  $('#reset').style.display=S.ordered?'':'none';
-  $('#f').innerHTML=FILTERS.map(([v,n,i])=>`<button data-f="${v}" class="${S.f===v?'on':''}" title="${n}" aria-label="${n}">${i?wlSvg(i):''}${i?'':n}<span class="n">${inKind.filter(x=>keep(x,v)).length}</span></button>`).join('');
-  document.querySelectorAll('#kind button').forEach(b=>b.classList.toggle('on',b.dataset.k===S.k));
-  const rows=inKind.filter(x=>keep(x,S.f));
+  $('#useo').style.display=S.o?'':'none';
+  const f=$('#f'), fh=FILTERS.map(([v,n])=>`<option value="${v}">${v==='all'?'Liked, disliked, comments':n} (${inKind.filter(x=>keep(x,v)).length})</option>`).join('');
+  if(f.innerHTML!==fh) f.innerHTML=fh; f.value=S.f; $('#kind').value=S.k; $('#sort').value=S.o;
+  const rows=sorted(inKind.filter(x=>keep(x,S.f)));
+  document.body.classList.toggle('sorted',!!S.o);   // dragging keeps an order of its own: only in Latest activity
+  $('#sum').textContent=`${rows.length} item${rows.length===1?'':'s'}`; window.mcFsel?.();
   const P=40, pages=Math.max(1,Math.ceil(rows.length/P)); S.pg=Math.min(S.pg,pages-1);
-  $('#list').innerHTML=rows.slice(S.pg*P,S.pg*P+P).map(x=>{
+  const nNew=rows.filter(x=>!x.pl).length, nPl=rows.length-nNew, heads=!S.o&&nNew&&nPl, page=rows.slice(S.pg*P,S.pg*P+P);
+  $('#list').innerHTML=page.map((x,i)=>{
     const key=x.k+':'+x.id;
+    const head=heads&&(!i||!page[i-1].pl!==!x.pl)?(x.pl?`<div class="sec">My order <span class="n">${nPl}</span></div>`
+      :`<div class="sec">New <span class="n">${nNew}</span><span class="h">drag or tap ⋮⋮ to place</span></div>`):'';
     const href=x.k==='m'?`/?m=${encodeURIComponent(x.id)}`:x.k==='p'?`/performers?open=${encodeURIComponent(x.id)}`:`/scenes?open=${encodeURIComponent(x.id)}`;
     const pic=x.k==='m'?`/thumbs/${encodeURIComponent(x.id)}.jpg?v=${S.tv}`:x.k==='p'?`/pimg/${encodeURIComponent(x.id)}.jpg`:`/shot/${encodeURIComponent(x.id)}.jpg`;
     const title=x.gone?'No longer in Marker Clusters':(x.t||({m:'Marker ',s:'Scene ',p:'Performer '}[x.k])+x.id)+(x.k==='p'&&x.dis?` (${x.dis})`:'');
@@ -125,11 +178,11 @@ function render(){
     const state=x.v?`<span class="${x.v}">${wlSvg(x.v)}</span>${x.v==='up'?'Liked':'Disliked'} ${esc(wlWhen(x.vt||x.added,S.now))}`
       :`${wlSvg('cm')}Comments only`;
     const cs=x.comments||[], all=S.open.has(key), shown=all?cs:cs.slice(-2);
-    return `<article class="it" data-key="${esc(key)}" data-wltitle="${esc(title)}">
+    return head+`<article class="it${x.pl?' pl':''}" data-key="${esc(key)}" data-wltitle="${esc(title)}">
       <div class="top"><a class="th ${x.v||''} ${x.k==='p'?'pf':''}" href="${href}" aria-label="Open the ${({m:'marker',s:'scene',p:'performer'})[x.k]} details"><img loading="lazy" src="${pic}" alt="" onerror="this.style.visibility='hidden'">${x.v?`<span class="bd">${wlSvg(x.v)}</span>`:''}</a>
         <div class="hd"><a href="${href}"><div class="tt">${esc(title)}</div><div class="sub">${esc(sub)}</div></a>
           <div class="st">${state}${fact?` <span class="fact">${esc(fact)}</span>`:''}</div></div>
-        <button class="grip" aria-label="Drag to move" title="Drag to move">${ic('grip-vertical')}</button></div>
+        <button class="grip" aria-label="Drag to move, or tap to put it at the top or bottom of My order" title="Drag to move, or tap to put it at the top or bottom of My order">${ic('grip-vertical')}</button></div>
       <div class="thread">${cs.length>shown.length?`<button class="more" data-open="${esc(key)}">Show all ${cs.length} comments</button>`:''}
         ${shown.map(c=>`<div class="c"><div class="x">${esc(c.text)}</div><div class="w">${esc(wlWhen(c.t,S.now))}</div></div>`).join('')}
         <div class="act"><button class="add" data-wlc="${esc(key)}">${wlSvg('cm')}${cs.length?'Comment':'Add a comment'}</button>${all&&cs.length>2?`<button class="more" data-close="${esc(key)}">Show fewer</button>`:''}</div></div>
@@ -143,37 +196,69 @@ let D=null;
 document.addEventListener('pointerdown',e=>{
   const g=e.target.closest('.grip'); if(!g) return;
   const it=g.closest('.it'); e.preventDefault(); g.setPointerCapture(e.pointerId);
-  D={it,g,id:e.pointerId,y0:e.clientY,start:it.getBoundingClientRect().top,list:it.parentElement,moved:false};
+  D={it,g,id:e.pointerId,y0:e.clientY,grab:e.clientY-it.getBoundingClientRect().top,list:it.parentElement,moved:false};
   it.classList.add('drag'); document.body.classList.add('dragging');
 });
 document.addEventListener('pointermove',e=>{
   if(!D||e.pointerId!==D.id) return; e.preventDefault();
-  const y=e.clientY; D.moved=true;
+  const y=e.clientY; if(!D.moved&&Math.abs(y-D.y0)<6) return;   // a small wobble is still a tap
+  if(!D.moved){ D.moved=true; D.it.classList.add('lift'); navigator.vibrate?.(8); }
   if(y<60) scrollBy(0,-12); else if(y>innerHeight-60) scrollBy(0,12);   // near the edges: scroll along
   const sibs=[...D.list.querySelectorAll('.it')].filter(x=>x!==D.it);
-  const before=sibs.find(x=>{ const r=x.getBoundingClientRect(); return y<r.top+r.height/2; });
-  if(before){ if(D.it.nextElementSibling!==before) D.list.insertBefore(D.it,before); }
-  else if(D.list.lastElementChild!==D.it) D.list.appendChild(D.it);
+  const cy=y-D.grab+D.it.offsetHeight/2;   // the lifted card's middle (the grip sits near its top) decides its place
+  const before=sibs.find(x=>{ const r=x.getBoundingClientRect(); return cy<r.top+r.height/2; });
+  const moves=before?D.it.nextElementSibling!==before:D.list.lastElementChild!==D.it;
+  if(moves){   // FLIP: the others jump to their new places, then slide there from where they were
+    const was=new Map(sibs.map(x=>[x,x.getBoundingClientRect().top]));
+    if(before) D.list.insertBefore(D.it,before); else D.list.appendChild(D.it);
+    for(const x of sibs){ x.classList.remove('shift'); x.style.transform=''; }
+    for(const x of sibs){ const d=was.get(x)-x.getBoundingClientRect().top; if(d) x.style.transform=`translateY(${d}px)`; }
+    void D.list.offsetHeight;
+    for(const x of sibs) if(x.style.transform){ x.classList.add('shift'); x.style.transform=''; }
+  }
+  D.it.style.transform='';   // the card follows the finger from wherever its place now is
+  D.it.style.transform=`translateY(${y-D.grab-D.it.getBoundingClientRect().top}px) scale(1.02)`;
 });
 async function endDrag(e){
   if(!D||e.pointerId!==D.id) return;
-  const d=D; D=null; d.it.classList.remove('drag'); document.body.classList.remove('dragging');
-  if(!d.moved) return;
-  const keys=S.items.map(x=>x.k+':'+x.id), me=d.it.dataset.key, nx=d.it.nextElementSibling?.closest?.('.it'), pv=d.it.previousElementSibling;
-  const rest=keys.filter(k=>k!==me);
-  let at=nx?rest.indexOf(nx.dataset.key):(pv?rest.indexOf(pv.dataset.key)+1:0);
-  if(at<0) at=rest.length;
-  rest.splice(at,0,me);
-  if(rest.join('|')===keys.join('|')) return;
-  const by=new Map(S.items.map(x=>[x.k+':'+x.id,x])); S.items=rest.map(k=>by.get(k)); S.ordered=true; render();
-  try{ const r=await fetch('/api/watch/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({order:rest})});
-    if(!r.ok) throw 0; }catch(_){ toast('Could not save the order'); load(); }
+  const d=D; D=null; document.body.classList.remove('dragging');
+  if(!d.moved){ d.it.classList.remove('drag'); openMenu(d.g,d.it.dataset.key); return; }   // a tap: the grip's menu
+  d.it.classList.add('settle'); d.it.style.transform='';   // the card drops into its place
+  await new Promise(r=>setTimeout(r,170));
+  d.it.classList.remove('drag','lift','settle');
+  d.list.querySelectorAll('.it').forEach(x=>{ x.classList.remove('shift'); x.style.transform=''; });
+  // the new place among the placed items: before the next placed item below it, else after the placed one above it
+  const me=d.it.dataset.key, keys=S.items.filter(x=>x.pl).map(kOf).filter(k=>k!==me);
+  const sib=(el,dir)=>{ for(el=el[dir];el;el=el[dir]) if(el.classList.contains('pl')&&el.dataset.key!==me) return el.dataset.key; return null; };
+  const nx=sib(d.it,'nextElementSibling'), pv=sib(d.it,'previousElementSibling');
+  let at=nx?keys.indexOf(nx):pv?keys.indexOf(pv)+1:keys.length; if(at<0) at=keys.length;
+  keys.splice(at,0,me);
+  if(keys.join('|')===S.items.filter(x=>x.pl).map(kOf).join('|')){ render(); return; }
+  setOrder(keys);
 }
+/* the grip's menu: a tap on the grip (big lists are long to drag on a phone) */
+function closeMenu(){ document.querySelector('.gm')?.remove(); }
+function openMenu(g,key){
+  closeMenu();
+  const m=document.createElement('div'); m.className='gm'; m.setAttribute('role','menu');
+  m.innerHTML=`<button data-mv="top" role="menuitem">${ic('arrow-bar-to-up')}Top of My order</button><button data-mv="bottom" role="menuitem">${ic('arrow-bar-to-down')}Bottom of My order</button>`;
+  document.body.append(m);
+  const r=g.getBoundingClientRect(), h=m.offsetHeight, w=m.offsetWidth;
+  m.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
+  m.style.top=(r.bottom+6+h<innerHeight?r.bottom+6:Math.max(8,r.top-6-h))+'px';
+  m.onclick=e=>{ const b=e.target.closest('[data-mv]'); if(!b) return; closeMenu();
+    const keys=S.items.filter(x=>x.pl).map(kOf).filter(k=>k!==key), x=S.items.find(y=>kOf(y)===key);
+    if(b.dataset.mv==='top') keys.unshift(key); else keys.push(key);
+    setOrder(keys,`${(x&&x.t)||'Item'}: moved to the ${b.dataset.mv} of My order`); };
+}
+document.addEventListener('pointerdown',e=>{ if(!e.target.closest('.gm,.grip')) closeMenu(); },true);
+addEventListener('scroll',closeMenu,{passive:true});
+$('#useo').addEventListener('click',()=>{   // the view's order (all items, not only the filtered ones) becomes My order
+  const keys=sorted(S.items).map(kOf), name=$('#sort').selectedOptions[0].text;
+  S.o=''; save(); setOrder(keys,`My order is now ${name}`);
+});
 document.addEventListener('pointerup',endDrag); document.addEventListener('pointercancel',endDrag);
 document.addEventListener('click',e=>{
-  if(e.target.closest('#reset')){ fetch('/api/watch/order',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"reset":true}'}).then(load); return; }
-  const f=e.target.closest('#f button'); if(f){ S.f=f.dataset.f; S.pg=0; save(); render(); return; }
-  const k=e.target.closest('#kind button'); if(k){ S.k=k.dataset.k; S.pg=0; save(); render(); return; }
   const o=e.target.closest('[data-open]'); if(o){ S.open.add(o.dataset.open); render(); return; }
   const c=e.target.closest('[data-close]'); if(c){ S.open.delete(c.dataset.close); render(); return; }
   const p=e.target.closest('[data-pg]'); if(p&&!p.disabled){ S.pg=+p.dataset.pg; render(); scrollTo(0,0); }
