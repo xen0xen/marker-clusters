@@ -239,8 +239,9 @@ async function endDrag(e){
 /* the grip's menu: a tap on the grip (big lists are long to drag on a phone) */
 function closeMenu(){ document.querySelector('.gm')?.remove(); }
 function openMenu(g,key){
-  closeMenu();
-  const m=document.createElement('div'); m.className='gm'; m.setAttribute('role','menu');
+  const open=document.querySelector('.gm'); closeMenu();
+  if(open&&open.dataset.key===key) return;   // the same grip again closes it
+  const m=document.createElement('div'); m.className='gm'; m.setAttribute('role','menu'); m.dataset.key=key;
   m.innerHTML=`<button data-mv="top" role="menuitem">${ic('arrow-bar-to-up')}Top of My order</button><button data-mv="bottom" role="menuitem">${ic('arrow-bar-to-down')}Bottom of My order</button>`;
   document.body.append(m);
   const r=g.getBoundingClientRect(), h=m.offsetHeight, w=m.offsetWidth;
@@ -253,6 +254,7 @@ function openMenu(g,key){
 }
 document.addEventListener('pointerdown',e=>{ if(!e.target.closest('.gm,.grip')) closeMenu(); },true);
 addEventListener('scroll',closeMenu,{passive:true});
+addEventListener('keydown',e=>{ if(e.key==='Escape') closeMenu(); });
 $('#useo').addEventListener('click',()=>{   // the view's order (all items, not only the filtered ones) becomes My order
   const keys=sorted(S.items).map(kOf), name=$('#sort').selectedOptions[0].text;
   S.o=''; save(); setOrder(keys,`My order is now ${name}`);
