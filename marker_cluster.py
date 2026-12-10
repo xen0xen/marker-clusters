@@ -23,7 +23,7 @@ import threading
 import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, unquote, parse_qs
@@ -52,6 +52,8 @@ DEFAULT_PARAMS = {
     "n_neighbors": 9,         # UMAP: smaller = more local structure
     "exclude_blank": True,    # leave out black frames (previews not generated yet)
     "flip_invariant": False,  # treat mirrored / flipped images as the same (needs fetch --flips)
+    "method": "graph",        # graph: neighbour graph + communities (1.48.110); density: UMAP + HDBSCAN (before)
+    "detail": 8,              # graph: community resolution. Larger = more, smaller groups
 }
 
 
@@ -868,10 +870,82 @@ def combined_sim(F, rows=None, flip=False, mode="combined"):
     return S
 
 
-def cluster(markers, emb_ids, emb_vecs, ignored: set, params: dict, exclude=frozenset(), flips=None):
+def _dev_full_sim(F, X, flip):
+    """All-pairs similarity in the full features (flip-aware when on), cosine-normalised, float32"""
+    if flip:
+        S = combined_sim(F, flip=True)
+        S = np.maximum(S, S.T)
+        d = np.sqrt(np.maximum(self_sim(F), 1e-12))
+        S /= d[:, None]
+        S /= d[None, :]
+    else:
+        U = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)
+        S = U @ U.T
+    S = 0.5 * (S + S.T)   # float rounding can leave it a hair asymmetric (HDBSCAN refuses that)
+    return S.astype(np.float32)
+
+
+def _dev_hub(S, k=10):
+    """Hubness fix (CSLS): sim - (mean sim to own k nearest)/2 for both sides, so markers close to everyone count less"""
+    T = S.copy(); np.fill_diagonal(T, -np.inf)
+    k = max(1, min(k, len(S) - 1))
+    r = np.partition(T, -k, axis=1)[:, -k:].mean(axis=1)
+    H = S - 0.5 * r[:, None] - 0.5 * r[None, :]
+    return (0.5 * (H + H.T)).astype(np.float32)
+
+
+def _dev_small_to_noise(labels, min_size):
+    """Groups smaller than Min cluster size are not clusters (as with HDBSCAN); labels renumbered from 0"""
+    out = np.full(len(labels), -1)
+    nxt = 0
+    for lab in sorted(set(labels.tolist())):
+        if lab < 0:
+            continue
+        idx = np.flatnonzero(labels == lab)
+        if len(idx) >= min_size:
+            out[idx] = nxt; nxt += 1
+    return out
+
+
+def _dev_assign(S, labels, k=10):
+    """Leftovers to the group most of their k nearest grouped markers are in, when they are about as close to it as
+    that group's own members are to each other (its 10th percentile). Returns new labels and the count moved."""
+    lab = labels.copy()
+    noise = np.flatnonzero(labels < 0)
+    grouped = np.flatnonzero(labels >= 0)
+    if not len(noise) or not len(grouped):
+        return lab, 0
+    def score(i, members):   # mean similarity to its k closest members of a group (itself left out)
+        v = S[i, members]
+        v = v[members != i]
+        kk = min(k, len(v))
+        return float(np.partition(v, -kk)[-kk:].mean()) if kk else -1.0
+    floor = {}
+    for g in set(labels[grouped].tolist()):
+        mem = np.flatnonzero(labels == g)
+        sc = [score(i, mem) for i in mem]
+        floor[g] = float(np.percentile(sc, 10))
+    moved = 0
+    for i in noise:
+        sims = S[i, grouped]
+        kk = min(k, len(grouped))
+        near = grouped[np.argpartition(sims, -kk)[-kk:]]
+        vals, cnt = np.unique(labels[near], return_counts=True)
+        g = int(vals[np.argmax(cnt)])
+        if score(i, np.flatnonzero(labels == g)) >= floor[g]:
+            lab[i] = g; moved += 1
+    return lab, moved
+
+
+def cluster(markers, emb_ids, emb_vecs, ignored: set, params: dict, exclude=frozenset(), flips=None, no_umap=False, dev=None):
+    """dev (developer copy only): {"method": "umap" (default) | "raw" (HDBSCAN on the full features, no UMAP) |
+    "graph" (k-nearest-neighbour graph, Leiden or Louvain communities) | "ward" (Ward's agglomerative), "hub": bool
+    (CSLS hubness fix for raw / graph / leftovers), "assign": bool (leftovers to a near group), "k", "res", "groups"}"""
     from sklearn.cluster import HDBSCAN
     import umap
 
+    dev = dict(dev or {})
+    method = dev.get("method") or ("raw" if no_umap else "umap")
     timer = Timer()
     t = time.time()
     F = build_features(markers, emb_ids, emb_vecs, ignored, params, exclude, flips)
@@ -883,36 +957,117 @@ def cluster(markers, emb_ids, emb_vecs, ignored: set, params: dict, exclude=froz
     timer.add("features", time.time() - t)
 
     flip = bool(p.get("flip_invariant")) and F["FL"] is not None
+    mcs = int(p["min_cluster_size"])
+    k = int(dev.get("k") or 15)
+    S = None   # full-feature similarity, made when a method or the leftovers need it
+    def full():
+        nonlocal S
+        if S is None:
+            t0 = time.time()
+            S = _dev_full_sim(F, X, flip)
+            if dev.get("hub"):
+                S = _dev_hub(S)
+            timer.add("similarity", time.time() - t0)
+        return S
+    prob = np.ones(N)
+    assigned = 0
     t = time.time()
-    if flip:
-        # compute flip-aware similarity for all pairs and pass it to UMAP as a distance matrix
-        S = combined_sim(F, flip=True)
-        S = np.maximum(S, S.T)
-        # dividing by the no-flip self-similarity = exactly the usual cosine distance when flips are not used
-        d = np.sqrt(np.maximum(self_sim(F), 1e-12))
-        S /= d[:, None]
-        S /= d[None, :]
-        D = np.clip(1.0 - S, 0.0, 2.0)
-        np.fill_diagonal(D, 0.0)
-        del S
-        timer.add("similarity(flip)", time.time() - t)
-        t = time.time()
-        reducer = umap.UMAP(n_neighbors=int(p["n_neighbors"]), n_components=10, min_dist=0.0,
-                            metric="precomputed", random_state=42)
-        Z = reducer.fit_transform(D)
-        del D
+    if method == "graph":
+        Sg = full()
+        T = Sg.copy(); np.fill_diagonal(T, -np.inf)
+        kk = max(1, min(k, N - 1))
+        nb = np.argpartition(T, -kk, axis=1)[:, -kk:]
+        edges = {}
+        lo = float(np.min(T[np.arange(N)[:, None], nb]))
+        for i in range(N):
+            for j in nb[i]:
+                a_, b_ = (i, int(j)) if i < j else (int(j), i)
+                edges[(a_, b_)] = max(edges.get((a_, b_), 0.0), float(Sg[i, j]) - lo + 1e-3)   # weights > 0
+        res = float(dev.get("res") or 1.0)
+        try:
+            import igraph as ig, leidenalg
+            g = ig.Graph(n=N, edges=list(edges.keys())); g.es["weight"] = list(edges.values())
+            part = leidenalg.find_partition(g, leidenalg.RBConfigurationVertexPartition, weights="weight",
+                                            resolution_parameter=res, seed=42)
+            raw_lab = np.array(part.membership); dev["algo"] = "leiden"
+        except ImportError:
+            import networkx as nx
+            G = nx.Graph(); G.add_nodes_from(range(N))
+            G.add_weighted_edges_from((a_, b_, w_) for (a_, b_), w_ in edges.items())
+            comms = nx.community.louvain_communities(G, weight="weight", resolution=res, seed=42)
+            raw_lab = np.empty(N, int)
+            for ci, c in enumerate(comms):
+                raw_lab[list(c)] = ci
+            dev["algo"] = "louvain"
+        # a community under Min cluster size joins the community it has the most link weight to, repeated, so pieces
+        # of a split group find each other or a big neighbour (a library smaller than the one Detail was tuned on
+        # splits into pieces otherwise); only pieces with no link outside themselves stay unclustered
+        core = raw_lab.copy()
+        for _ in range(20):
+            sizes = np.bincount(raw_lab, minlength=raw_lab.max() + 1)
+            small = sizes < mcs
+            small[sizes == 0] = False
+            if not small.any():
+                break
+            pull = defaultdict(lambda: defaultdict(float))
+            for (a_, b_), w_ in edges.items():
+                ca, cb = raw_lab[a_], raw_lab[b_]
+                if ca != cb:
+                    if small[ca]:
+                        pull[ca][cb] += w_
+                    if small[cb]:
+                        pull[cb][ca] += w_
+            if not pull:
+                break
+            for c in sorted(pull, key=lambda c: sizes[c]):   # smallest first; a target may have moved already
+                if sizes[c] == 0 or not small[c]:
+                    continue
+                to = max(pull[c].items(), key=lambda kv: kv[1])[0]
+                if sizes[to] == 0:   # merged away in this round: next round sees where it went
+                    continue
+                raw_lab[raw_lab == c] = to
+                sizes = np.bincount(raw_lab, minlength=len(sizes))
+        moved = raw_lab != core
+        prob[moved] = -0.5   # joined: after the core members of their group
+        dev["joined"] = int(moved.sum())
+        labels = _dev_small_to_noise(raw_lab, mcs)
+        timer.add(dev["algo"], time.time() - t)
+    elif method == "ward":
+        from sklearn.cluster import AgglomerativeClustering
+        U = X / np.maximum(np.linalg.norm(X, axis=1, keepdims=True), 1e-12)   # Ward needs vectors: flips not used
+        n_groups = max(2, min(int(dev.get("groups") or 150), N - 1))
+        raw_lab = AgglomerativeClustering(n_clusters=n_groups, linkage="ward").fit_predict(U)
+        labels = _dev_small_to_noise(raw_lab, mcs)
+        timer.add("ward", time.time() - t)
     else:
-        reducer = umap.UMAP(n_neighbors=int(p["n_neighbors"]), n_components=10, min_dist=0.0,
-                            metric="cosine", random_state=42)
-        Z = reducer.fit_transform(X)
-    timer.add("UMAP", time.time() - t)
-
-    t = time.time()
-    hd = HDBSCAN(min_cluster_size=int(p["min_cluster_size"]),
-                 min_samples=int(p["min_samples"]) if p["min_samples"] else None)
-    labels = hd.fit_predict(Z)
-    prob = getattr(hd, "probabilities_", np.ones(N))
-    timer.add("HDBSCAN", time.time() - t)
+        if method == "raw":
+            Z = np.clip(1.0 - full(), 0.0, None).astype(np.float64)
+            np.fill_diagonal(Z, 0.0)
+        elif flip:
+            # flip-aware similarity for all pairs, given to UMAP as a distance matrix
+            Sf = _dev_full_sim(F, X, True)
+            D = np.clip(1.0 - Sf, 0.0, 2.0); np.fill_diagonal(D, 0.0); del Sf
+            timer.add("similarity(flip)", time.time() - t); t = time.time()
+            Z = umap.UMAP(n_neighbors=int(p["n_neighbors"]), n_components=10, min_dist=0.0,
+                          metric="precomputed", random_state=42).fit_transform(D)
+            del D
+        else:
+            Z = umap.UMAP(n_neighbors=int(p["n_neighbors"]), n_components=10, min_dist=0.0,
+                          metric="cosine", random_state=42).fit_transform(X)
+        timer.add("distances" if method == "raw" else "UMAP", time.time() - t)
+        t = time.time()
+        hd = HDBSCAN(min_cluster_size=mcs, min_samples=int(p["min_samples"]) if p["min_samples"] else None,
+                     **({"metric": "precomputed"} if method == "raw" else {}))
+        labels = hd.fit_predict(Z)
+        prob = getattr(hd, "probabilities_", np.ones(N)).copy()
+        timer.add("HDBSCAN", time.time() - t)
+    if dev.get("assign") and (labels < 0).any():
+        t = time.time()
+        before = labels < 0
+        labels, assigned = _dev_assign(full(), labels)
+        prob[before & (labels >= 0)] = -1.0   # placed from the leftovers: at the end of their group
+        timer.add("leftovers", time.time() - t)
+    del S
 
     # cluster name = tags typical of the cluster (share in cluster × rarity overall)
     names = {}
@@ -948,6 +1103,8 @@ def cluster(markers, emb_ids, emb_vecs, ignored: set, params: dict, exclude=froz
             "excluded_blank": len(exclude),
             "flip": flip,
             "flip_missing": F["flip_missing"] if flip else None,
+            "method": method, "hub": bool(dev.get("hub")), "assigned": assigned, "algo": dev.get("algo"),
+            "joined": dev.get("joined", 0),
             "timings": timer.report(),
             "params": p,
             "at": time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -4020,12 +4177,45 @@ def make_handler(app: App):
                     reloaded = app.reload_if_changed()
                     t = time.time()
                     vecs, flips = app.emb_vecs, app.flips
-                    if app.tuned is not None:   # pictures in the tuned space (tags are mixed in as before)
+                    # developer copy only (devtools.js present): {"engine": "clip"} clusters in plain CLIP, to compare
+                    # {"engine": "pca32"}: plain CLIP reduced to 32 dims by PCA (centred, unit rows), no learning
+                    dev_eng = data.get("engine") if DEV_JS.exists() and data.get("engine") in ("clip", "pca32", "pcaw32", "abtt") else None
+                    dev = data.get("dev") if DEV_JS.exists() and isinstance(data.get("dev"), dict) and data["dev"].get("method") else None
+                    # the default (graph): plain CLIP in PCA 32, k-nearest-neighbour graph, communities at "detail",
+                    # hubness fix and leftovers placed (tuned on the developer's library, 2026-12-10)
+                    if dev is None and app.params.get("method", "graph") == "graph":
+                        dev = {"method": "graph", "res": float(app.params.get("detail") or 8), "hub": True, "assign": True}
+                        if dev_eng is None and data.get("engine") != "tuned":
+                            dev_eng = "pca32"
+                    use_tuned = app.tuned is not None and dev_eng is None
+                    if use_tuned:   # pictures in the tuned space (tags are mixed in as before)
                         vecs = app.tuned(vecs)
                         if flips and flips[0] and flips[1] is not None:
                             flips = (flips[0], app.tuned(flips[1]))
-                    res = cluster(app.markers, app.emb_ids, vecs, app.ignored, app.params, app.exclude(), flips)
-                    res["stats"]["engine"] = "tuned" if app.tuned is not None else "clip"
+                    elif dev_eng in ("pca32", "pcaw32", "abtt") and vecs is not None and len(vecs) > 32:
+                        # pca32: PCA to 32 dims; pcaw32: the same, whitened (every component the same spread);
+                        # abtt: all-but-the-top (centre, take out the 3 largest components, keep all dims)
+                        from sklearn.decomposition import PCA
+                        U = vecs / np.maximum(np.linalg.norm(vecs, axis=1, keepdims=True), 1e-12)
+                        pca = PCA(n_components=3 if dev_eng == "abtt" else 32, whiten=dev_eng == "pcaw32", random_state=0).fit(U)
+                        def _p(A):
+                            A = np.asarray(A, np.float32); sh = A.shape
+                            A = A.reshape(-1, sh[-1]); A = A / np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-12)
+                            if dev_eng == "abtt":
+                                C = A - pca.mean_
+                                Z = (C - (C @ pca.components_.T) @ pca.components_).astype(np.float32)
+                            else:
+                                Z = pca.transform(A).astype(np.float32)
+                            Z /= np.maximum(np.linalg.norm(Z, axis=1, keepdims=True), 1e-12)
+                            return Z.reshape(*sh[:-1], Z.shape[-1])
+                        vecs = _p(vecs)
+                        if flips and flips[0] and flips[1] is not None:
+                            flips = (flips[0], _p(flips[1]))
+                    no_umap = bool(data.get("no_umap")) and DEV_JS.exists()
+                    res = cluster(app.markers, app.emb_ids, vecs, app.ignored, app.params, app.exclude(), flips,
+                                  no_umap=no_umap, dev=dev)
+                    res["stats"]["engine"] = "tuned" if use_tuned else (dev_eng or "clip")
+                    res["stats"]["umap"] = res["stats"]["method"] == "umap"
                     res["stats"]["timings"]["total"] = round(time.time() - t, 2)
                     emb = set(app.emb_ids)   # "excluded" counted Hidden ones too: show them apart
                     nh = len(app.hidden() & emb)

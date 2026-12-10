@@ -1279,9 +1279,10 @@ const PARAM_UI=[
   ['image_weight','Image weight',0,1,0.05,'Closer to 1 groups by look, closer to 0 groups by tags'],
   ['scene_tag_ratio','Scene tag share',0,1,0.05,'Share of the tag weight given to scene tags. Too high and markers group by source video'],
   ['min_cluster_size','Min cluster size',5,100,1,'Groups smaller than this are not clusters. Larger = coarser'],
-  ['min_samples','Min samples',1,50,1,'Larger = more conservative, more unclustered markers'],
+  ['detail','Detail',1,30,0.5,'More = more, smaller groups. Fewer = fewer, larger ones'],
+  ['min_samples','Min samples',1,50,1,'Density grouping only. Larger = more conservative, more unclustered markers'],
   ['min_tag_count','Min tag usage',1,30,1,'Tags used fewer times than this are left out of the features (shown as "rare")'],
-  ['n_neighbors','UMAP n_neighbors',5,60,1,'Smaller = finer local structure, larger = broader global structure'],
+  ['n_neighbors','UMAP n_neighbors',5,60,1,'Density grouping only. Smaller = finer local structure, larger = broader global structure'],
 ];
 function renderModelSettings(){
   if(!S.model) return;
@@ -1311,6 +1312,8 @@ function renderSettings(){
     `<div class="row"><label class="chk" style="font-weight:600;justify-content:flex-start;${S.flips?'':'opacity:.45'}"><input type="checkbox" id="flipInv" ${S.params.flip_invariant&&S.flips?'checked':''} ${S.flips?'':'disabled'}> Flip-invariant clustering</label>
       <p>Treat mirrored and upside-down versions of a frame as the same image. Clustering takes a little longer with this on. ${S.flips?`Flip vectors: ${S.flips} markers (new markers get them automatically).`:'Needs flip vectors first (slow the first time).'}</p>
       ${S.flips?'':'<button class="btn" id="flipMake" style="margin-top:6px">Make flip vectors</button>'}</div>`+
+    `<div class="row"><label class="chk" style="font-weight:600;justify-content:flex-start"><input type="checkbox" id="densityM" ${S.params.method==='density'?'checked':''}> Density grouping (the older way)</label>
+      <p>Groups only where markers are packed tightly and leaves the rest unclustered (uses Min samples and UMAP n_neighbors, not Detail). Off: every marker is linked to the ones most like it and the links are split into groups (faster, few unclustered).</p></div>`+
     `<div class="row"><button class="btn" id="resetP">Reset</button></div>`;
   const st=S.result?.stats;
   $('#timings').textContent = st ? 'Last run timings (s)\n'+Object.entries(st.timings).map(([k,v])=>`  ${k}: ${v}`).join('\n')
@@ -2382,6 +2385,7 @@ $('#tq').addEventListener('input',deb(renderTags));
 document.addEventListener('change',e=>{
   if(e.target.id==='exBlank'){ S.params.exclude_blank=e.target.checked; markDirty(); }
   if(e.target.id==='flipInv'){ S.params.flip_invariant=e.target.checked; markDirty(); }
+  if(e.target.id==='densityM'){ S.params.method=e.target.checked?'density':'graph'; markDirty(); }
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='rrange'){ $('#rval').textContent=e.target.value; return; }

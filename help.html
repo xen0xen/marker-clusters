@@ -385,9 +385,11 @@ ol.steps>li{margin:8px 0}
 <tr><th>Image weight</th><td>Default 0.85. Closer to 1 groups by look, closer to 0 by tags.</td></tr>
 <tr><th>Scene tag share</th><td>Default 0.65. Share of the tag weight given to scene tags. Too high and markers group by source video.</td></tr>
 <tr><th>Min cluster size</th><td>Default 9. Smaller groups aren't clusters. Larger = coarser.</td></tr>
-<tr><th>Min samples</th><td>Default 5. Larger = more conservative, more unclustered markers.</td></tr>
+<tr><th>Detail</th><td>Default 8. More = more, smaller groups; fewer = fewer, larger ones.</td></tr>
+<tr><th>Min samples</th><td>Default 5. Density grouping only. Larger = more conservative, more unclustered markers.</td></tr>
 <tr><th>Min tag usage</th><td>Default 1. Tags used fewer times are left out of the features (shown as "rare").</td></tr>
-<tr><th>UMAP n_neighbors</th><td>Default 9. Smaller = finer local detail, larger = broader overall structure.</td></tr>
+<tr><th>UMAP n_neighbors</th><td>Default 9. Density grouping only. Smaller = finer local detail, larger = broader overall structure.</td></tr>
+<tr><th>Density grouping</th><td>Off by default. Off: every marker is linked to the ones most like it and the links are split into groups (fast, few unclustered). On: the older way, groups only where markers are packed tightly and the rest stay unclustered.</td></tr>
 </table>
 <p class="mut" style="font-size:14px">These are in Settings → Clustering (folded). They take effect on <span class="b">Re-cluster</span>; <span class="b">Reset</span> restores them.</p>
 </div>
