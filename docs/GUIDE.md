@@ -228,9 +228,8 @@ Ignored tags and settings are saved automatically.
    alike to a person come closer. Look (words) always uses plain CLIP. Delete `tuned_space.npz` to go back
    to plain CLIP; with another image model it is not used.
 3. Tags become TF-IDF vectors, leaving out ignored and rarely used tags.
-4. Image, marker tags and scene tags are combined with weights and grouped: by default each marker is linked to the
-   markers most like it and the links are split into communities (Detail sets how many); with Density grouping on,
-   the older UMAP → HDBSCAN.
+4. Image, marker tags and scene tags are combined with weights and grouped: each marker is linked to the markers most
+   like it and the links are split into groups.
 
 ### fetch options (advanced)
 
