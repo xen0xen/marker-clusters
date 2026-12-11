@@ -59,8 +59,6 @@ main{padding:12px var(--pad-x) 80px;max-width:1200px;margin:0 auto}
 .search .x.opt.act::after{content:"";position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .factive{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 8px}
 .factive:empty{display:none}
-.fchip{display:inline-flex;align-items:center;gap:5px;border:0;background:color-mix(in srgb,var(--accent) 22%,var(--raised));color:var(--ctl);border-radius:999px;padding:4px 10px;font-size:13px;cursor:pointer}
-.fchip span{color:var(--sub);font-size:15px;line-height:1}
 .seedrow:empty{display:none}
 .fmenu .fm-h{font-size:12px;color:var(--sub)}
 .fmenu .fm-seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -352,6 +350,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 .search .x.divb:disabled{opacity:.45}
 @media (max-width:359px){ .search .x.opt,.search .x.rt,.search .x.divb{width:40px} }   /* after the rules above: lines up with the 40 px boxes below */
 .dedit{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid color-mix(in srgb,var(--dc) 45%,var(--line));border-radius:12px;padding:6px 6px 6px 10px;margin:0 0 8px}
+.dedit[hidden]{display:none}
 .dedit b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--head)}
 @media (prefers-reduced-motion:reduce){.dcard{transition:none}.dcard:hover{transform:none}.dmedia>video{display:none}}
 .dname{font-size:15px;font-weight:600;color:var(--head);margin:8px 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -423,7 +422,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
     <span data-navmenu></span>
     <button class="run" id="run">Re-cluster<i class="dot"></i></button>
   </div>
-  <div class="stat"><span id="stat">Loading…</span><span id="lsum"></span><span id="psNote" data-fnote></span></div>
+  <div class="stat"><span id="stat">Loading…</span><span id="lsum"></span><span id="psNote" data-fnote="text"></span></div>
   <nav>
     <button data-v="clusters" class="on">Auto</button>
     <button data-v="explore">Custom</button>
@@ -439,6 +438,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <button class="x opt" data-clear="cq" aria-label="Filter options"></button>
       <select id="cps" data-fsel="users" aria-label="Performer group"></select>
     </div>
+    <div data-fnote="chips"></div>
     <div class="muted" style="margin:-4px 0 10px">Space = AND, <code>-word</code> = exclude</div>
     <div id="clusters"></div>
     <div class="stat" id="statMore" style="margin:14px 0 0;text-align:center"></div>
@@ -479,6 +479,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <button class="x opt" data-clear="exq" aria-label="Filter options"></button>
       <select id="exps" data-fsel="users" aria-label="Performer group"></select>
     </div>
+    <div data-fnote="chips"></div>
     <p class="muted" style="margin:-4px 0 8px">Suggestions · tap ○ to add</p>
     <div class="grid" id="exgrid"></div>
     <div class="pager" id="exPager"></div>
@@ -506,6 +507,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
       <label class="ftog" title="Large thumbnails"><input type="checkbox" id="lbig" aria-label="Large thumbnails"><span class="ic-slot" data-ic="maximize"></span></label>
       <label class="ftog" title="Play rated: rated markers play their video"><input type="checkbox" id="lplay" aria-label="Play rated"><span class="ic-slot" data-ic="play"></span></label>
     </div>
+    <div data-fnote="chips"></div>
     <div id="ldivEdit" class="dedit" hidden></div>
     <div id="lscene" style="margin:2px 0 4px"></div>
     <div class="grid" id="lgrid"></div>
@@ -2103,7 +2105,7 @@ document.addEventListener('click',e=>{
     if(closing){ const el=document.getElementById('cl-'+k);   // go back to the top of the collapsed cluster
       if(el) window.scrollTo(0, el.getBoundingClientRect().top + scrollY - $('#hdr').offsetHeight - 66); }
     return; }
-  const fx=e.target.closest('.fchip'); if(fx){ const id=fx.closest('.factive').dataset.for;   // take one option off
+  const fx=e.target.closest('.factive .fchip'); if(fx){ const id=fx.closest('.factive').dataset.for;   // take one option off
     if(fx.dataset.fx==='rated') MEM.set(id+'_rated',0); else MEM.set(id+'_scope','all'); fapply(id); return; }
   const qx=e.target.closest('[data-qx]'); if(qx){ const i=$('#'+qx.dataset.qx); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); return; }   // the × inside a search field
   const cl=e.target.closest('[data-clear]'); if(cl){ const id=cl.dataset.clear;

@@ -67,6 +67,7 @@
      the page's [data-fnote] (only the boxes on show: a hidden tab's don't count). Values set by code are picked up too. */
   const FI=n=>((typeof MC_ICONS==="object"?MC_ICONS:{})[n]?sv(MC_ICONS[n]):'');
   const fOn=el=>!!el.value&&el.value!=='all'&&!el.disabled;
+  let fK=0;   // keys that tie a chip to its box (data-fk)
   function fsel(){
     document.querySelectorAll('.ic-slot:empty').forEach(x=>x.innerHTML=FI(x.dataset.ic));
     document.querySelectorAll('select[data-fsel]').forEach(el=>{
@@ -74,11 +75,36 @@
       if(!b.classList.contains('fsel')){ b=document.createElement('span'); b.className='fsel'; el.before(b); b.append(el);
         b.insertAdjacentHTML('afterbegin',FI(el.dataset.fsel)+(el.hasAttribute('data-fsel-sort')?'':'<span class="pf">'+FI('filter')+'</span>')); }
       b.classList.toggle('on',!el.hasAttribute('data-fsel-sort')&&fOn(el)); b.title=el.selectedOptions[0]?.text||''; });
+    /* [data-fnote] = the sort as text and the filters as chips; data-fnote="text" = all as text (a summary line far
+       from the boxes, e.g. Markers' sticky header); data-fnote="chips" = the filters of its own tab as chips only,
+       placed under that tab's boxes (empty = nothing shown) */
     document.querySelectorAll('[data-fnote]').forEach(n=>{
-      const parts=[...document.querySelectorAll('select[data-fsel]')].filter(el=>!el.closest('.view:not(.on)')&&!el.disabled&&(el.hasAttribute('data-fsel-sort')||fOn(el)))
-        .map(el=>`<span class="fn">${FI(el.dataset.fsel)} ${(el.selectedOptions[0]?.text||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}</span>`);
-      const h=parts.length?' · '+parts.join(' · '):''; if(n.innerHTML!==h) n.innerHTML=h; });
+      const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      const mode=n.dataset.fnote, view=mode==='chips'?n.closest('.view'):null;
+      const parts=[...(view||document).querySelectorAll('select[data-fsel]')].filter(el=>!el.closest('.view:not(.on)')&&!el.disabled&&(mode==='chips'?!el.hasAttribute('data-fsel-sort')&&fOn(el):el.hasAttribute('data-fsel-sort')||fOn(el)))
+        .map(el=>{ const t=esc(el.selectedOptions[0]?.text||'');
+          if(el.hasAttribute('data-fsel-sort')||mode==='text') return `<span class="fn">${FI(el.dataset.fsel)} ${t}</span>`;   // a sort is never "on": text only
+          el.dataset.fk||=String(++fK);   // the chip finds its box by this key
+          const what=esc(el.getAttribute('aria-label')||'Filter');
+          return `<button type="button" class="fchip" data-fclear="${el.dataset.fk}" aria-label="Remove filter: ${what} ${t}" title="Remove">${FI(el.dataset.fsel)} ${t} <span aria-hidden="true">×</span></button>`; });
+      const h=!parts.length?'':mode==='chips'?parts.join(''):' · '+parts.join(mode==='text'?' · ':' ');
+      if(n._fh!==h){ n._fh=h; n.innerHTML=h; } });   // compare with what was written (innerHTML reads attributes back differently)
   }
+  /* The chosen filters as chips: × puts that one box back to its first / All choice, as if picked in its list.
+     (Removable chips after Mantine's Pill and affectUI's Filter Menu, both MIT; written here, no code taken.) */
+  const fOff=el=>[...el.options].find(o=>o.value===''||o.value==='all')||el.options[0];
+  document.addEventListener('click',e=>{
+    const c=e.target.closest?.('[data-fclear]'); if(!c) return;
+    e.preventDefault(); e.stopImmediatePropagation();   // the pages' own click handlers never see it
+    document.querySelectorAll('.navpop').forEach(p=>p.hidden=true);
+    const el=document.querySelector(`select[data-fk="${c.dataset.fclear}"]`), off=el&&fOff(el);
+    const n=c.closest('[data-fnote]'), chips=n?[...n.querySelectorAll('[data-fclear]')]:[], i=chips.indexOf(c);
+    if(!el||!off||el.disabled) return;
+    if(el.value!==off.value){ el.value=off.value; el.dispatchEvent(new Event('change',{bubbles:true})); }   // the page reacts as to a pick
+    fsel();
+    if(n&&e.detail===0&&!c.isConnected){   // keyboard (Enter / Space): go on to the next chip, or back to the box
+      const rest=[...n.querySelectorAll('[data-fclear]')]; (rest[Math.min(i,rest.length-1)]||el).focus(); }
+  });
   window.mcFsel=fsel;
   document.addEventListener('change',e=>{ if(e.target.matches?.('select[data-fsel]')) fsel(); });
   let fLast='';   // code that sets a value (links, saved filters) fires no event: a light check twice a second
