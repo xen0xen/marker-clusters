@@ -11,11 +11,11 @@ MC_ICONS["equal"]='<path d="M5 10h14" /><path d="M5 14h14" />';
 MC_ICONS["player-skip-forward"]='<path d="M4 5v14l12 -7z" /><path d="M20 5l0 14" />';
 MC_ICONS["crown"]='<path d="M12 6l4 6l5 -4l-2 10h-14l-2 -10l5 4z" />';
 MC_ICONS["stairs-up"]='<path d="M22 6h-5v5h-5v5h-5v5h-5" /><path d="M6 10v-7" /><path d="M3 6l3 -3l3 3" />';
-MC_ICONS["flag-3"]='<path d="M5 14h14l-4.5 -4.5l4.5 -4.5h-14v16" />';
+MC_ICONS["flag"]='<path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9" /><path d="M5 21v-7" />';
 /* Marker Clusters' own: the Scenes film strip of the main page header */
 MC_ICONS["scenes"]='<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M3 15h18M8 5v4M16 5v4M8 15v4M16 15v4"/>';
 function ic(name,label){ const p=MC_ICONS[name]||''; return `<svg class="ic" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" ${label?`role="img" aria-label="${label}"`:'aria-hidden="true"'}>${p}</svg>`; }
 /* Names by meaning: pages ask for what a button does; the drawing is chosen here once (dev/design/ICONS.md lists the places) */
 MC_ICONS.delete=MC_ICONS.trash;      // remove for good (Delete buttons)
-MC_ICONS.division=MC_ICONS["flag-3"];   // a marker's ground in a division
+MC_ICONS.division=MC_ICONS.flag;   // a marker's ground in a division
 MC_ICONS.gone=MC_ICONS.archive;      // the record of what was deleted in Stash: kept, not thrown away
