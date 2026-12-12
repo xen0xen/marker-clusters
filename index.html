@@ -129,7 +129,9 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .dvbs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto;max-width:100%}
 .dvbs:empty{display:none}
 .chip.dvb{display:inline-flex;align-items:center;gap:4px;padding:0 9px;font-weight:700;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--dc) 80%,#fff);background:color-mix(in srgb,var(--dc) 24%,var(--card))}
-.chip.dvb svg{width:14px;height:14px;color:var(--dc)}
+.chip.dvb>svg{width:14px;height:14px;color:var(--dc)}
+.chip.dvb .dvo{font-size:18px;margin-left:-4px}
+.chip.dvb.new .dvo{background:none;color:var(--dc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 55%,transparent)}
 .chip.dvb.new{background:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 45%,transparent);font-weight:600}
 .chip.dvb.rest{color:var(--sub);background:var(--raised);font-weight:600}
 .drow.here,.dhero2 .here{animation:dvHere 2.4s ease both}
@@ -354,7 +356,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 .dbat{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 13px;border:1px solid color-mix(in srgb,var(--mark) 60%,transparent);border-radius:99px;background:color-mix(in srgb,var(--mark) 16%,var(--card));color:var(--mark);font:inherit;font-weight:650;font-size:13px;cursor:pointer;flex:none;transition:background .15s ease}
 .dbat:hover{background:color-mix(in srgb,var(--mark) 26%,var(--card))}.dbat:active{transform:scale(.98)}
 .dbat:disabled{opacity:.45}
-.ddot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--dc);margin-right:6px;vertical-align:1px}
+.dname .dvo,.dedit .dvo{font-size:20px;margin-right:6px;vertical-align:-4px}
 .search .x.divb{width:44px;padding:0;display:grid;place-items:center;font-size:19px;flex:none;color:var(--sub)}
 .search .x.divb.on{background:var(--raised);color:var(--mark);box-shadow:inset 0 0 0 2px var(--mark)}
 .search .x.divb:disabled{opacity:.45}
@@ -364,7 +366,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 .dedit b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;color:var(--head)}
 @media (prefers-reduced-motion:reduce){.dcard{transition:none}.dcard:hover{transform:none}.dmedia>video{display:none}}
 .dname{font-size:15px;font-weight:600;color:var(--head);margin:8px 2px 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dhead::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--dc);margin-right:9px;vertical-align:2px}
+.dhead .dvo{font-size:26px;margin-right:9px;vertical-align:-4px}
 .dline{font-size:12px;color:var(--sub);margin:0 2px 2px}
 .tier-b{box-shadow:0 0 0 1.5px var(--tier-b)}.tier-s{box-shadow:0 0 0 2px var(--tier-s)}
 .tier-g{box-shadow:0 0 0 2px var(--tier-g),0 0 14px color-mix(in srgb,var(--tier-g) 35%,transparent)}
@@ -373,10 +375,11 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 .dnew{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:120px;border:1.5px dashed var(--line);border-radius:var(--radius);background:none;color:var(--ctl);font:inherit;font-weight:600;cursor:pointer}
 .dnew small{font-weight:400;color:var(--sub)}
 .dord{display:flex;align-items:center;gap:8px;background:color-mix(in srgb,var(--dc) 10%,var(--card));border:1px solid color-mix(in srgb,var(--dc) 35%,var(--line));border-radius:12px;padding:8px 8px 8px 12px}
+.dord .dvo{font-size:24px}
 .dord .dn{flex:1;min-width:0;font-weight:650;color:var(--head);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dord .btn{width:40px;padding:6px 0}
 #divOrd.btn{padding:5px 12px;font-size:13px}
-.dord{border:0;background:none;color:var(--meta);padding:10px;margin:-8px -8px -8px 0;cursor:pointer;border-radius:50%;font-size:19px;display:inline-flex}   /* just the icon, like the rainbow */
+#divOrd.dord{border:0;background:none;color:var(--meta);padding:10px;margin:-8px -8px -8px 0;cursor:pointer;border-radius:50%;font-size:19px;display:inline-flex}   /* just the icon, like the rainbow */
 .dord .ic{display:block}
 #divCol{margin-left:auto;align-self:center;font-size:13px;display:inline-flex;align-items:center}
 #divCol.btn{padding:5px 12px}
@@ -386,6 +389,13 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 #divCol[hidden]{display:none}
 #divSum{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#divCol[hidden]+#divOrd{margin-left:auto}
 .rainbow{display:block;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#fff 0 12%,transparent 60%),conic-gradient(#ff0,#9f0,#0c4,#0cc,#08f,#40f,#a0f,#f0a,#f00,#f80,#ff0)}
+.dpk{align-self:start;display:flex;align-items:center;flex-wrap:wrap;gap:8px;background:color-mix(in srgb,var(--dc) 10%,var(--card));border:1px solid color-mix(in srgb,var(--dc) 35%,var(--line));border-radius:12px;padding:6px 10px 6px 6px}
+.dpn{flex:1 0 100%;min-width:0;min-height:40px;display:flex;align-items:center;gap:8px;border:0;background:none;padding:0 4px;font:inherit;font-weight:650;color:var(--head);text-align:left;cursor:pointer}
+.dpn .dn{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dpn .dvo{font-size:28px}.dcv{display:grid;font-size:15px;color:var(--sub);transition:transform .15s}.dpn[aria-expanded=true] .dcv{transform:rotate(180deg)}
+.dsy{flex:1 0 100%;display:grid;grid-template-columns:repeat(8,1fr);justify-items:center;gap:4px 0;padding:2px 0 4px;max-width:420px}
+.dsy button{width:36px;height:40px;display:grid;place-items:center;border:0;background:none;padding:0;cursor:pointer}
+.dsy .dvo{font-size:28px;opacity:.6}.dsy .on .dvo{opacity:1;box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--head)}
 .dsw{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
 .dsw .sw{width:24px;height:24px;border-radius:50%;border:2px solid transparent;background:var(--c);padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
 .dsw .sw.on{border-color:var(--head);box-shadow:0 0 0 2px var(--c)}
@@ -526,7 +536,7 @@ table.nc th:first-child,table.nc td:first-child{text-align:left}
 
   <section class="view" id="v-div">
     <div id="divHome">
-      <div class="dvh"><h2>Title holders</h2><span class="muted" id="divSum"></span><button class="dcol" id="divCol" hidden aria-label="Division colors"><span class="rainbow"></span></button><button class="dord" id="divOrd" hidden aria-label="Reorder divisions" title="Reorder"></button></div>
+      <div class="dvh"><h2>Title holders</h2><span class="muted" id="divSum"></span><button class="dcol" id="divCol" hidden aria-label="Division colors and symbols"><span class="rainbow"></span></button><button class="dord" id="divOrd" hidden aria-label="Reorder divisions" title="Reorder"></button></div>
       <div class="dgrid" id="divGrid"></div>
       <div class="dvh" id="hallH" hidden><h2>Hall of Fame</h2><span class="muted">longest reigns</span></div>
       <div id="divHall"></div>
@@ -2231,7 +2241,7 @@ async function divMembers(b){
   const f=b.filter||{}, st=divSet(f,b.auto); if(st.gone) return [];
   return wallIds({pq:parseQuery(f.lq||''), show:f.lshow||'all', inSet:st.inSet, ps:await psMembers(f.lps), scope:f.scope||'all'});
 }
-/* Marker details: this marker's place in every division it belongs to, as small badges (the division's color, #place) at
+/* Marker details: this marker's place in every division it belongs to, as small badges (the division's orb, #place) at
    the right end of the performers' row. Filled: it has fought there; an outline only: no bout yet, so the place just
    follows the overall rating. A tap opens the division at this marker. Reads the saved ladders without changing them
    (/api/division/board would fit the ladder to the members sent). */
@@ -2245,7 +2255,7 @@ async function dvRanks(){   // [{id, name, hue, n, pos: {marker: place}, fought}
       if(divSet(f,b.auto).gone||f.lps&&!(await psMembers(f.lps))){ o.keep=5e3; continue; }   // its cluster or group is not loaded (yet)
       const mem=new Set((await divMembers(b)).filter(x=>!S.markers[x].d)), lad=b.lad.filter(x=>mem.has(x)), have=new Set(lad), r=x=>S.markers[x].r??-1;
       lad.push(...[...mem].filter(x=>!have.has(x)).sort((x,y)=>r(y)-r(x)||(x<y?-1:1)));   // not on the ladder yet: below it, as the server will add them
-      out.push({id:b.id, name:b.name, hue:b.hue||0, n:lad.length, pos:Object.fromEntries(lad.map((x,k)=>[x,k+1])), fought:new Set(b.fought)}); }
+      out.push({id:b.id, name:b.name, hue:b.hue||0, orb:b.orb, n:lad.length, pos:Object.fromEntries(lad.map((x,k)=>[x,k+1])), fought:new Set(b.fought)}); }
     return o.v=S.dvLast=out; })().catch(()=>{ o.keep=5e3; return o.v=S.dvLast||[]; });
 }
 const dvStale=()=>{ S.dvr=null; };
@@ -2253,7 +2263,7 @@ async function dvBadges(id){
   const gen=S.sheetGen, draw=ds=>{ const box=$('#dvbs'); if(!box||S.sheetId!==id||S.sheetGen!==gen) return;
     const mine=ds.filter(d=>d.pos[id]).map(d=>({...d, at:d.pos[id], on:d.fought.has(id)})).sort((a,b)=>b.on-a.on);   // fought ones first, else the Divisions tab's order
     const one=d=>{ const t=`${d.name} · #${d.at} / ${d.n}${d.on?'':' · no bouts yet'}`;
-      return `<button class="chip dvb${d.on?'':' new'}" data-dvgo="${d.id}" style="--dc:var(--dv${d.hue})" data-tip="${escapeHtml(t)}" aria-label="${escapeHtml('Division: '+t)}">${d.at===1?CROWN:ic('division')}#${d.at}</button>`; };
+      return `<button class="chip dvb${d.on?'':' new'}" data-dvgo="${d.id}" style="--dc:var(--dv${d.hue})" data-tip="${escapeHtml(t)}" aria-label="${escapeHtml('Division: '+t)}">${dvo(d.orb)}${d.at===1?CROWN:''}#${d.at}</button>`; };
     const show=mine.length>4?3:mine.length;   // a "+1" would take the place of the badge itself
     box.innerHTML=mine.slice(0,show).map(one).join('')+(mine.length>show?`<button class="chip dvb rest" data-dvmore="1" aria-label="${mine.length-show} more divisions">+${mine.length-show}</button>`:'');
     box._rest=mine.slice(show).map(one).join('');
@@ -2314,12 +2324,14 @@ function drawDivs(){
   $('#divSum').textContent=S.divs.length?`${S.divs.length} division${S.divs.length>1?'s':''} · ${bouts} bouts`:'';
   $('#divOrd').hidden=S.divs.length<2||!!S.divColor; $('#divOrd').innerHTML=S.divReorder?'Done':ic('arrows-sort'); $('#divOrd').className=S.divReorder?'btn primary':'dord';   // the sort icon; Done while reordering
   $('#divCol').hidden=!S.divs.length||!!S.divReorder; $('#divCol').innerHTML=S.divColor?'Done':'<span class="rainbow"></span>'; $('#divCol').className=S.divColor?'btn primary':'dcol';
-  if(S.divColor){   // choosing colors: one row per division, its name and the eight colors
-    $('#divGrid').innerHTML=S.divs.map(d=>`<div class="dord" style="--dc:var(--dv${d.hue||0})"><span class="ddot"></span><span class="dn">${escapeHtml(d.name)}</span>
-      <span class="dsw">${[0,1,2,3,4,5,6,7].map(h=>`<button class="sw${(d.hue||0)===h?' on':''}" data-dhue="${d.id}" data-h="${h}" style="--c:var(--dv${h})" aria-label="Color ${h+1}"></button>`).join('')}</span></div>`).join('');
+  if(S.divColor){   // choosing the orbs: one row per division, its name and the eight colors; a tap on the orb or name opens its symbols
+    $('#divGrid').innerHTML=S.divs.map(d=>{ const open=S.divOrb===d.id, at=Object.hasOwn(MC_ORBS,d.orb||'')?d.orb:'flag';
+      return `<div class="dpk" style="--dc:var(--dv${d.hue||0})"><button class="dpn" data-dorb="${d.id}" aria-expanded="${open}" aria-label="${escapeHtml(d.name)}: choose its symbol">${dvo(d.orb)}<span class="dn">${escapeHtml(d.name)}</span><span class="dcv">${ic('chevron-down')}</span></button>
+      <span class="dsw">${[0,1,2,3,4,5,6,7].map(h=>`<button class="sw${(d.hue||0)===h?' on':''}" data-dhue="${d.id}" data-h="${h}" style="--c:var(--dv${h})" aria-label="Color ${h+1}" aria-pressed="${(d.hue||0)===h}"></button>`).join('')}</span>
+      ${open?`<span class="dsy">${Object.keys(MC_ORBS).map(n=>`<button class="${n===at?'on':''}" data-dsym="${n}" data-id="${d.id}" aria-label="Symbol: ${n}" aria-pressed="${n===at}">${dvo(n)}</button>`).join('')}</span>`:''}</div>`; }).join('');
     $('#hallH').hidden=true; $('#divHall').innerHTML=''; return; }
   if(S.divReorder){   // arranging: one compact row per division with ↑ / ↓
-    $('#divGrid').innerHTML=S.divs.map((d,i)=>`<div class="dord" style="--dc:var(--dv${d.hue||0})"><span class="ddot"></span><span class="dn">${escapeHtml(d.name)}</span>
+    $('#divGrid').innerHTML=S.divs.map((d,i)=>`<div class="dord" style="--dc:var(--dv${d.hue||0})">${dvo(d.orb)}<span class="dn">${escapeHtml(d.name)}</span>
       <button class="btn" data-dmv="${d.id}" data-dir="-1" ${i?'':'disabled'} aria-label="Move up">↑</button><button class="btn" data-dmv="${d.id}" data-dir="1" ${i<S.divs.length-1?'':'disabled'} aria-label="Move down">↓</button></div>`).join('');
     $('#hallH').hidden=true; $('#divHall').innerHTML=''; return; }
   $('#divGrid').innerHTML=S.divs.map(d=>{ const t=d.battles?tierOf(d.defenses):null, mini=d.top.slice(1,5);
@@ -2327,10 +2339,10 @@ function drawDivs(){
     const pills=d.battles?[(t?t[2]+' · ':'')+`${d.defenses} defense${d.defenses===1?'':'s'}`, `${d.battles} bout${d.battles===1?'':'s'}`]:['No bouts yet'];
     const fo=Math.min(d.fought||0,d.members);   // members that have fought here
     if(!d.champ) return `<div class="dcard" style="--dc:var(--dv${d.hue||0})"><button class="dopen" data-div="${d.id}" aria-label="Open ${escapeHtml(d.name)}">
-      <span class="dmedia empty">No markers match now</span><span class="dname" style="display:block;margin:8px 4px 2px"><span class="ddot"></span>${escapeHtml(d.name)}</span></button></div>`;
+      <span class="dmedia empty">No markers match now</span><span class="dname" style="display:block;margin:8px 4px 2px">${dvo(d.orb)}${escapeHtml(d.name)}</span></button></div>`;
     return `<div class="dcard" style="--dc:var(--dv${d.hue||0})"><button class="dopen" data-div="${d.id}" aria-label="Open ${escapeHtml(d.name)}">
       <span class="dmedia ${t?'tier-'+t[1]:''}" data-pv="${d.champ}">${dImg(d.champ)}<i class="dbadge ${t?'ink-'+t[1]:''}">${CROWN}${d.battles?`Top of ${d.members}`:label}</i><i class="dcount${fo===d.members?' full':''}" style="--p:${d.members?fo/d.members:0}" title="${fo} of ${d.members} markers have fought here"><span class="ring"></span>${fo}/${d.members}<small>fought</small></i>
-        <span class="dover"><span class="dname" style="display:block">${escapeHtml(d.name)}</span><span class="dsub">${escapeHtml(mLabel(d.champ))}</span><span class="dpills">${pills.map(x=>`<span>${x}</span>`).join('')}</span></span></span></button>
+        <span class="dover"><span class="dname" style="display:block">${dvo(d.orb)}${escapeHtml(d.name)}</span><span class="dsub">${escapeHtml(mLabel(d.champ))}</span><span class="dpills">${pills.map(x=>`<span>${x}</span>`).join('')}</span></span></span></button>
       <div class="dchin"><span class="dmini">${mini.map((x,k)=>`<span data-m="${x[0]}">${dImg(x[0])}<i>${k+2}</i></span>`).join('')}</span>
       ${d.members>1?`<button class="dbat" data-fight="${d.id}">${ic('swords')} Battle</button>`:''}</div></div>`; }).join('')
     +`<button class="dnew" id="divNew">${ic('plus')} New division<small>Wall → filter → ${DIVB}</small></button>`;
@@ -2348,7 +2360,7 @@ function drawDiv(id, all){
   box.style.setProperty('--dc',`var(--dv${d.hue||0})`); box.className='dtheme';
   const pills=d.battles?[`${d.defenses} defense${d.defenses===1?'':'s'}`, d.since&&`since ${dDate(d.since)}`, `${d.battles} bouts`].filter(Boolean):['No bouts yet'];
   box.innerHTML=`<div class="dtop"><button class="btn" id="divBack" aria-label="Back to the divisions">←<span class="bkw"> Divisions</span></button><span class="sp"></span><button class="btn" id="divRen">Rename</button><button class="btn" id="divWall">Edit filter</button><button class="btn" id="divReset">Reset</button><button class="btn" id="divDel">${ic('delete')}Delete</button></div>
-    <h2 class="dhead" style="margin:6px 0 0;font-size:24px">${escapeHtml(d.name)}</h2>
+    <h2 class="dhead" style="margin:6px 0 0;font-size:24px">${dvo(d.orb)}${escapeHtml(d.name)}</h2>
     <div class="dchips">${chips.map(c=>`<span>${escapeHtml(c)}</span>`).join('')}<small class="muted" style="align-self:center">${d.members} markers · live</small></div>
     ${d.champ?`<div class="dhero2"><span class="dmedia ${t?'tier-'+t[1]:''}" data-pv="${d.champ}" data-full="1" data-m="${d.champ}" role="button" tabindex="0" aria-label="Champion: open the marker">${dImg(d.champ)}<i class="dbadge ${t?'ink-'+t[1]:''}">${CROWN}${!d.battles?'Top seed':'Champion'+(t?' · '+t[2]:'')}</i>
         <span class="dover"><span class="dname" style="display:block">${escapeHtml(mLabel(d.champ))}</span><span class="dpills">${pills.map(x=>`<span>${x}</span>`).join('')}</span></span></span>
@@ -2375,7 +2387,11 @@ async function divToWall(d){   // the division's filter on Wall (Wall shows the 
 document.addEventListener('click',async e=>{
   const fb=e.target.closest('[data-fight]'); if(fb){ divFight(fb.dataset.fight); return; }
   if(e.target.closest('#divOrd')){ S.divReorder=!S.divReorder; drawDivs(); return; }
-  if(e.target.closest('#divCol')){ S.divColor=!S.divColor; drawDivs(); return; }
+  if(e.target.closest('#divCol')){ S.divColor=!S.divColor; S.divOrb=null; drawDivs(); return; }
+  const ob=e.target.closest('[data-dorb]'); if(ob){ S.divOrb=S.divOrb===ob.dataset.dorb?null:ob.dataset.dorb; drawDivs(); return; }
+  const sy=e.target.closest('[data-dsym]'); if(sy){ const d=S.divs.find(x=>x.id===sy.dataset.id), was=d?.orb; if(!d) return;
+    d.orb=sy.dataset.dsym; drawDivs(); dvStale();
+    postJSON('/api/bookmarks/hue',{id:d.id,orb:d.orb}).then(([ok,j])=>{ if(!ok){ d.orb=was; drawDivs(); toast('Symbol not saved: restart the server after updating?'); } }); return; }
   const sw=e.target.closest('[data-dhue]'); if(sw){ const d=S.divs.find(x=>x.id===sw.dataset.dhue), h=+sw.dataset.h; if(!d) return;
     const was=d.hue; d.hue=h; drawDivs(); dvStale();
     postJSON('/api/bookmarks/hue',{id:d.id,hue:h}).then(([ok,j])=>{ if(!ok){ d.hue=was; drawDivs(); toast(j.status===404||/not found/i.test(j.error||'')?'Color not saved: restart the server (it still runs an older version)':j.error||'Color not saved'); } }); return; }
@@ -2389,7 +2405,7 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('#divBack')){ MEM.set('divOpen',''); drawDivs(); return; }
   if(!d) return;
   if(e.target.closest('#divAll')) return divAll(d.id);
-  if(e.target.closest('#divWall')){ S.editDiv={id:d.id,name:d.name,hue:d.hue||0}; return divToWall(d); }
+  if(e.target.closest('#divWall')){ S.editDiv={id:d.id,name:d.name,hue:d.hue||0,orb:d.orb}; return divToWall(d); }
   if(e.target.closest('#divRen')){ const name=prompt('Rename the division (its battles and title history stay)',d.name); if(!name||name.trim()===d.name) return;
     const [ok,j]=await postJSON('/api/bookmarks/rename',{id:d.id,name}); if(!ok){ toast(j.error||'Not renamed'); return; } d.name=j.bm.name; drawDiv(d.id); toast('Renamed'); return; }
   if(e.target.closest('#divReset')){ if(!confirm(`Reset the ranking of “${d.name}”? Its ladder, champion and title history start again from the overall rating. Its ${d.battles} bouts are kept aside (not deleted); the overall rating is not changed.`)) return;
@@ -2401,7 +2417,7 @@ const wallFilterOn=()=>!!($('#lq').value.trim()||$('#lset').value||$('#lps').val
 function divbSync(){ const b=$('#lDiv'); if(!b) return; const on=wallFilterOn()&&!S.listScene; b.innerHTML=DIVB; b.disabled=!on; b.classList.toggle('on',on);
   const ed=$('#ldivEdit'); ed.hidden=!S.editDiv;
   if(S.editDiv){ ed.style.setProperty('--dc',`var(--dv${S.editDiv.hue})`);
-    ed.innerHTML=`<b><span class="ddot"></span>${escapeHtml(S.editDiv.name)}</b><button class="btn primary" id="divSaveF" ${on?'':'disabled'}>${ic('save')}Save filter</button><button class="btn" id="divCancelF" aria-label="Stop editing">×</button>`; } }
+    ed.innerHTML=`<b>${dvo(S.editDiv.orb)}${escapeHtml(S.editDiv.name)}</b><button class="btn primary" id="divSaveF" ${on?'':'disabled'}>${ic('save')}Save filter</button><button class="btn" id="divCancelF" aria-label="Stop editing">×</button>`; } }
 async function divSaveFilter(id, name){
   const lset=$('#lset').value, ac=lset.startsWith('a:')?(S.result?.clusters||[]).find(c=>'a:'+c.label===lset):null;
   return postJSON('/api/bookmarks/save',{...(id?{id}:{}),...(name?{name}:{}),filter:{lq:$('#lq').value.trim(),scope:fopt('lq','scope')||'all',lset,lps:$('#lps').value,lshow:$('#lshow').value},auto:ac?ac.members:null}); }

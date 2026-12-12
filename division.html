@@ -36,8 +36,8 @@ body.title header{background:linear-gradient(100deg,color-mix(in srgb,var(--gold
 .bar a{color:var(--accent);text-decoration:none;font-size:14px;white-space:nowrap}
 .bar h1{font-size:18px;font-weight:750;letter-spacing:-.01em;color:var(--head);margin:0;flex:1;min-width:0;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
 .bar h1 span{overflow:hidden;text-overflow:ellipsis}
-.ddot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--dc)}
-body.title .ddot{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+.bar h1 .dvo{font-size:22px}
+body.title .bar .dvo{--dc:var(--gold)}
 .muted{color:var(--sub);font-size:13px}
 /* the two markers: the challenger on top, the one it challenges below */
 .arena{position:relative;flex:1 1 0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:4px 10px;max-width:760px;width:100%;margin:0 auto}
@@ -287,7 +287,7 @@ body.title .tr.me .bar{background:var(--gold)}
 </head>
 <body>
 <div class="main">
-<header><div class="bar"><a href="/" id="back" aria-label="Back">←<span class="bk"> Back</span></a><h1><i class="ddot"></i><span id="name"></span></h1><a class="belt" id="belt" target="_blank" rel="noopener" hidden style="display:none"></a><span data-navmenu></span></div>
+<header><div class="bar"><a href="/" id="back" aria-label="Back">←<span class="bk"> Back</span></a><h1><span id="orb" style="display:contents"></span><span id="name"></span></h1><a class="belt" id="belt" target="_blank" rel="noopener" hidden style="display:none"></a><span data-navmenu></span></div>
   <div class="phase" id="phase" hidden><span class="pb" id="pb"></span><span class="sl" id="sl" hidden></span><span class="pl" id="pl"><i id="plw"></i></span><span class="pc"></span></div></header>
 <div class="arena" id="arena"><div class="empty">Loading…</div></div>
 <div class="acts">
@@ -332,7 +332,7 @@ const pos=id=>S.lad.indexOf(id);   // 0 = #1
 function board(j){   // the PC's ladder after each bout
   S.lad=j.lad||[]; if(!S.lad0) S.lad0=[...S.lad]; S.n=j.n||0; S.wl=j.wl||{}; S.need=j.need||[]; S.info=j.info||{}; S.form=j.form||{}; S.bouts=j.bouts||{}; S.def=j.defenses||0;
   if(j.tv!=null) S.tv=j.tv;
-  if(j.bm){ $('#name').textContent=j.bm.name; document.title=j.bm.name; document.body.style.setProperty('--dc',`var(--dv${j.bm.hue||0})`); }
+  if(j.bm){ $('#name').textContent=j.bm.name; $('#orb').innerHTML=dvo(j.bm.orb); document.title=j.bm.name; document.body.style.setProperty('--dc',`var(--dv${j.bm.hue||0})`); }
   const c=S.lad[0], bl=$('#belt');
   if(c){ const was=bl.dataset.id; bl.hidden=false; bl.href=`/?m=${encodeURIComponent(c)}`; bl.setAttribute('aria-label','Champion: open the marker');
     if(was!==c||bl.dataset.d!==String(S.def)){ bl.innerHTML=`${CROWN}${S.def?`<b>${S.def}</b>`:''}`; bl.dataset.d=String(S.def);

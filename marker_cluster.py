@@ -2510,9 +2510,15 @@ class App:
         st["bms"].sort(key=lambda b: rank.get(b["id"], len(rank)))
         self.bm_save_store()
 
-    def bm_hue(self, bid, hue):
-        """A division's color: one of the page's eight (--dv0..7)"""
+    def bm_hue(self, bid, hue=None, orb=None):
+        """A division's color, one of the page's eight (--dv0..7), or its orb's symbol (a name in icons.js, MC_ORBS)"""
         b = self.bm_get(bid)
+        if orb is not None:
+            if not b or not re.fullmatch(r"[a-z][a-z-]{0,23}", str(orb)):
+                return None
+            b["orb"] = str(orb)
+            self.bm_save_store()
+            return b
         try:
             hue = int(hue)
         except (TypeError, ValueError):
@@ -2682,7 +2688,7 @@ class App:
                         f.append("W" if sc == 1 else "L" if sc == 0 else "D"); del f[:-5]
             reign = reigns[-1] if reigns and reigns[-1]["id"] == cur and reigns[-1]["to"] is None else None
             out.append({"id": b["id"], "name": b["name"], "filter": b["filter"], "members": len(res), "fought": len(fought & set(res)), "battles": b["battles"],
-                        "hue": b.get("hue", (int(b["id"]) - 1) % 8),
+                        "hue": b.get("hue", (int(b["id"]) - 1) % 8), "orb": b.get("orb"),
                         "top": [[k, res[k][0], res[k][3]] for k in top[:10]],
                         "champ": cur, "defenses": reign["defenses"] if reign else 0, "since": reign["from"] if reign else None,
                         "lineage": reigns[::-1][:30], "form": {k: "".join(v) for k, v in form.items()}})
@@ -2744,7 +2750,7 @@ class App:
         cur = lad[0] if lad else None
         reign = reigns[-1] if reigns and reigns[-1]["id"] == cur and reigns[-1]["to"] is None else None
         b = self.bm_get(bid) or {}
-        return {"bm": {"id": bid, "name": b.get("name", ""), "hue": b.get("hue", (int(bid) - 1) % 8 if bid.isdigit() else 0)},
+        return {"bm": {"id": bid, "name": b.get("name", ""), "hue": b.get("hue", (int(bid) - 1) % 8 if bid.isdigit() else 0), "orb": b.get("orb")},
                 "lad": lad, "need": need, "info": info, "form": {k: "".join(v) for k, v in form.items() if k in info},
                 "bouts": {k: v for k, v in bouts.items() if k in info}, "n": len(blog),
                 "wl": {k: v for k, v in wl.items() if k in info},
@@ -2756,7 +2762,7 @@ class App:
         leaves out the ones that no longer match the filter (bm_ladder would change the saved ladder)"""
         st = self.bm_store()
         return [{"id": b["id"], "name": b["name"], "filter": b["filter"], "auto": b.get("auto"),
-                 "hue": b.get("hue", (int(b["id"]) - 1) % 8), "lad": st.get("ladder", {}).get(b["id"]) or [],
+                 "hue": b.get("hue", (int(b["id"]) - 1) % 8), "orb": b.get("orb"), "lad": st.get("ladder", {}).get(b["id"]) or [],
                  "fought": sorted({x for e in st["log"].get(b["id"], []) for x in (e["a"], e["b"])})} for b in self.bm_list()]
 
     def bm_nominees(self):
@@ -4605,8 +4611,8 @@ def make_handler(app: App):
             if path == "/api/bookmarks/order":   # the Divisions tab's order: {ids}
                 app.bm_order(data.get("ids") if isinstance(data.get("ids"), list) else [])
                 return self.json(200, {"bms": app.bm_list()})
-            if path == "/api/bookmarks/hue":   # a division's color: {id, hue 0-7}
-                b = app.bm_hue(data.get("id"), data.get("hue"))
+            if path == "/api/bookmarks/hue":   # a division's color or symbol: {id, hue 0-7} or {id, orb}
+                b = app.bm_hue(data.get("id"), data.get("hue"), data.get("orb"))
                 return self.json(200 if b else 400, {"bm": b} if b else {"error": "Color not set"})
             if path == "/api/bookmarks/reset":   # a division's ranking starts again (its battles are archived)
                 return self.json(200 if app.bm_reset(data.get("id")) else 404, {"ok": True})
