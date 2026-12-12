@@ -124,6 +124,16 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chip{border:0;background:var(--raised);padding:5px 10px;cursor:pointer}
 .chip small{color:var(--sub);margin-left:4px}
+/* division badges at the right end of the performers' row (a group: it moves to the next line as a whole) */
+.chips.pfs{align-items:flex-start}.chips.pfs[hidden]{display:none}
+.dvbs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto;max-width:100%}
+.dvbs:empty{display:none}
+.chip.dvb{display:inline-flex;align-items:center;gap:4px;padding:0 9px;font-weight:700;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--dc) 80%,#fff);background:color-mix(in srgb,var(--dc) 24%,var(--card))}
+.chip.dvb svg{width:14px;height:14px;color:var(--dc)}
+.chip.dvb.new{background:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 45%,transparent);font-weight:600}
+.chip.dvb.rest{color:var(--sub);background:var(--raised);font-weight:600}
+.drow.here,.dhero2 .here{animation:dvHere 2.4s ease both}
+@keyframes dvHere{0%,60%{box-shadow:0 0 0 2px var(--dc),0 0 14px color-mix(in srgb,var(--dc) 55%,transparent)}100%{box-shadow:0 0 0 2px transparent}}
 .chips .chip.pf{background:transparent;outline:1px solid var(--accent);color:var(--accent)}
 .addtag{margin:-2px 0 10px}
 .lctl select.on{border-color:var(--accent);color:var(--accent)}
@@ -165,6 +175,16 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .th .rk{z-index:2}
 .th span{z-index:2;position:absolute;left:0;right:0;bottom:0;font-size:11px;color:#fff;padding:12px 6px 3px;
   background:linear-gradient(transparent,rgba(0,0,0,.7));text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Wall: the divisions a marker belongs to, as the card's lower rim: a see-through strip behind the card that shows only
+   below it, in the gap between the rows (nothing lies on the picture). Filled from the left in the Divisions tab's
+   order; skewed, so each color is longer at the bottom. One plain gradient, nothing moves */
+#lgrid .th.hasdv{overflow:visible;isolation:isolate}
+#lgrid .th.hasdv>img,#lgrid .th.hasdv>video{border-radius:inherit}
+#lgrid .th.hasdv>span{border-radius:0 0 8px 8px}#lgrid.big .th.hasdv>span{border-radius:0 0 10px 10px}
+.th .dvl{position:absolute;left:0;right:0;bottom:-2px;height:14px;z-index:-1;border-radius:0 0 9px 9px;overflow:hidden;pointer-events:none}
+.th.dud .dvl{clip-path:inset(12px 0 0)}   /* its picture is see-through */
+#lgrid.big .th .dvl{border-radius:0 0 11px 11px}
+.th .dvl b{position:absolute;left:0;top:0;bottom:0;transform:skewX(60deg);transform-origin:0 100%}
 .more{width:100%;margin-top:8px}
 .pager{display:flex;justify-content:center;align-items:center;gap:8px;margin:12px 0 4px;font-size:14px}
 .pager:empty{display:none}
@@ -1362,7 +1382,7 @@ function openSheet(id){
     return `<div class="plist" id="blist" style="display:none"><a href="/battle?m=${encodeURIComponent(id)}" title="7 battles to rate this marker, then a new climb from the bottom">Rating battle</a>${n?`<a href="/battle?m=${encodeURIComponent(id)}&mode=scene" title="Winner stays on against the other ${n} marker${n>1?'s':''} of this scene (rated or not); the winner goes on to the 7 battles">Scene battle · ${n+1}</a>`:''}<a href="/battle?m=${encodeURIComponent(id)}&mode=challenge" title="Gem hunt: up to 7 unrated markers try to beat this one">Gem hunt</a></div>`; })()}<div class="pvbox" id="pvbox"><img id="sheetImg" src="/thumbs/${id}.jpg?v=${S.tv}" alt="">${m.d?'':dlButton(id)}${stepNav(id)}</div>
     ${(()=>{ const [main,rest]=bigCap(m); return `<div class="mhead"><div class="cap1"><h3>${escapeHtml(main)} <span class="tm">· ${fmtTime(m.s)}</span></h3></div><div class="actrow" data-wltitle="${escapeHtml(main)}">${S.previewKind==='video'&&!m.d?`<span class="pill"><button class="spk" id="spk" aria-label="Sound" title="Sound on / off">${ic('volume-off')}</button></span>`:''}<span class="pill">${wlButtons('m',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('m',id)}</span></div></div>
     <div class="cap2" style="margin-bottom:${(m.pf||[]).length?4:10}px">${escapeHtml(rest.join(' · '))}${m.sc&&!m.d?` <a class="sclink" href="/scenes?open=${encodeURIComponent(m.sc)}" target="_blank" rel="noopener" title="This scene in the Scenes module (new tab)" aria-label="Scene details">↗</a>`:''}</div>`; })()}
-    ${(m.pf||[]).length?`<div class="chips pfs">${m.pf.map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}${window.mcPSearch?mcPSearch.btn({performer:m.pf,title:m.st,code:(S.scn[m.sc]||[])[1],studio:(S.scn[m.sc]||[])[0]}):''}</div>`:''}
+    ${(m.pf||[]).length||!m.d?`<div class="chips pfs"${(m.pf||[]).length?'':' hidden'}>${(m.pf||[]).map(n=>`<button class="chip pf" data-pf="${escapeHtml(n)}" title="Show markers with ${escapeHtml(n)}">${escapeHtml(n)}</button>`).join('')}${(m.pf||[]).length&&window.mcPSearch?mcPSearch.btn({performer:m.pf,title:m.st,code:(S.scn[m.sc]||[])[1],studio:(S.scn[m.sc]||[])[0]}):''}<span class="dvbs" id="dvbs"></span></div>`:''}
     ${localBox(id)}
     <div class="muted" style="margin-bottom:6px">${S.allowWrite?'Tap a tag to remove it':'Struck-through tags are ignored (change that on the Tags tab)'}</div>
     <div class="chips">${(()=>{ const H=S.heldT[id]||{}, gl=[...m.g,...Object.keys(H).filter(t=>H[t].op==='remove'&&!m.g.includes(t))];
@@ -1379,6 +1399,7 @@ function openSheet(id){
   $('#sheet').scrollTop=0;
   $('#sheet').classList.add('on'); $('#sheetBg').classList.add('on'); document.body.classList.add('sheet-open');
   S.sheetId=id; const sheetGen=S.sheetGen=(S.sheetGen||0)+1;
+  if(!m.d) dvBadges(id);
   if(!m.d && S.previewKind==='video'){   // video preview; falls back to the animated image if Stash has no video
     const v=document.createElement('video');
     Object.assign(v,{muted:true,loop:true,autoplay:true,playsInline:true,preload:'auto'}); v.setAttribute('playsinline','');
@@ -1536,7 +1557,7 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyBat
 async function saveMeta(id, body){
   const [ok,j]=await postJSON('/api/marker/meta',{id,...body});
   if(!ok){ toast(j.error||'Could not save'); return false; }
-  const m=S.markers[id]; delete m.r; delete m.po; delete m.L; Object.assign(m,j.m); mhay(m);
+  const m=S.markers[id]; delete m.r; delete m.po; delete m.L; Object.assign(m,j.m); mhay(m); dvStale(); if(currentView==='list') dvBars();
   if(S.sheetId===id){ const y=$('#sheet').scrollTop; if(Object.prototype.hasOwnProperty.call(body,'rating')){const box=$('#sheet .local'); if(box)box.outerHTML=localBox(id);}else openSheet(id,true); $('#sheet').scrollTop=y; }
   if(currentView==='list'&&Object.prototype.hasOwnProperty.call(body,'rating')){const sum=$('#lsum');if(!sum.textContent.includes('· ratings changed'))sum.textContent+=' · ratings changed (order held)';}
   if(currentView==='list') for(const card of document.querySelectorAll('#lgrid .th')){ if(card.dataset.m!==id)continue; const badge=card.querySelector('.rk'); const rank=badge?.textContent.match(/^#\d+ · /)?.[0]||''; if(m.r==null)badge?.remove(); else if(badge)badge.textContent=rank+'★'+m.r; else {const b=document.createElement('i');b.className='rk';b.textContent='★'+m.r;card.prepend(b);} }
@@ -1622,6 +1643,7 @@ function renderList(keep){
   $('#lPager').innerHTML=pagerHtml(S.listPage,pages,false,'data-lpg');
   if(pages>1) $('#lsum').textContent+=` · ${off+1}–${Math.min(ids.length,off+LP)}`;
   psSync();
+  dvBars();
   watchPlay();
 }
 
@@ -2220,14 +2242,74 @@ async function divMembers(b){
   const f=b.filter||{}, st=divSet(f,b.auto); if(st.gone) return [];
   return wallIds({pq:parseQuery(f.lq||''), show:f.lshow||'all', inSet:st.inSet, ps:await psMembers(f.lps), scope:f.scope||'all'});
 }
+/* Marker details: this marker's place in every division it belongs to, as small badges (the division's color, #place) at
+   the right end of the performers' row. Filled: it has fought there; an outline only: no bout yet, so the place just
+   follows the overall rating. A tap opens the division at this marker. Reads the saved ladders without changing them
+   (/api/division/board would fit the ladder to the members sent). */
+async function dvRanks(){   // [{id, name, hue, n, pos: {marker: place}, fought}], kept for a minute and until something changes
+  const c=S.dvr; if(c&&Date.now()-c.t<c.keep) return c.p;
+  const o=S.dvr={t:Date.now(), keep:6e4};
+  return o.p=(async()=>{
+    const [ok,j]=await postJSON('/api/divisions/ranks',{}); if(!ok){ o.keep=5e3; return o.v=[]; }
+    const out=[];
+    for(const b of j.divs||[]){ const f=b.filter||{};
+      if(divSet(f,b.auto).gone||f.lps&&!(await psMembers(f.lps))){ o.keep=5e3; continue; }   // its cluster or group is not loaded (yet)
+      const mem=new Set((await divMembers(b)).filter(x=>!S.markers[x].d)), lad=b.lad.filter(x=>mem.has(x)), have=new Set(lad), r=x=>S.markers[x].r??-1;
+      lad.push(...[...mem].filter(x=>!have.has(x)).sort((x,y)=>r(y)-r(x)||(x<y?-1:1)));   // not on the ladder yet: below it, as the server will add them
+      out.push({id:b.id, name:b.name, hue:b.hue||0, n:lad.length, pos:Object.fromEntries(lad.map((x,k)=>[x,k+1])), fought:new Set(b.fought)}); }
+    return o.v=out; })().catch(()=>{ o.keep=5e3; return o.v=[]; });
+}
+const dvStale=()=>{ S.dvr=null; };
+async function dvBadges(id){
+  const gen=S.sheetGen, draw=ds=>{ const box=$('#dvbs'); if(!box||S.sheetId!==id||S.sheetGen!==gen) return;
+    const mine=ds.filter(d=>d.pos[id]).map(d=>({...d, at:d.pos[id], on:d.fought.has(id)})).sort((a,b)=>b.on-a.on);   // fought ones first, else the Divisions tab's order
+    const one=d=>{ const t=`${d.name} · #${d.at} / ${d.n}${d.on?'':' · no bouts yet'}`;
+      return `<button class="chip dvb${d.on?'':' new'}" data-dvgo="${d.id}" style="--dc:var(--dv${d.hue})" data-tip="${escapeHtml(t)}" aria-label="${escapeHtml('Division: '+t)}">${d.at===1?CROWN:ic('division')}#${d.at}</button>`; };
+    const show=mine.length>4?3:mine.length;   // a "+1" would take the place of the badge itself
+    box.innerHTML=mine.slice(0,show).map(one).join('')+(mine.length>show?`<button class="chip dvb rest" data-dvmore="1" aria-label="${mine.length-show} more divisions">+${mine.length-show}</button>`:'');
+    box._rest=mine.slice(show).map(one).join('');
+    if(mine.length) box.parentElement.hidden=false; };
+  const c=S.dvr; if(c&&c.v&&Date.now()-c.t<c.keep) return draw(c.v);   // known already: there with the rest of the details
+  draw(await dvRanks());
+}
+// Wall's division bars: each division takes a fifth of the width (more than five share it all), the colors run into each
+// other without a line; fainter where the marker has not fought yet. Put on the cards already there: nothing is loaded for them
+const DVL=[60,28];   // how strong a color is, %: fought there, no bouts yet
+function dvBar(mine){
+  const n=mine.length, w=100/n, b=w*.14, c=d=>`color-mix(in srgb,var(--dv${d.hue}) ${d.on?DVL[0]:DVL[1]}%,transparent)`;
+  return `<i class="dvl"><b style="width:${Math.min(100,n*20)}%;background:linear-gradient(90deg,${mine.map((d,k)=>`${c(d)} ${k?(k*w+b).toFixed(1):0}%,${c(d)} ${k<n-1?((k+1)*w-b).toFixed(1):100}%`).join(',')})"></b></i>`;
+}
+async function dvBars(){
+  const draw=ds=>{ if(currentView!=='list') return;
+    for(const t of document.querySelectorAll('#lgrid .th')){ const id=t.dataset.m, mine=ds.filter(d=>d.pos[id]).map(d=>({hue:d.hue, on:d.fought.has(id)}));
+      t.querySelector('.dvl')?.remove(); t.classList.toggle('hasdv',mine.length>0);
+      if(mine.length) t.insertAdjacentHTML('beforeend',dvBar(mine)); } };
+  const c=S.dvr; if(c&&c.v&&Date.now()-c.t<c.keep) return draw(c.v);
+  draw(await dvRanks());
+}
+addEventListener('pageshow',()=>{ if(S.markers&&currentView==='list') dvBars(); });   // back from a battle
+function divHere(){   // opened from a badge: go to that marker's place and light it up for a moment
+  const h=S.divHere; if(!h) return; const el=$('#divOne').querySelector(`.drow[data-m="${CSS.escape(h.m)}"],.dhero2 [data-m="${CSS.escape(h.m)}"]`);
+  if(!el) return false;
+  S.divHere=null; requestAnimationFrame(()=>requestAnimationFrame(()=>{ el.scrollIntoView({block:'center'}); el.classList.add('here'); setTimeout(()=>el.classList.remove('here'),2400); }));
+  return true;
+}
+document.addEventListener('click',e=>{
+  const mo=e.target.closest('[data-dvmore]'); if(mo){ const box=mo.parentElement; mo.remove(); box.insertAdjacentHTML('beforeend',box._rest||''); return; }
+  const g=e.target.closest('[data-dvgo]'); if(!g||!S.sheetId) return;
+  S.divHere={m:S.sheetId, d:g.dataset.dvgo}; S.divReorder=S.divColor=false; MEM.set('divOpen',g.dataset.dvgo); closeSheet(); showView('div',true);
+});
+addEventListener('pageshow',dvStale); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) dvStale(); });   // a battle may have moved it
 async function renderDivs(){
-  if(currentView!=='div') return;
+  if(currentView!=='div') return; dvStale();
   const [ok0,j0]=await postJSON('/api/bookmarks',{}); if(!ok0){ $('#divGrid').innerHTML=`<div class="empty">${escapeHtml(j0.error||'Restart the server after updating')}</div>`; return; }
   S.bmAuto=Object.fromEntries((j0.bms||[]).map(b=>[b.id,b.auto]));
   const members={}; for(const b of j0.bms||[]) members[b.id]=await divMembers(b);
   const [ok,j]=await postJSON('/api/divisions',{members}); if(!ok) return;
   S.divs=j.divs||[]; S.divMembers=members;
-  const open=MEM.get('divOpen'); if(open&&S.divs.some(d=>d.id===open)) return drawDiv(open);
+  const open=MEM.get('divOpen'); if(open&&S.divs.some(d=>d.id===open)){ drawDiv(open);
+    if(S.divHere&&S.divHere.d===open&&divHere()===false){ await divAll(open); divHere(); }   // below the ones listed first: the whole ladder
+    S.divHere=null; return; }
   drawDivs();
 }
 // Champions play (muted, looped) while on screen: up to cap at once; none with reduced motion
@@ -2322,10 +2404,10 @@ document.addEventListener('click',async e=>{
   if(e.target.closest('#divOrd')){ S.divReorder=!S.divReorder; drawDivs(); return; }
   if(e.target.closest('#divCol')){ S.divColor=!S.divColor; drawDivs(); return; }
   const sw=e.target.closest('[data-dhue]'); if(sw){ const d=S.divs.find(x=>x.id===sw.dataset.dhue), h=+sw.dataset.h; if(!d) return;
-    const was=d.hue; d.hue=h; drawDivs();
+    const was=d.hue; d.hue=h; drawDivs(); dvStale();
     postJSON('/api/bookmarks/hue',{id:d.id,hue:h}).then(([ok,j])=>{ if(!ok){ d.hue=was; drawDivs(); toast(j.status===404||/not found/i.test(j.error||'')?'Color not saved: restart the server (it still runs an older version)':j.error||'Color not saved'); } }); return; }
   const mv=e.target.closest('[data-dmv]'); if(mv){ const i=S.divs.findIndex(d=>d.id===mv.dataset.dmv), j=i+(+mv.dataset.dir);
-    if(i<0||j<0||j>=S.divs.length) return; [S.divs[i],S.divs[j]]=[S.divs[j],S.divs[i]]; drawDivs();
+    if(i<0||j<0||j>=S.divs.length) return; [S.divs[i],S.divs[j]]=[S.divs[j],S.divs[i]]; drawDivs(); dvStale();
     postJSON('/api/bookmarks/order',{ids:S.divs.map(d=>d.id)}).then(([ok,j])=>{ if(!ok) toast(j.error||'Order not saved: restart the server after updating?'); }); return; }
   const c=e.target.closest('[data-div]'); if(c){ drawDiv(c.dataset.div); scrollTo(0,0); return; }
   if(!e.target.closest('#v-div')) return;
@@ -2476,6 +2558,8 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
 const setH=()=>{ document.documentElement.style.setProperty('--hdr',$('#hdr').offsetHeight+'px');
   const sb=document.querySelector('#v-clusters .search'); if(sb&&sb.offsetHeight) document.documentElement.style.setProperty('--srch',sb.offsetHeight+'px'); };
 addEventListener('resize',setH); setH(); setTimeout(setH,300);
+// the header's height changes with its summary line (one or two lines, per tab): the sticky rows below it follow
+if(window.ResizeObserver){ const o=new ResizeObserver(setH); o.observe($('#hdr')); const sb=document.querySelector('#v-clusters .search'); if(sb) o.observe(sb); }
 
 /* ── Fetch / restart ── */
 function renderFetch(f){

@@ -2751,6 +2751,14 @@ class App:
                 "defenses": reign["defenses"] if reign else 0, "tv": self.thumb_ver(), "preview_kind": self.preview_kind,
                 "version": {"running": VERSION, "files": disk_version()}}
 
+    def bm_ranks(self):
+        """Marker details' division badges: every division's saved ladder and who has fought there. Read only: the page
+        leaves out the ones that no longer match the filter (bm_ladder would change the saved ladder)"""
+        st = self.bm_store()
+        return [{"id": b["id"], "name": b["name"], "filter": b["filter"], "auto": b.get("auto"),
+                 "hue": b.get("hue", (int(b["id"]) - 1) % 8), "lad": st.get("ladder", {}).get(b["id"]) or [],
+                 "fought": sorted({x for e in st["log"].get(b["id"], []) for x in (e["a"], e["b"])})} for b in self.bm_list()]
+
     def bm_nominees(self):
         """Division ladders' champions (rated) and their top three unrated members: brought into the overall battles"""
         champs, unrated = set(), set()
@@ -4592,6 +4600,8 @@ def make_handler(app: App):
                 return self.json(200, {"bms": app.bm_list()})
             if path == "/api/divisions":   # the Divisions tab: {members: {id: [ids]}}
                 return self.json(200, {"divs": app.bm_summary(data.get("members") or {})})
+            if path == "/api/divisions/ranks":   # marker details: the ladders as they are (changes nothing)
+                return self.json(200, {"divs": app.bm_ranks()})
             if path == "/api/bookmarks/order":   # the Divisions tab's order: {ids}
                 app.bm_order(data.get("ids") if isinstance(data.get("ids"), list) else [])
                 return self.json(200, {"bms": app.bm_list()})

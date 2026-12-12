@@ -286,3 +286,11 @@ span.fsel>select{position:absolute;inset:0;width:100%;height:100%;max-width:none
 [data-fnote=chips]{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
 [data-fnote=chips]:empty{display:none}
 [data-fnote=chips] .fchip{margin:0}
+
+/* a battle's pick (Rating battle, Division): the winner's card grows a little, the other shrinks, until the next pair comes.
+   An animation, not a transition: the cards' own entrance animations hold their transform */
+.arena .card[data-side].win{z-index:2;animation:pickWin .24s cubic-bezier(.45,0,.25,1) both}
+.arena .card[data-side].lose{animation:pickLose .24s cubic-bezier(.45,0,.25,1) both}
+@keyframes pickWin{to{transform:scale(1.03)}}
+@keyframes pickLose{to{transform:scale(.95)}}
+@media (prefers-reduced-motion:reduce){ .arena .card[data-side].win,.arena .card[data-side].lose{animation:none} }
