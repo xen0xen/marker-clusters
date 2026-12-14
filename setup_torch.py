@@ -1,7 +1,8 @@
-"""Choose the PyTorch build during setup (Windows): with an NVIDIA graphics card, offer the CUDA build, which makes
+"""Choose the PyTorch build during setup (Windows, Linux): with an NVIDIA graphics card, offer the CUDA build, which makes
 vectorizing (markers, sprites) several to tens of times faster than the CPU build that a plain `pip install torch` gives.
 
-Run by setup.bat with the .venv Python. Running setup.bat again lets you change the choice.
+Linux: the CPU build unless the graphics card is chosen (a plain `pip install torch` brings the large CUDA build there).
+Run by setup.bat / setup.sh with the .venv Python. Running it again lets you change the choice.
 Standard library only (it runs before anything else is installed).
 """
 import subprocess
@@ -67,28 +68,30 @@ def pip(*args):
 
 
 def main():
-    if sys.platform != "win32":
+    linux = sys.platform.startswith("linux")
+    if sys.platform != "win32" and not linux:
         print("PyTorch: the standard build (Apple Silicon Macs use the GPU automatically).")
         return 0
     g = gpu()
     want = "cpu"
+    have = current()
+    setup = "setup.sh" if linux else "setup.bat"
     if g:
         name, cc, major = g
         tag = pick(cc, major)
         print(f"\nNVIDIA graphics card found: {name}")
         if tag is None:
-            print("Its driver is too old for PyTorch's GPU build. Update the NVIDIA driver and run setup.bat again to use it.")
+            print(f"Its driver is too old for PyTorch's GPU build. Update the NVIDIA driver and run {setup} again to use it.")
             print("Continuing with the CPU build (works, but vectorizing is much slower).")
         else:
             print("Using it (CUDA) makes vectorizing markers and sprites several to tens of times faster.")
             print("It downloads about 2.5 GB more than the CPU build.")
-            if ask("Use the graphics card (CUDA)?", True):
+            if ask("Use the graphics card (CUDA)?", not linux or have not in (None, "cpu")):
                 want = tag
     else:
         print("\nNo NVIDIA graphics card found: using the CPU build of PyTorch.")
 
-    have = current()
-    if have == want or (want == "cpu" and have is None):
+    if have == want or (want == "cpu" and have is None and not linux):
         if have:
             print(f"PyTorch ({have}) is already installed.")
         return 0   # a CPU install (or nothing to change) is left to requirements.txt

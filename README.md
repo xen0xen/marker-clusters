@@ -24,7 +24,7 @@ A separate UI for Stash (not a plugin), read-only by default. Made with AI assis
 ## Requirements
 
 - Stash with scene markers (sprites are needed for Sprite search)
-- Windows or macOS, and an internet connection during setup (Python comes with it; no separate install)
+- Windows, macOS or Linux (tried on Ubuntu 24.04; other systems at your own risk), and an internet connection during setup (Python comes with it; no separate install)
 - A few GB of disk for PyTorch and the image model; an NVIDIA GPU or Apple silicon makes vectorizing much faster
 
 ## Install (Windows)
@@ -46,6 +46,9 @@ address the window shows (e.g. `http://192.168.x.x:8766`).
 **macOS**: use the `-mac-dist.zip` and the `.command` scripts in place of the `.bat` files. Run
 `xattr -dr com.apple.quarantine ~/marker-cluster` once so macOS lets the scripts run.
 [Details](docs/GUIDE.md#macos).
+
+**Linux**: use the `-linux-dist.zip`; run `./setup.sh` once, then `./serve.sh`. [Details](docs/GUIDE.md#linux), and an
+[example for Docker](docs/DOCKER.md).
 
 ## Get Sprite search ready
 

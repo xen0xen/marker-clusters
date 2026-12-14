@@ -126,7 +126,7 @@ def start(conf):
         log("e", msg)
         return {"error": msg}
     folder = loc["folder"]
-    script = os.path.join(folder, loc.get("script") or ("serve.bat" if os.name == "nt" else "serve.command"))
+    script = os.path.join(folder, loc.get("script") or ("serve.bat" if os.name == "nt" else "serve.command" if sys.platform == "darwin" else "serve.sh"))
     log("i", f"Starting {script}")
     try:
         if os.name == "nt":
@@ -140,7 +140,7 @@ def start(conf):
         elif sys.platform == "darwin":
             subprocess.Popen(["open", "-a", "Terminal", script], cwd=folder)
         else:
-            subprocess.Popen(["sh", os.path.join(folder, "serve.command")], cwd=folder, start_new_session=True,
+            subprocess.Popen(["bash", script], cwd=folder, start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception as e:
         log("e", f"Could not start {script}: {e}")

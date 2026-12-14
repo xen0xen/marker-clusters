@@ -166,7 +166,7 @@ def write_location(port):
     try:
         p = location_file()
         p.parent.mkdir(parents=True, exist_ok=True)
-        script = "serve.bat" if os.name == "nt" else "serve.command"
+        script = "serve.bat" if os.name == "nt" else "serve.command" if sys.platform == "darwin" else "serve.sh"
         p.write_text(json.dumps({"folder": str(HERE), "script": script, "port": port}, indent=1), encoding="utf-8")
     except OSError:
         pass

@@ -28,8 +28,8 @@ Press **?** at the top of the page for the illustrated help (every screen, item 
 
 - All processing happens on the **computer**, next to Stash. The page is served by the script, so opening `index.html` directly won't work.
 - The phone only needs a browser. Use the same Wi-Fi, or Tailscale to connect from anywhere. Nothing is installed on the phone.
-- Keep `serve.bat` (Windows) or `serve.command` (macOS) running while you use it, with Stash running too.
-- Sections 1–5 describe Windows. On a Mac the steps are the same with `.command` scripts; see **macOS** below.
+- Keep `serve.bat` (Windows) or `serve.command` (macOS) / `serve.sh` (Linux) running while you use it, with Stash running too.
+- Sections 1–5 describe Windows. On a Mac the steps are the same with `.command` scripts; see **macOS** below. For Linux see **Linux**.
 
 ## 1. Setup (once)
 
@@ -137,9 +137,37 @@ Notes:
 - Command lines in this guide use Windows paths like `.venv\Scripts\python`; on a Mac use `.venv/bin/python`.
 - `common.sh` holds shared script code; don't run it on its own.
 
+## Linux
+
+The Linux package has `.sh` scripts, run in a terminal. Tried on Ubuntu 24.04 (x64); other systems should work but are not tested.
+
+1. Extract `marker-cluster-<version>-linux-dist.zip` and go into its `marker-cluster` folder.
+2. Install ffmpeg with your package manager if it is missing (`sudo apt install ffmpeg`).
+3. `./setup.sh` (once). Like setup.bat, it gets its own Python into the folder and installs the libraries. PyTorch is the **CPU build**; with an NVIDIA card it asks whether to use it (no, unless you answer y: about 2.5 GB more to download, vectorizing several to tens of times faster). Run it again to change the choice.
+4. `./serve.sh`, then finish the setup in the browser (section 2). `./fetch.sh` imports from the terminal, `./setup_text.sh` adds the neural text models.
+
+Notes:
+- **No desktop on that computer** (a server, a NAS): the setup page opens only on the computer itself. Put `STASH_URL` (and `STASH_API_KEY`) in `settings.sh`, run `./fetch.sh` once, then `./serve.sh`.
+- The background schedule's "when idle" cannot read the mouse and keyboard on Linux; use its hours instead.
+- **Start by itself** (systemd, as your own user): save this as `~/.config/systemd/user/marker-clusters.service` with your folder, then `systemctl --user enable --now marker-clusters` (and `loginctl enable-linger` to keep it running while you are logged out):
+  ```ini
+  [Unit]
+  Description=Marker Clusters
+
+  [Service]
+  ExecStart=/home/you/marker-cluster/serve.sh
+  Environment=MC_NO_BROWSER=1
+  KillSignal=SIGINT
+  Restart=on-failure
+
+  [Install]
+  WantedBy=default.target
+  ```
+- Docker: there is an example to build on, without support: [DOCKER.md](DOCKER.md).
+
 ## Updating
 
-**From Settings (recommended)**: Settings → **Updates** shows this copy's version and the newest release on GitHub; **Update** downloads that release's update zip for this system, checks it against the SHA-256 GitHub keeps for it (a mismatch changes nothing), copies the program files it replaces to `backups/update-<old version>-<time>/`, puts the new ones in place, installs new Python packages if `requirements.txt` changed, and restarts. Your files are never touched: `settings.bat` / `settings.sh`, `cache/`, `tools/`, `backups/`, and anything not in the update zip. If `serve.bat` / `serve.command` itself changed, close the server window and start serve again. **Check by itself once a day** (on by default) asks GitHub's release list a minute after start and then daily; when there is something new, a dot shows on the ☰ button on every page, the menu starts with "Update to …", and a note at the bottom appears once per release (Later hides it for that release). Turn it off and nothing goes to GitHub until you press Check for updates. Test builds (`-test`) are not on GitHub; a public release with the same number counts as newer.
+**From Settings (recommended)**: Settings → **Updates** shows this copy's version and the newest release on GitHub; **Update** downloads that release's update zip for this system, checks it against the SHA-256 GitHub keeps for it (a mismatch changes nothing), copies the program files it replaces to `backups/update-<old version>-<time>/`, puts the new ones in place, installs new Python packages if `requirements.txt` changed, and restarts. Your files are never touched: `settings.bat` / `settings.sh`, `cache/`, `tools/`, `backups/`, and anything not in the update zip. If `serve.bat` / `serve.command` / `serve.sh` itself changed, close the server window and start serve again. **Check by itself once a day** (on by default) asks GitHub's release list a minute after start and then daily; when there is something new, a dot shows on the ☰ button on every page, the menu starts with "Update to …", and a note at the bottom appears once per release (Later hides it for that release). Turn it off and nothing goes to GitHub until you press Check for updates. Test builds (`-test`) are not on GitHub; a public release with the same number counts as newer.
 
 **By hand**:
 
@@ -147,8 +175,8 @@ Each release comes as zips per system, with the version in the name:
 
 | Zip | Use | Settings file |
 |---|---|---|
-| `marker-cluster-<version>-windows-dist.zip` / `-mac-dist.zip` | New install, sharing | Included (blank template) |
-| `marker-cluster-<version>-windows-update.zip` / `-mac-update.zip` | Updating an install | Not included, so your settings stay |
+| `marker-cluster-<version>-windows-dist.zip` / `-mac-dist.zip` / `-linux-dist.zip` | New install, sharing | Included (blank template) |
+| `marker-cluster-<version>-windows-update.zip` / `-mac-update.zip` / `-linux-update.zip` | Updating an install | Not included, so your settings stay |
 
 Each contains `marker-cluster-<version>-<system>-<kind>/marker-cluster/<files>`. To update, copy the files from the update zip's `marker-cluster` folder over yours, press Settings → Restart server, and reload the page. `VERSION.txt` holds the version, and the serve window shows it at start.
 

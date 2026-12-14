@@ -1,0 +1,9 @@
+# Never in the image: your data, settings (API key) and the installed Python
+cache
+backups
+tools
+.venv
+settings.sh
+settings.bat
+**/__pycache__
+.git

@@ -2564,7 +2564,7 @@ function renderFetch(f){
   else if(f.ended) st = f.code===0 ? `Finished at ${f.ended}` : f.code===2 ? `Another fetch is already running (the fetch script?). Try again when it finishes.` : `Stopped with an error at ${f.ended} (code ${f.code}). See the log above.`;
   $('#fetchStat').textContent=st;
   $('#restartBtn').disabled=!S.restartable||f.running;
-  $('#restartNote').textContent = S.restartable ? 'Only needed after replacing the program files.' : 'Start the server with serve.bat (Windows) or serve.command (Mac) to enable this.';
+  $('#restartNote').textContent = S.restartable ? 'Only needed after replacing the program files.' : 'Start the server with serve.bat (Windows), serve.command (Mac) or serve.sh (Linux) to enable this.';
 }
 let fetchTimer;
 async function pollFetch(){

@@ -29,7 +29,7 @@ REPO = "xen0xen/marker-clusters"
 API = os.environ.get("MC_UPDATE_API") or f"https://api.github.com/repos/{REPO}/releases/latest"
 GH = os.environ.get("MC_UPDATE_GH") or "https://api.github.com"   # the Dev channel's API (a mock in tests)
 KEEP = {"settings.bat", "settings.sh", "cache", "tools", "backups", ".venv", "__pycache__", ".git"}   # top-level names never written
-SERVE = {"serve.bat", "serve.command", "common.sh"}   # run by the serve window: a change means starting it again by hand
+SERVE = {"serve.bat", "serve.command", "serve.sh", "common.sh"}   # run by the serve window: a change means starting it again by hand
 
 _lock = threading.Lock()
 _cache = {"t": 0.0, "info": None}
@@ -103,7 +103,7 @@ def start_auto(cache_root: Path, current_fn, log=print):
 
 
 def system():
-    return "windows" if os.name == "nt" else "mac"
+    return "windows" if os.name == "nt" else "mac" if sys.platform == "darwin" else "linux"
 
 
 def parse(v):
@@ -197,6 +197,8 @@ def apply(here: Path, current, log=print, busy=None, cache_root=None):
         raise RuntimeError("An update is already running")
     try:
         state.update(phase="Checking", error="", done=None)
+        if os.environ.get("MC_DOCKER"):   # it would be gone with the container
+            raise RuntimeError("In a container, updates come with a new image: see docs/DOCKER.md")
         why = busy() if busy else None
         if why:
             raise RuntimeError(why)
@@ -261,6 +263,8 @@ def apply(here: Path, current, log=print, busy=None, cache_root=None):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 tmp = dst.with_name(dst.name + ".mcnew")
                 tmp.write_bytes(new[rel])
+                if dst.suffix in (".sh", ".command"):   # still a program to run (a new file would lose that)
+                    os.chmod(tmp, 0o755)
                 os.replace(tmp, dst)
         except OSError as e:
             put_back()

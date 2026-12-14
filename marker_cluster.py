@@ -2941,8 +2941,15 @@ class App:
                                        "/System/Library/Fonts/Supplemental/Arial.ttf", "/Library/Fonts/Arial.ttf",
                                        "/System/Library/Fonts/Helvetica.ttc")]
         else:
-            cands = [Path(p) for p in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-                                       "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")]
+            cands = [Path(p) for p in ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",   # Debian, Ubuntu
+                                       "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc")]   # Arch
+            try:   # elsewhere: ask the system for one with Japanese glyphs
+                import subprocess
+                f = subprocess.run(["fc-match", "-f", "%{file}", "sans:lang=ja"], capture_output=True, text=True, timeout=10).stdout.strip()
+                cands += [Path(f)] if f else []
+            except (OSError, subprocess.SubprocessError):
+                pass
+            cands.append(Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"))
         return next((str(c) for c in cands if c.is_file()), None)
 
     def watermark_vf(self, m, txt, start, before=""):
@@ -4523,7 +4530,7 @@ def make_handler(app: App):
                         mid = data.get("model", te.DEFAULT_MODEL)
                         if mid != "tfidf" and importlib.util.find_spec("sentence_transformers") is None \
                                 and not os.environ.get("MARKER_CLUSTER_FAKE_TEXT"):
-                            return self.json(400, {"error": "This model needs extra packages. Run setup_text (.bat on Windows, .command on Mac) once, then Restart server."})
+                            return self.json(400, {"error": "This model needs extra packages. Run setup_text (.bat on Windows, .command on Mac, .sh on Linux) once, then Restart server."})
                         if app.text_job.running():
                             return self.json(409, {"error": "Already building"})
                         app.auto.text_start(mid, {"model": mid, "full": bool(data.get("full"))}, full=bool(data.get("full")))
@@ -4921,7 +4928,7 @@ def make_handler(app: App):
                 return self.json(200, {"ok": True})
             if path == "/api/restart":
                 if os.environ.get("MC_LOOP") != "1":
-                    return self.json(400, {"error": "Start the server with serve (.bat on Windows, .command on Mac) to use restart"})
+                    return self.json(400, {"error": "Start the server with serve (.bat on Windows, .command on Mac, .sh on Linux) to use restart"})
                 if app.fetch.running():
                     return self.json(409, {"error": "Wait for fetch to finish first"})
                 log("Restarting from the UI…")

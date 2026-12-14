@@ -4,7 +4,7 @@
   name: "Marker Clusters"
   metadata:
     description: "Starts Marker Clusters from Stash (Tasks), and tells it when markers or scenes change so it can fetch them by itself. What it does then is chosen in Marker Clusters (Settings → Automation)."
-  version: "1.3"
-  date: "2026-12-10 01:03:40"
+  version: "1.4"
+  date: "2026-12-14 01:00:07"
   path: marker-clusters.zip
-  sha256: 82b1ec6e21d6cb9a986360725f3a7fead735a1a6c05ac3ffa13dff4e5a7a3831
+  sha256: 333ee9220b9772cc6f4980255cb43110c0fcfcfe8ddc6ced51b8c184f47f06fc
