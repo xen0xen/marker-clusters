@@ -1,10 +1,10 @@
-# Builds the four zips and publishes a GitHub Release for the version in VERSION.txt:
+# Builds the six zips and publishes a GitHub Release for the version in VERSION.txt:
 # runs by itself when VERSION.txt changes on main; also from the Actions tab (Release → Run workflow) or a tag such as v1.34.0.
 # If that version already has a release, it does nothing.
-#   marker-cluster-<ver>-<windows|mac>-<dist|update>.zip
+#   marker-cluster-<ver>-<windows|mac|linux>-<dist|update>.zip
 #     -> marker-cluster-<ver>-<sys>-<kind>/marker-cluster/<files>
 # dist includes a blank settings file (made from settings.example.*); update leaves it out.
-# windows leaves out the macOS scripts; mac leaves out the .bat files.
+# windows has the .bat scripts, mac the .command ones, linux the .sh ones and the Docker example.
 name: Release
 
 on:
@@ -33,11 +33,14 @@ jobs:
           if [ "$VER" != "$FILE_VER" ]; then echo "Tag v$VER does not match VERSION.txt ($FILE_VER)"; exit 1; fi
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$VER" >/dev/null 2>&1; then echo "Release v$VER already exists: nothing to do"; echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; fi
           OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT/stage"
-          for sys in windows mac; do
+          lin=(--exclude=./setup.sh --exclude=./serve.sh --exclude=./fetch.sh --exclude=./setup_text.sh --exclude=./docker-start.sh --exclude=./Dockerfile --exclude=./.dockerignore)
+          for sys in windows mac linux; do
             for kind in dist update; do
               top="marker-cluster-$VER-$sys-$kind"; dst="$OUT/stage/$top/marker-cluster"
               ex=(--exclude=./.git --exclude=./.github --exclude=./.gitignore --exclude=./privacy.js)
-              if [ $sys = windows ]; then ex+=(--exclude='*.command' --exclude=./common.sh --exclude=./settings.example.sh); else ex+=(--exclude='*.bat'); fi
+              if [ $sys = windows ]; then ex+=(--exclude='*.command' --exclude=./common.sh --exclude=./settings.example.sh "${lin[@]}")
+              elif [ $sys = mac ]; then ex+=(--exclude='*.bat' "${lin[@]}")
+              else ex+=(--exclude='*.bat' --exclude='*.command'); fi
               mkdir -p "$dst"
               tar cf - "${ex[@]}" . | (cd "$dst" && tar xf -)
               if [ $kind = dist ]; then
@@ -60,7 +63,7 @@ jobs:
         run: |
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
           **Which zip**
-          - New install: \`marker-cluster-$VER-windows-dist.zip\` or \`marker-cluster-$VER-mac-dist.zip\`
+          - New install: \`marker-cluster-$VER-windows-dist.zip\`, \`marker-cluster-$VER-mac-dist.zip\` or \`marker-cluster-$VER-linux-dist.zip\`
           - Updating: the matching \`-update.zip\` (no settings file, so yours stays). Copy its files over your folder, then Settings → Restart server.
 
           Changes: see the commits since the previous release.
