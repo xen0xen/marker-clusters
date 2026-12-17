@@ -37,7 +37,8 @@ jobs:
           for sys in windows mac linux; do
             for kind in dist update; do
               top="marker-cluster-$VER-$sys-$kind"; dst="$OUT/stage/$top/marker-cluster"
-              ex=(--exclude=./.git --exclude=./.github --exclude=./.gitignore --exclude=./privacy.js)
+              ex=(--exclude=./.git --exclude=./.github --exclude=./.gitignore --exclude=./privacy.js
+                  --exclude=./stash-plugin/markerMaker --exclude=./stash-plugin/markerMaker.zip)   # Marker Maker: through the plugin source only
               if [ $sys = windows ]; then ex+=(--exclude='*.command' --exclude=./common.sh --exclude=./settings.example.sh "${lin[@]}")
               elif [ $sys = mac ]; then ex+=(--exclude='*.bat' "${lin[@]}")
               else ex+=(--exclude='*.bat' --exclude='*.command'); fi
