@@ -4,7 +4,15 @@
   name: "Marker Clusters"
   metadata:
     description: "Starts Marker Clusters from Stash (Tasks), and tells it when markers or scenes change so it can fetch them by itself. What it does then is chosen in Marker Clusters (Settings → Automation)."
-  version: "1.4"
-  date: "2026-12-14 01:00:07"
+  version: "1.5"
+  date: "2026-12-17 16:36:14"
   path: marker-clusters.zip
-  sha256: 333ee9220b9772cc6f4980255cb43110c0fcfcfe8ddc6ced51b8c184f47f06fc
+  sha256: 83123770ea85495bf4fafdebc878a9251c089ccac0cae69a3d9dd358527fe605
+- id: markerMaker
+  name: "Marker Maker"
+  metadata:
+    description: "Make scene markers from the player. Set the start and end with shortcuts (keys or mouse buttons), pick the primary tag from chips, save, and the marker preview is generated."
+  version: "1.2.0"
+  date: "2026-12-17 16:53:28"
+  path: markerMaker.zip
+  sha256: a57b8ffc8872707392d5eedffd76ff7a2b3c38e2ffb18a0f80cd9e60093ccc2b

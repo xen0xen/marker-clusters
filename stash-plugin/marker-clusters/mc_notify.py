@@ -177,6 +177,12 @@ def main():
     if args.get("mode") == "start":
         print(json.dumps(start(mc_url(msg.get("server_connection") or {}))))
         return
+    if args.get("mode") == "where":   # asked by other plugins (Marker Maker): the address only, no notice sent
+        conf = mc_url(msg.get("server_connection") or {})
+        url = find(conf)[0] or conf or loc_url() or DEFAULT_URL
+        log("d", f"where: {url}")
+        print(json.dumps({"output": {"url": url}}))
+        return
     if args.get("mode") == "test":
         body = {"type": "Test"}
         log("i", f"Test notice: Python {sys.version.split()[0]} at {sys.executable}")

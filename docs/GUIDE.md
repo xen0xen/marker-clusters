@@ -101,6 +101,10 @@ What happens on a notice is chosen in Settings → **Automation**, one switch ea
 
 Clustering never runs automatically; Re-cluster gets a dot when new markers arrive. Stash has no hook for "generating finished": only while something is waiting (markers still "Pending Generate", new scenes without sprites) does Marker Clusters check Stash's job queue, every 30 s, for up to 24 h. Stash runs the plugin once per changed item, so a big scan starts it many times (each run is short). Notices that arrive while Marker Clusters is off are lost, but the next Fetch catches up. Notices come from the same PC, so they need no password.
 
+### Also in the plugin source: Marker Maker
+
+A separate plugin that makes scene markers from the player on Stash's scene page: start and end by shortcut (keys or mouse buttons), a range on the seek bar with draggable ends, the primary tag from chips, and the preview generated after saving. Install "Marker Maker" from the same plugin source (Available Plugins). It doesn't need Marker Clusters; with the Notices above, the markers made with it come into Marker Clusters by themselves. Its *Marker Clusters button* setting adds a button that opens the scene in Marker Clusters. Shortcuts and settings: [its README](../stash-plugin/markerMaker/README.md).
+
 ## 5. Optional: search preparation
 
 Not needed for clusters, ratings or battles. Both are slow on a large library, so they run only when you start them, and can be stopped and continued later. Links are in Settings → Search preparation.

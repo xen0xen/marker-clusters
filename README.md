@@ -93,6 +93,13 @@ The Stash plugin updates in Stash: Settings → Plugins → Available Plugins �
 `https://raw.githubusercontent.com/xen0xen/marker-clusters/main/stash-plugin/index.yml`. Stash then lists
 "Marker Clusters" and offers updates with Check for updates.
 
+## Also here: Marker Maker, a Stash plugin
+
+Makes scene markers while you watch, on Stash's own scene page: set the start and end with shortcuts (keys or mouse
+buttons), adjust the range on the seek bar, pick the primary tag, save. Stash then generates the marker's preview.
+It works without Marker Clusters, and is not part of its zips: install "Marker Maker" from the plugin source above.
+[How to use it](stash-plugin/markerMaker/README.md).
+
 ## More
 
 - Press **?** in the app for the illustrated help, screen by screen.

@@ -1,0 +1,35 @@
+name: Marker Maker
+description: "Make scene markers from the player. Set the start and end with shortcuts (keys or mouse buttons), pick the primary tag from chips, save, and the marker preview is generated."
+version: 1.2.0
+ui:
+  javascript:
+    - markerMaker.js
+  css:
+    - markerMaker.css
+settings:
+  defaultLength:
+    displayName: "Default length (seconds)"
+    description: "End point set this far after the start when you only set a start (and the other way round). Empty: 20."
+    type: NUMBER
+  key1Start:
+    displayName: "Shortcut: set start"
+    description: "Easiest to change in the panel (gear button). Format: key:KeyZ, key:Shift+KeyX, mouse:3 (back side button), mouse:4 (forward side button), mouse:1 (middle)."
+    type: STRING
+  key2End:
+    displayName: "Shortcut: set end"
+    type: STRING
+  key3Save:
+    displayName: "Shortcut: save"
+    type: STRING
+  mcButton:
+    displayName: "Marker Clusters button"
+    description: "A button next to Save that opens this scene in Marker Clusters: its details or its sprite."
+    type: BOOLEAN
+  mcUrl:
+    displayName: "Marker Clusters address"
+    description: "Empty: taken from the Marker Clusters plugin. Else e.g. http://127.0.0.1:8777 or just 8777; 127.0.0.1 means the PC that runs Stash."
+    type: STRING
+  skipGenerate:
+    displayName: "Do not generate previews after saving"
+    description: "Off: each saved marker gets its preview, using the marker options of Settings → Tasks → Generate."
+    type: BOOLEAN

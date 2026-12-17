@@ -1,0 +1,349 @@
+/* Marker Maker – panel in a corner, range on the seek bar. Colors follow Stash's dark theme. */
+.mm-root {
+  --mm-bg: #1f2a33;
+  --mm-bg2: #2b3a46;
+  --mm-line: rgba(255, 255, 255, 0.12);
+  --mm-text: #f5f8fa;
+  --mm-muted: #a7b6c2;
+  --mm-accent: #2b95d6;
+  --mm-ok: #3dcc91;
+  --mm-err: #ff7373;
+  --mm-range: #ffb366;
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1040;
+  width: 288px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  color: var(--mm-text);
+  background: var(--mm-bg);
+  border: 1px solid var(--mm-line);
+  border-radius: 10px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.mm-root,
+.mm-root *,
+.mm-bar,
+.mm-bar * {
+  box-sizing: border-box;
+}
+.mm-root.is-fs {
+  position: absolute;
+  bottom: 64px;
+}
+.mm-root.is-closed {
+  width: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.mm-root button {
+  font: inherit;
+  color: inherit;
+}
+.mm-root.is-dragging,
+.mm-root.is-dragging .mm-head,
+.mm-root.is-dragging .mm-launch {
+  cursor: grabbing;
+  opacity: 0.9;
+}
+.mm-root .mm-launch {
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  background: var(--mm-bg);
+  border: 1px solid var(--mm-line);
+  border-radius: 17px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  opacity: 0.75;
+  cursor: pointer;
+}
+.mm-root .mm-launch:hover {
+  opacity: 1;
+}
+.mm-root .mm-head {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mm-root .mm-head b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mm-root .mm-range-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--mm-range);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mm-root .mm-range-text i {
+  font-style: normal;
+  color: var(--mm-muted);
+}
+.mm-root .mm-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--mm-muted) !important;
+  cursor: pointer;
+}
+.mm-root .mm-icon:hover {
+  background: var(--mm-bg2);
+  color: var(--mm-text) !important;
+}
+.mm-root .mm-row {
+  display: flex;
+  gap: 6px;
+}
+.mm-root .mm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px;
+  background: var(--mm-bg2);
+  border: 1px solid var(--mm-line);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mm-root .mm-row .mm-btn {
+  flex: 1;
+}
+.mm-root .mm-row .mm-sq {
+  flex: 0 0 30px;
+  padding: 0;
+}
+.mm-root .mm-btn:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.mm-root .mm-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.mm-root .mm-btn.is-set {
+  border-color: var(--mm-range);
+}
+.mm-root .mm-btn kbd {
+  padding: 0 4px;
+  font: 11px/16px ui-monospace, monospace;
+  color: var(--mm-muted);
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 3px;
+  box-shadow: none;
+}
+.mm-root .mm-save {
+  background: var(--mm-accent);
+  border-color: var(--mm-accent);
+  color: #fff !important;
+}
+.mm-root .mm-save kbd {
+  color: rgba(255, 255, 255, 0.85);
+}
+.mm-root .mm-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--mm-text);
+  background: #101820;
+  border: 1px solid var(--mm-line);
+  border-radius: 6px;
+  font: inherit;
+}
+.mm-root .mm-input:focus {
+  outline: none;
+  border-color: var(--mm-accent);
+}
+.mm-root .mm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.mm-root .mm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  background: var(--mm-bg2);
+  border: 1px solid transparent;
+  border-radius: 13px;
+  cursor: pointer;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mm-root .mm-chip small {
+  color: var(--mm-muted);
+  font-size: 11px;
+}
+.mm-root .mm-chip:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.mm-root .mm-chip.is-on {
+  background: var(--mm-accent);
+  border-color: var(--mm-accent);
+}
+.mm-root .mm-chip.is-on small {
+  color: rgba(255, 255, 255, 0.8);
+}
+.mm-root .mm-chip.is-ignored {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+.mm-root .mm-muted {
+  color: var(--mm-muted);
+  font-size: 12px;
+  padding: 4px 2px;
+}
+.mm-root .mm-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mm-root .mm-status {
+  flex: 1;
+  min-width: 0;
+  color: var(--mm-muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mm-root .mm-status.is-ok {
+  color: var(--mm-ok);
+}
+.mm-root .mm-status.is-err {
+  color: var(--mm-err);
+}
+.mm-root .mm-set {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.mm-root .mm-set > span {
+  flex: 1;
+}
+.mm-root .mm-set .mm-len {
+  width: 72px;
+  text-align: right;
+}
+.mm-root .mm-key {
+  min-width: 132px;
+}
+.mm-root .mm-key.is-capture {
+  border-color: var(--mm-range);
+  color: var(--mm-range) !important;
+}
+.mm-root .mm-check {
+  cursor: pointer;
+}
+.mm-root .mm-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.mm-root .mm-help {
+  margin: 0;
+}
+
+/* The range on the seek bar (inside video.js's progress holder) */
+.mm-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  background: rgba(255, 179, 102, 0.45);
+  border-left: 2px solid #ffb366;
+  border-right: 2px solid #ffb366;
+  pointer-events: none;
+}
+.mm-h {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 12px;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.mm-h-start {
+  left: -7px;
+}
+.mm-h-end {
+  right: -7px;
+}
+.mm-h::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  bottom: 2px;
+  width: 4px;
+  border-radius: 2px;
+  background: #ffb366;
+}
+
+/* Marker Clusters button and its menu (opens upward) */
+.mm-root .mm-mcwrap {
+  position: relative;
+  display: inline-flex;
+}
+.mm-root .mm-mc {
+  padding: 0 6px 0 8px;
+  gap: 2px;
+}
+.mm-root .mm-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  background: var(--mm-bg2);
+  border: 1px solid var(--mm-line);
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.mm-root .mm-menu button {
+  height: 30px;
+  padding: 0 10px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mm-root .mm-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
