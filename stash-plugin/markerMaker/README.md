@@ -43,7 +43,9 @@ On a scene's page a small **Marker** button then appears in the bottom right cor
 **The zoomed bar** appears in the panel once a range is set:
 
 - Drag an end, or drag the range between them to move it as a whole. Near the side of the bar the view moves along.
-- Drag beside the range to move the view; tap or click to go to that time. The white line is the player's time.
+- Drag beside the range to move the view; tap or click to go to that time.
+- The white line is the player's time: drag it to move the player, the range stays. Near the line a drag moves the line,
+  elsewhere in the range it moves the range.
 - `±` next to the bar opens the buttons for zoom and small steps. `−` / `+` show more or less; the button between them (the bar's width in time) goes back to the whole range.
 - The buttons below move one end in steps of 1 or 0.1 s; the middle one switches between start and end. With a
   keyboard: `←` / `→` after clicking an end (0.1 s, with `Shift` 1 s).

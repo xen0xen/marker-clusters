@@ -684,9 +684,11 @@
 
   // ---------- The zoomed bar in the panel ----------
   // A part of the scene (Z.from, Z.span seconds) across the panel's width: on a scene of hours the seek bar has many
-  // seconds in one pixel. Drag an end, drag the range as a whole, drag beside it to move the view, tap to go there.
+  // seconds in one pixel. Drag an end, drag the white line (the player), drag the range as a whole, drag beside it to
+  // move the view, tap to go there.
   const Z = { from: 0, span: 0 };
   const ZOOM_MIN = 5;
+  let nowAt = null; // where the white line is held during its drag (the player follows a little later)
   let zoomDrag = null; // { stop, render } while a finger or the mouse is down on the bar
   const rangeEnd = () => (S.end != null ? S.end : S.start);
   function zoomSet(from, span) {
@@ -716,7 +718,7 @@
     const step = (d, text) => `<button type="button" class="mm-btn" data-a="nudge" data-d="${d}" aria-label="${text} seconds">${text}</button>`;
     return `
       <div class="mm-zrow">
-        <div class="mm-zoom" title="Drag beside the range to move this view, click to go there"><span class="mm-zclip"><span class="mm-zrange"></span><span class="mm-znow"></span></span>${knob("start", "Start")}${knob("end", "End")}</div>
+        <div class="mm-zoom" title="Drag the white line to move the player, drag beside the range to move this view, click to go there"><span class="mm-zclip"><span class="mm-zrange"></span></span>${knob("start", "Start")}${knob("end", "End")}<span class="mm-znow"></span></div>
         <button type="button" class="mm-btn mm-sq${S.tools ? " is-open" : ""}" data-a="tools" aria-expanded="${S.tools}" title="Zoom and small steps" aria-label="Zoom and small steps">±</button>
       </div>${S.tools ? `
       <div class="mm-zhead"><span class="mm-zfrom"></span>
@@ -755,7 +757,10 @@
   }
   function drawNow() {
     const el = root && root.querySelector(".mm-znow");
-    if (el && Z.span) el.style.left = ((now() - Z.from) / Z.span) * 100 + "%";
+    if (!el || !Z.span) return;
+    const p = (((nowAt != null ? nowAt : now()) - Z.from) / Z.span) * 100;
+    el.style.left = p + "%";
+    el.classList.toggle("is-out", p < -0.5 || p > 100.5);
   }
   // the range has changed: everything that shows it, without making the panel anew
   function rangeChanged() {
@@ -783,6 +788,22 @@
     rangeChanged();
     seek(t);
   }
+  // Is the white line meant at x (px from the bar's left side)? It wins over the range and the view near it, and over an
+  // end when it is at least as close as the end's mark (which lies outside the range). A short range keeps room to be dragged.
+  function onNowLine(x, width, mouse, knob) {
+    const px = (t) => ((t - Z.from) / Z.span) * width;
+    const line = px(now());
+    if (line < -1 || line > width + 1) return false;
+    const a = px(S.start);
+    const b = px(rangeEnd());
+    const off = Math.abs(x - line);
+    let reach = mouse ? 10 : 22;
+    if (!knob && x >= a && x <= b) reach = Math.min(reach, Math.max(8, (b - a) / 3));
+    if (off > reach) return false;
+    if (!knob) return true;
+    const mark = knob === "start" ? [a - 8, a] : [b, b + 8];
+    return off <= Math.max(mark[0] - x, x - mark[1], 0) + 1;
+  }
   function onZoomDown(e) {
     const bar = e.target.closest && e.target.closest(".mm-zoom");
     if (!bar || e.button !== 0 || zoomDrag || S.start == null) return;
@@ -792,26 +813,34 @@
     const timeAt = (x) => Z.from + ((x - box().left) / box().width) * Z.span;
     const x0 = e.clientX;
     const t0 = timeAt(x0);
-    const kind = part ? part.dataset.z : t0 >= S.start && t0 <= rangeEnd() ? "both" : "view";
+    const line = onNowLine(x0 - box().left, box().width, e.pointerType === "mouse", part && part.dataset.z);
+    const kind = line ? "now" : part ? part.dataset.z : t0 >= S.start && t0 <= rangeEnd() ? "both" : "view";
     const from0 = Z.from;
     const len = rangeEnd() - S.start;
-    const held = t0 - (kind === "end" ? rangeEnd() : S.start); // keeps the end where it was under the finger
+    const held = t0 - (line ? now() : kind === "end" ? rangeEnd() : S.start); // keeps what is held where it was under the finger
+    let resume = false;
     let x = x0;
     let moved = false;
     let last = 0;
-    const edgeTime = () => (kind === "end" ? S.end : S.start);
+    const edgeTime = () => (line ? nowAt : kind === "end" ? S.end : S.start);
     const apply = () => {
       if (kind === "view") {
         zoomSet(from0 - ((x - x0) / box().width) * Z.span, Z.span);
         return drawZoom();
       }
       const t = timeAt(x) - held;
-      if (kind === "both") {
+      if (line) {
+        nowAt = Math.max(Z.from, Math.min(Z.from + Z.span, t));
+        drawZoom();
+      } else if (kind === "both") {
         S.start = Math.max(0, Math.min(duration() - len, t));
         S.end = S.start + len;
         S.startSet = S.endSet = true;
-      } else moveEdge(kind, t);
-      rangeChanged();
+        rangeChanged();
+      } else {
+        moveEdge(kind, t);
+        rangeChanged();
+      }
       if (Date.now() - last > 150) {
         last = Date.now();
         seek(edgeTime());
@@ -823,6 +852,8 @@
       x = ev.clientX;
       if (!moved && Math.abs(x - x0) < 4) return;
       if (!moved && kind !== "view") {
+        const p = vjs();
+        resume = line && S.previewTo == null && !(p ? p.paused() : !videoEl() || videoEl().paused);
         S.previewTo = null;
         pause();
       }
@@ -836,7 +867,7 @@
       const r = box();
       const near = Math.min(24, r.width / 8);
       const over = x < r.left + near ? (x - r.left - near) / near : x > r.right - near ? (x - r.right + near) / near : 0;
-      if (!over) return;
+      if (!over || over * (x - x0) <= 0) return; // only towards that side: what is picked up there stays put
       const was = Z.from;
       zoomSet(Z.from + Math.max(-1.5, Math.min(1.5, over)) * Z.span * 0.02, Z.span);
       if (Z.from !== was) apply();
@@ -847,14 +878,17 @@
       window.removeEventListener("pointerup", up, true);
       window.removeEventListener("pointercancel", up, true);
       zoomDrag = null;
+      nowAt = null;
     };
     const up = (ev) => {
       if (ev.pointerId !== e.pointerId) return;
       const again = zoomDrag && zoomDrag.render;
+      const to = edgeTime();
       stop();
       if (S.start == null) return render();
-      if (kind !== "view" && moved) seek(edgeTime());
+      if (kind !== "view" && moved) seek(to);
       else if (!moved && kind !== "start" && kind !== "end" && ev.type === "pointerup") seek(clamp(timeAt(x0)));
+      if (resume) play();
       if (again) render();
       else drawZoom();
       if (kind === "start" || kind === "end") {

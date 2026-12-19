@@ -358,10 +358,25 @@
 .mm-root .mm-znow {
   position: absolute;
   top: 0;
-  bottom: 0;
-  width: 1px;
+  bottom: -5px;
+  width: 2px;
+  margin-left: -1px;
   background: #fff;
-  pointer-events: none;
+  pointer-events: none; /* onNowLine() decides what a finger means */
+}
+.mm-root .mm-znow::after {
+  content: "";
+  position: absolute;
+  left: -5px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+.mm-root .mm-znow.is-out {
+  display: none;
 }
 /* An end: the mark sits on the time, the area to grab lies outside the range, so short ranges leave room for both */
 .mm-root .mm-zh {
