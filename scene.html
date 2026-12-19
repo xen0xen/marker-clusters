@@ -50,9 +50,16 @@ main{padding:10px var(--pad-x) 120px}
 .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
 .legend .l1::before{background:var(--mark)}
 .legend .l2::before{background:#000;box-shadow:inset 0 0 0 1px var(--sub)}
+/* ‹ › at the sides: the previous / next scene of the Scenes list this page was opened from */
+.snav{position:fixed;top:50%;transform:translateY(-50%);z-index:15;width:34px;height:52px;border:0;border-radius:10px;padding:0;
+  background:rgba(0,0,0,.45);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.snav.l{left:max(4px,env(safe-area-inset-left))}.snav.r{right:max(4px,env(safe-area-inset-right))}
+.snav:disabled{opacity:.2;cursor:default}
 /* ── PC (wide screen with a mouse) only: bigger cards. Phones and tablets never match this, so they stay as they are ── */
 @media (min-width:1000px) and (hover:hover) and (pointer:fine){
   main{max-width:1680px;margin:0 auto;padding:14px var(--pad-x) 120px}
+  body.stepping main{padding-left:56px;padding-right:56px}   /* room for ‹ › beside the frames */
+  .snav{width:40px;height:64px}
   .grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}   /* not --grid-marker (230) yet: see SCREENS.md */
 }
 </style>
@@ -65,6 +72,7 @@ main{padding:10px var(--pad-x) 120px}
     <div class="muted legend" id="legend" style="display:none"><span class="l1">this marker</span><span class="l2">others</span></div></div>
 </header>
 <main><div class="grid" id="grid"></div></main>
+<button class="snav l" id="snPrev" aria-label="Previous scene" hidden>‹</button><button class="snav r" id="snNext" aria-label="Next scene" hidden>›</button>
 <div class="bar" id="bar"><div class="t" id="barT"></div><div class="mks" id="barMk"></div><div class="acts" id="barActs"></div></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -83,6 +91,23 @@ const withKey=(url,key)=>key?url+(url.includes('?')?'&':'?')+'apikey='+encodeURI
 const S={};
 if(document.referrer && new URL(document.referrer).origin===location.origin) $('#back').onclick=e=>{ e.preventDefault(); history.back(); };
 
+// ‹ › : opened from Scenes (…&ls=1), the scenes of that list in its order. Each step replaces this page, so Back
+// still goes to Scenes (which then shows the scene this ended on).
+const LIST=(()=>{ if(!P.get('ls')) return null; try{ const a=JSON.parse(sessionStorage.getItem('mc.spriteList')||'null'); return Array.isArray(a)&&a.includes(SID)?a:null; }catch(e){ return null; } })();
+const LI=LIST?LIST.indexOf(SID):-1;
+function stepTo(d){ const id=LIST&&LIST[LI+d]; if(!id) return;
+  try{ sessionStorage.setItem('mc.spriteAt',id); }catch(e){}
+  location.replace('/scene?id='+encodeURIComponent(id)+'&ls=1'); }
+if(LIST&&LIST.length>1){
+  document.body.classList.add('stepping');
+  const pv=$('#snPrev'), nx=$('#snNext'); pv.hidden=nx.hidden=false;
+  pv.disabled=LI<=0; nx.disabled=LI>=LIST.length-1;
+  pv.title=`Previous scene (${LI} before this one)`; nx.title=`Next scene (${LIST.length-LI-1} after this one)`;
+  pv.onclick=()=>stepTo(-1); nx.onclick=()=>stepTo(1);
+  addEventListener('keydown',e=>{ if(e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if(e.key==='ArrowLeft') stepTo(-1); else if(e.key==='ArrowRight') stepTo(1); });
+}
+const listPos=()=>LIST&&LIST.length>1?`${LI+1} / ${LIST.length} · `:'';
 async function load(){
   if(!SID){ $('#info').textContent='No scene given.'; return; }
   const r=await fetch('/api/scene_frames?id='+encodeURIComponent(SID)); const j=await r.json();
@@ -92,12 +117,12 @@ async function load(){
   const T=P.get('t'), E=P.get('e');   // from Sprite search: the matching time span
   S.range=cur?[cur.s, cur.e&&cur.e>cur.s?cur.e:cur.s+20]:(T!=null?[+T, Math.max(+T+0.1, +(E??T))]:null);
   if(!j.has_sprite){
-    $('#info').textContent=`${fmt(j.dur)} · ${j.markers.length} markers`;
+    $('#info').textContent=`${listPos()}${fmt(j.dur)} · ${j.markers.length} markers`;
     $('#grid').innerHTML=`<div class="empty">This scene has no sprite yet. Generate sprites in Stash (Settings → Tasks → Generate → Sprites), then reload.</div>`;
     return;
   }
   const step=j.cues.length>1?j.cues[1][0]-j.cues[0][0]:0;
-  $('#info').textContent=`${fmt(j.dur)} · ${j.cues.length} frames${step?` every ${Math.round(step)} s`:''} · ${j.markers.length} marker${j.markers.length===1?'':'s'}${j.studio?' · '+j.studio:''}${cur?` · marker at ${fmt(cur.s)}`:T!=null?` · match at ${fmt(+T)}`:''}`;
+  $('#info').textContent=`${listPos()}${fmt(j.dur)} · ${j.cues.length} frames${step?` every ${Math.round(step)} s`:''} · ${j.markers.length} marker${j.markers.length===1?'':'s'}${j.studio?' · '+j.studio:''}${cur?` · marker at ${fmt(cur.s)}`:T!=null?` · match at ${fmt(+T)}`:''}`;
   $('#legend').style.display=cur||T!=null||j.markers.length?'':'none';
   if(!cur&&T!=null) document.querySelector('#legend .l1').textContent='the match';
   document.querySelector('.inf').dataset.tip=`${j.title}\n${$('#info').textContent}`;

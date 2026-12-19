@@ -70,6 +70,9 @@ class Timer:
         return {k: round(v, 2) for k, v in self.t.items()}
 
 
+REQ = threading.local()   # about the request this thread answers: host = the name the browser uses for this PC, or None
+
+
 def log(*a):
     print(*a, flush=True)
 
@@ -1542,7 +1545,7 @@ class App:
         sets = [{"id": x["id"], "name": x["name"],
                  "scenes": sorted({by_marker[str(i)] for i in x.get("pos", []) if str(i) in by_marker and str(i) not in hid})}
                 for x in self.sets["sets"]]
-        public = (self.args.stash_public_url or self.args.stash_url).rstrip("/")
+        public = self.stash_public()
         return {"scenes": scenes, "fetched": data.get("fetched"), "has_play": data.get("has_play", True),
                 "old_list": bool(scenes) and "updated" not in scenes[0],
                 "tv": self.thumb_ver(), "markers": mk, "loss": self.loss_sums()[0], "mtags": {k: sorted(x for x in v if x) for k, v in mtags.items()},
@@ -3442,11 +3445,21 @@ class App:
                                         "preview_kind": self.preview_kind, "mcprev_auto": self.mcprev_auto,
                                         "backup_dir": self.backup_dir})
 
+    def stash_public(self):
+        """Stash's address for links in the browser. Stash on this PC and no address set: the name the browser itself
+        uses for this PC (the LAN IP found at the start doesn't answer over Tailscale away from home)"""
+        a = self.args
+        host = getattr(REQ, "host", None)
+        if getattr(a, "stash_public_auto", False) and host:
+            p = urlparse(a.stash_url)
+            return f"{p.scheme}://{host}:{p.port or 9999}"
+        return (a.stash_public_url or a.stash_url).rstrip("/")
+
     def state(self):
         emb = set(self.emb_ids)
         gh = self.gone_hide()
         tags = sorted(tag_index(self.markers).values(), key=lambda t: (-t["count"], -t["scount"]))
-        public = (self.args.stash_public_url or self.args.stash_url).rstrip("/")
+        public = self.stash_public()
         return {
             "markers": {m["id"]: {
                 "t": m["title"], "s": m["seconds"], "sc": m["scene_id"], "st": m["scene_title"],
@@ -3590,6 +3603,7 @@ def make_handler(app: App):
                 own = None
             # this PC: 127.0.0.1, or any of its own addresses (e.g. Stash calling our Tailscale address)
             self.local = au.is_local(ip) or (own is not None and ip == own)
+            REQ.host = au.pc_host(self.headers.get("Host"))   # for links to Stash (App.stash_public)
             if not any_source and not au.source_ok(ip):
                 self.send(403, b"Marker Clusters accepts connections only from this PC, the local network and Tailscale.",
                           "text/plain; charset=utf-8")
@@ -3771,7 +3785,7 @@ def make_handler(app: App):
             if path == "/api/text/state":
                 import importlib.util
                 import text_embed as te
-                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                public = app.stash_public()
                 return self.json(200, {
                     "models": te.TEXT_MODELS, "built": te.built_models(app.cache.root),
                     "preferred": te.preferred_model(app.cache.root),
@@ -3788,7 +3802,7 @@ def make_handler(app: App):
                 return self.json(200, {"members": sorted(ms) if ms else []})
             if path == "/api/perf/state":
                 app._perf_used = time.time()
-                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                public = app.stash_public()
                 base = {"stash_url": public, "stream_key": app.args.api_key or "", "image_model": app.cache.model}
                 try:
                     app.reload_if_changed()
@@ -3805,7 +3819,7 @@ def make_handler(app: App):
                 return self.send(200, (HERE / "sprites.html").read_bytes(), "text/html; charset=utf-8")
             if path == "/api/sprites/state":
                 import sprites as sp
-                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                public = app.stash_public()
                 data = read_json(sp.root(app.cache.root) / "scenes.json", {})
                 index, speed = sp.status(app.cache.root, app.cache.model, app.cache.pretrained)
                 st = {sid: ("missing" if v.get("missing") else "done") for sid, v in index.items()}
@@ -3993,7 +4007,7 @@ def make_handler(app: App):
                     return self.json(502, {"error": f"Could not read the scene from Stash: {e}"})
                 if out is None:
                     return self.json(404, {"error": "Scene not found in Stash."})
-                public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                public = app.stash_public()
                 return self.json(200, {**out, "stash_url": public, "player": app.player,
                                        "stream_key": app.args.api_key or ""})
             if path.startswith("/sprite/"):   # the scene's sprite sheet, fetched from Stash
@@ -4446,7 +4460,7 @@ def make_handler(app: App):
                                 g["xywh"] = list(cues[g["frame"]][2:6])
                         except Exception:
                             pass
-                    public = (app.args.stash_public_url or app.args.stash_url).rstrip("/")
+                    public = app.stash_public()
                     if look and name is None: name = "Look: " + look
                     elif look: name += " + look: " + look
                     return self.json(200, {"name": name, "members": int(len(Q)) if Q is not None else 0, "look": bool(LV is not None),
@@ -4975,11 +4989,13 @@ def cmd_serve(args):
     if firstrun.needs_setup(args.cache_dir):   # nothing imported yet: the setup page instead of the program
         return firstrun.serve_setup(args, FetchJob, VERSION, log)
     ip = lan_ip() if args.host in ("0.0.0.0", "") else None
-    if ip and not args.stash_public_url:
+    if args.host in ("0.0.0.0", "") and not args.stash_public_url:
         # if Stash is on the same PC, the phone must open it by the PC's IP, not localhost
         p = urlparse(args.stash_url)
-        if p.hostname in ("localhost", "127.0.0.1"):
-            args.stash_public_url = f"{p.scheme}://{ip}:{p.port or 9999}"
+        if p.hostname in ("localhost", "127.0.0.1", ip):
+            if ip:
+                args.stash_public_url = f"{p.scheme}://{ip}:{p.port or 9999}"
+            args.stash_public_auto = True   # only a fallback: see App.stash_public
     app = App(args)
     import updater
     updater.start_auto(app.cache.root, disk_version, log=log)   # a minute after start, then daily (Settings -> Updates)

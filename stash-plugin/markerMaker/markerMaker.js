@@ -142,7 +142,7 @@
     return mcBase;
   }
   // They open in this tab (Marker Clusters opens Stash in a new one: players would pile up), so what is entered and
-  // not saved is kept for the way back
+  // not saved is kept for the way back. from=stash: Marker Clusters (1.48.170 and later) comes back in this tab too
   const DRAFT = "markerMaker.draft";
   function keepDraft() {
     const ti = root && root.querySelector(".mm-title");
@@ -183,7 +183,7 @@
   function mcMenuHtml() {
     if (!mcBase) return `<span class="mm-menu" role="menu"><span class="mm-mcaddr">${esc(mcError || "Finding Marker Clusters…")}</span></span>`;
     const id = encodeURIComponent(S.scene);
-    const link = (path, text) => `<a role="menuitem" data-a="mc-go" href="${esc(mcBase + path + id)}">${text}</a>`;
+    const link = (path, text) => `<a role="menuitem" data-a="mc-go" href="${esc(mcBase + path + id + "&from=stash")}">${text}</a>`;
     return `<span class="mm-menu" role="menu">${link("/scenes?open=", "Scene details")}${link("/scene?id=", "Scene sprite")}
             <span class="mm-mcaddr" title="Where these links go: Settings → Its address">${esc(mcBase.replace(/^http:\/\//, ""))}</span></span>`;
   }

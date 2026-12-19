@@ -13,6 +13,7 @@ import hmac
 import ipaddress
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -49,6 +50,21 @@ def source_ok(addr):
     if not ip:
         return False
     return any(ip.version == n.version and ip in n for n in ALLOWED)
+
+
+def pc_host(header):
+    """The name or address a browser used for this PC (its Host header, without the port), ready for a link, or None:
+    only private / Tailscale addresses, plain PC names, .local and .ts.net names. Not localhost, and not another
+    domain name (a reverse proxy: other ports need not answer there)"""
+    h = re.sub(r":\d*$", "", (header or "").strip().lower())
+    if h.startswith("[") and h.endswith("]"):
+        ip = _ip(h[1:-1])
+        return h if ip and ip.version == 6 and not ip.is_loopback and source_ok(h[1:-1]) else None
+    if _ip(h):
+        return h if ":" not in h and source_ok(h) and not is_local(h) else None
+    if not re.fullmatch(r"[a-z0-9]([a-z0-9.-]*[a-z0-9])?", h) or h == "localhost" or h.replace(".", "").isdigit():
+        return None
+    return h if "." not in h or h.endswith((".local", ".ts.net")) else None
 
 
 def device_name(ua):

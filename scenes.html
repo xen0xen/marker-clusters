@@ -184,6 +184,7 @@ async function load(){
   if(want){ history.replaceState(null,'','/scenes');
     if(j.scenes.some(x=>x.id===want)) openSheet(want);
     else { $('#note').innerHTML=`Scene ${esc(want)} isn't in the scene list yet. Press <b>Update from Stash</b> to get the list again.`; $('#note').style.display=''; } }
+  else spriteBack();
 }
 async function loadPs(){
   const id=$('#ps').value; if(!id){ S.ps=null; return; }
@@ -242,6 +243,13 @@ function render(keep){
 }
 
 /* ── Details ── */
+// Sprite steps through this list (‹ › there): the scenes as filtered and sorted now, kept for this tab
+document.addEventListener('click',e=>{ if(!e.target.closest('a[data-sprite]')) return;
+  try{ sessionStorage.setItem('mc.spriteList',JSON.stringify((S.list||[]).map(x=>x.id))); sessionStorage.setItem('mc.spriteAt',S.open||''); }catch(er){} },true);
+// Back from Sprite: show the details of the scene it ended on (from the page cache here; a fresh load: in load())
+function spriteBack(){ let at=null; try{ at=sessionStorage.getItem('mc.spriteAt'); sessionStorage.removeItem('mc.spriteAt'); }catch(er){}
+  if(at&&at!==S.open&&(S.list||[]).some(x=>x.id===at)) openSheet(at); }
+addEventListener('pageshow',e=>{ if(e.persisted) spriteBack(); });
 function openSheet(id){
   const j=S.j, s=j.scenes.find(x=>x.id===id); if(!s) return;
   document.querySelectorAll('#sheet video').forEach(v=>{ v.onerror=null; v.pause(); v.removeAttribute('src'); v.load(); });   // the previous scene's preview
@@ -255,7 +263,7 @@ function openSheet(id){
     ['Length',s.dur?fmt(s.dur):''],['Rating',s.rating!=null?'★'+s.rating:''],
     ['Plays',j.has_play&&s.plays!=null?String(s.plays):''],['Last played',(s.last||'').replace('T',' ').slice(0,16)],
     ['O count',s.o?String(s.o):''],['Organized',s.organized?'Yes':''],['File',s.file]].filter(x=>x[1]);
-  $('#sheet').innerHTML=`<div class="sheettop">${playBtn}<a class="ibtn" href="/scene?id=${encodeURIComponent(id)}" title="All sprite frames of this scene">${ib('layout-grid','Sprite')}</a><button class="ibtn" id="huntGo" title="Scene Gem hunt: this scene's preview against others from the list as filtered now (scenes without markers)">${ib('diamond','Gem hunt')}</button><a class="ibtn" href="${j.stash_url}/scenes/${id}" target="_blank" rel="noopener" title="Open in Stash">${ib('external-link','Stash')}</a>
+  $('#sheet').innerHTML=`<div class="sheettop">${playBtn}<a class="ibtn" href="/scene?id=${encodeURIComponent(id)}&ls=1" data-sprite title="All sprite frames of this scene">${ib('layout-grid','Sprite')}</a><button class="ibtn" id="huntGo" title="Scene Gem hunt: this scene's preview against others from the list as filtered now (scenes without markers)">${ib('diamond','Gem hunt')}</button><a class="ibtn" href="${j.stash_url}/scenes/${id}" target="_blank" rel="noopener" title="Open in Stash">${ib('external-link','Stash')}</a>
       <span class="sp"></span><button class="xbtn" id="closeSheet" aria-label="Close" title="Close">×</button></div>
     <div class="plist" id="plist" style="display:none">${Object.values(PLAYERS).map(p=>`<a href="${esc(p.url(stream,id))}">${p.name}</a>`).join('')}</div>
     <div class="herowrap"><div class="herobox" id="hero" data-s="${id}" title="Tap to play the preview"><img class="hero" src="${shot(s)}" alt=""><span class="play">${ic('player-play')}</span></div>${stepNav(id)}</div>

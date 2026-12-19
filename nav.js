@@ -2,6 +2,17 @@
    Feedback, so any page is one tap from any other (← Back still goes to the screen before).
    Put <span data-navmenu></span> where the button goes. */
 (function(){
+  /* Opened from Stash's player (Marker Maker's MC button adds from=stash, and opens in the player's own tab): on Scene
+     details and Sprite the links to a scene in Stash stay in this tab too, so tabs don't pile up, and ← Back goes to the
+     player. Kept for this tab until another page of Marker Clusters is opened. */
+  const FROM='mc.fromStash', onScene=/^\/scenes?(\.html)?$/.test(location.pathname), landed=onScene&&new URLSearchParams(location.search).get('from')==='stash';
+  try{ if(landed) sessionStorage.setItem(FROM,'1'); else if(!onScene) sessionStorage.removeItem(FROM); }catch(e){}
+  if(onScene) document.addEventListener('click',e=>{
+    const a=e.target.closest&&e.target.closest('a'); if(!a||e.ctrlKey||e.metaKey||e.shiftKey) return;
+    if(a.id==='back'&&landed&&history.length>1){ e.preventDefault(); e.stopPropagation(); history.back(); return; }
+    let on=false; try{ on=sessionStorage.getItem(FROM)==='1'; }catch(er){}
+    if(on&&a.origin!==location.origin&&/^https?:$/.test(a.protocol)&&/^\/scenes\/\d+$/.test(a.pathname)) a.removeAttribute('target');
+  },true);
   /* Toast, the same on every page: window.mcToast(msg, undo, kind). undo: a function → an Undo button (it stays longer);
      kind: done / held / bad (guessed from the words when left out). Pages keep their own toast() as a short name for it.
      The page needs <div class="toast" id="toast"></div> (made here when missing); a page with a bar at the bottom
