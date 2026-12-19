@@ -141,6 +141,32 @@
     }
     return mcBase;
   }
+  // They open in this tab (Marker Clusters opens Stash in a new one: players would pile up), so what is entered and
+  // not saved is kept for the way back
+  const DRAFT = "markerMaker.draft";
+  function keepDraft() {
+    const ti = root && root.querySelector(".mm-title");
+    if (ti) S.title = ti.value;
+    try {
+      if (S.start == null && !S.title) return sessionStorage.removeItem(DRAFT);
+      const { scene, start, end, startSet, endSet, title, tagId } = S;
+      sessionStorage.setItem(DRAFT, JSON.stringify({ scene, start, end, startSet, endSet, title, tagId }));
+    } catch (e) {}
+  }
+  function takeDraft() {
+    try {
+      const d = JSON.parse(sessionStorage.getItem(DRAFT) || "null");
+      sessionStorage.removeItem(DRAFT);
+      if (d && d.scene === S.scene) Object.assign(S, d, { open: true });
+    } catch (e) {}
+  }
+  // back to this very page, as the browser kept it: the draft is still in it
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted) return;
+    try {
+      sessionStorage.removeItem(DRAFT);
+    } catch (er) {}
+  });
   // The menu's items are real links, made once the address is known: a window opened by script after waiting for the
   // address is no longer "the user's tap" to the browser (Safari blocks it or leaves an empty tab)
   let mcError = "";
@@ -157,7 +183,7 @@
   function mcMenuHtml() {
     if (!mcBase) return `<span class="mm-menu" role="menu"><span class="mm-mcaddr">${esc(mcError || "Finding Marker Clusters…")}</span></span>`;
     const id = encodeURIComponent(S.scene);
-    const link = (path, text) => `<a role="menuitem" data-a="mc-go" href="${esc(mcBase + path + id)}" target="_blank" rel="noopener">${text}</a>`;
+    const link = (path, text) => `<a role="menuitem" data-a="mc-go" href="${esc(mcBase + path + id)}">${text}</a>`;
     return `<span class="mm-menu" role="menu">${link("/scenes?open=", "Scene details")}${link("/scene?id=", "Scene sprite")}
             <span class="mm-mcaddr" title="Where these links go: Settings → Its address">${esc(mcBase.replace(/^http:\/\//, ""))}</span></span>`;
   }
@@ -1036,6 +1062,7 @@
     }
     if (a === "mc-go") {
       S.mcMenu = false;
+      if (!e.ctrlKey && !e.metaKey && !e.shiftKey) keepDraft(); // with those it opens elsewhere and this page stays
       setTimeout(render, 0); // after the browser has followed the link
       return;
     }
@@ -1187,12 +1214,14 @@
       S.title = "";
       S.previewTo = null;
       status = { text: "", kind: "" };
+      takeDraft();
     }
     if (!ready) ready = loadConfig().catch((e) => console.warn(LOG, "settings", e));
     await ready;
     mount();
     place();
     if (other) render(); // the panel may still show the scene before
+    else if (S.open && S.view === "main" && S.start != null && duration() && !root.querySelector(".mm-zoom")) renderKeepFocus(); // a kept draft: the video's length was not known yet
     else drawRange();
   }
   setInterval(check, 1000);

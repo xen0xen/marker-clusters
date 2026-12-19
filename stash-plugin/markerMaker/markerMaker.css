@@ -410,15 +410,9 @@
 .mm-root .mm-nudge .mm-edge {
   flex: 1.5;
 }
-/* Fingers: larger buttons, and 16 px text in the fields (Safari zooms the page in on smaller ones) */
+/* Fingers: 16 px text in the fields (Safari zooms the page in on smaller ones); the buttons stay as low as elsewhere */
 @media (pointer: coarse) {
-  .mm-root .mm-row .mm-btn,
-  .mm-root .mm-zhead .mm-btn,
-  .mm-root .mm-foot .mm-btn {
-    min-height: 36px;
-  }
   .mm-root .mm-zhead .mm-sq,
-  .mm-root .mm-row .mm-sq,
   .mm-root .mm-zrow .mm-sq {
     flex: 0 0 38px;
   }
@@ -430,10 +424,10 @@
     font-size: 16px;
   }
   .mm-root .mm-chips {
-    max-height: 100px;
+    max-height: 112px;
   }
   .mm-root.has-bar .mm-chips {
-    max-height: 70px; /* two rows and a half: more below */
+    max-height: 82px; /* almost three rows: more below */
   }
 }
 /* Low screens (a phone on its side): the panel scrolls, the row with Save stays */
