@@ -59,7 +59,8 @@ In full screen the panel moves into the player.
 
 Settings → *Marker Clusters button* puts an **MC ▾** button next to Save. Its menu opens the scene in Marker
 Clusters in a new tab: **Scene details** (the Scenes page with this scene open) or **Scene sprite** (all its sprite
-frames). Off by default.
+frames). The menu also shows the address it goes to; if the new tab stays empty, check that this address opens in
+the same browser. Off by default.
 
 Marker Clusters' address is taken, in this order, from: this plugin's *Marker Clusters address* (a full address or
 just the port), the Marker Clusters plugin's own address setting, what the Marker Clusters plugin reports

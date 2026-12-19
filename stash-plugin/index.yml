@@ -12,7 +12,7 @@
   name: "Marker Maker"
   metadata:
     description: "Make scene markers from the player. Set the start and end with shortcuts (keys or mouse buttons), pick the primary tag from chips, save, and the marker preview is generated."
-  version: "1.2.0"
-  date: "2026-12-17 16:53:28"
+  version: "1.2.2"
+  date: "2026-12-19 13:21:45"
   path: markerMaker.zip
-  sha256: a57b8ffc8872707392d5eedffd76ff7a2b3c38e2ffb18a0f80cd9e60093ccc2b
+  sha256: 3024e0d65bdc0aae705f102164e9341cd6a1a9ae64b0ecb12c0fbc6f1625b74f

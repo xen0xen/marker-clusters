@@ -133,20 +133,33 @@
     if (/^\d+$/.test(url)) url = "http://127.0.0.1:" + url; // just a port
     if (!/^https?:\/\//.test(url)) url = "http://" + url;
     try {
-      const u = new URL(url);
+      const u = new URL(url); // throws on something that is not an address: the menu says so
       if (/^(127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\])$/.test(u.hostname)) u.hostname = location.hostname;
       mcBase = u.origin;
     } catch (e) {
-      mcBase = url.replace(/\/+$/, "");
+      throw new Error("Not an address: " + url);
     }
     return mcBase;
   }
-  async function openMc(where) {
-    S.mcMenu = false;
+  // The menu's items are real links, made once the address is known: a window opened by script after waiting for the
+  // address is no longer "the user's tap" to the browser (Safari blocks it or leaves an empty tab)
+  let mcError = "";
+  function openMcMenu() {
+    S.mcMenu = true;
+    mcError = "";
+    const ready = !!mcBase;
     render();
-    const base = await mcAddress();
+    if (!ready)
+      mcAddress()
+        .catch((e) => (mcError = e.message))
+        .then(() => S.mcMenu && render());
+  }
+  function mcMenuHtml() {
+    if (!mcBase) return `<span class="mm-menu" role="menu"><span class="mm-mcaddr">${esc(mcError || "Finding Marker Clusters…")}</span></span>`;
     const id = encodeURIComponent(S.scene);
-    window.open(where === "sprite" ? `${base}/scene?id=${id}` : `${base}/scenes?open=${id}`, "_blank", "noopener");
+    const link = (path, text) => `<a role="menuitem" data-a="mc-go" href="${esc(mcBase + path + id)}" target="_blank" rel="noopener">${text}</a>`;
+    return `<span class="mm-menu" role="menu">${link("/scenes?open=", "Scene details")}${link("/scene?id=", "Scene sprite")}
+            <span class="mm-mcaddr" title="Where these links go: Settings → Its address">${esc(mcBase.replace(/^http:\/\//, ""))}</span></span>`;
   }
 
   // ---------- Tags ----------
@@ -505,9 +518,7 @@
         <span class="mm-status${status.kind ? " is-" + status.kind : ""}">${esc(status.text)}</span>
         ${cfg.mcButton ? `<span class="mm-mcwrap">
           <button type="button" class="mm-btn mm-mc" data-a="mc-menu" title="Open this scene in Marker Clusters">MC ${ICON_DOWN}</button>
-          ${S.mcMenu ? `<span class="mm-menu" role="menu">
-            <button type="button" role="menuitem" data-a="mc-details">Scene details</button>
-            <button type="button" role="menuitem" data-a="mc-sprite">Scene sprite</button></span>` : ""}</span>` : ""}
+          ${S.mcMenu ? mcMenuHtml() : ""}</span>` : ""}
         <button type="button" class="mm-btn mm-save" data-a="save" ${S.saving ? "disabled" : ""}>${S.saving ? "Saving…" : "Save"} ${shortcutHint(cfg.keySave)}</button>
       </div>`}`;
     const ti = root.querySelector(".mm-title");
@@ -628,6 +639,17 @@
     else if (a === "save") save();
   }
 
+  // render() makes the panel's fields anew: keep the cursor where the user is typing (a key would be a shortcut else)
+  function renderKeepFocus() {
+    const el = document.activeElement;
+    const cls = root && root.contains(el) && ["mm-title", "mm-search"].find((c) => el.classList.contains(c));
+    const at = cls ? [el.selectionStart, el.selectionEnd] : null;
+    render();
+    const again = cls && root && root.querySelector("." + cls);
+    if (!again) return;
+    again.focus({ preventScroll: true });
+    again.setSelectionRange(at[0], at[1]);
+  }
   async function save() {
     if (S.saving) return;
     S.open = true;
@@ -646,13 +668,15 @@
     const title = (S.title || "").trim() || tag.name;
     const from = Math.min(S.start, S.end != null ? S.end : S.start);
     const to = S.end != null && Math.abs(S.end - S.start) > 0.05 ? Math.max(S.start, S.end) : null;
+    // What is being saved. Saving takes a moment: the user may go on to another scene or start the next range meanwhile
+    const sent = { scene: S.scene, start: S.start, end: S.end, title: S.title };
     S.saving = true;
     render();
     setStatus("Saving…");
     try {
       const d = await gql(
         `mutation($input: SceneMarkerCreateInput!) { sceneMarkerCreate(input: $input) { id } }`,
-        { input: { scene_id: S.scene, title, seconds: round(from), end_seconds: to != null ? round(to) : null, primary_tag_id: tag.id, tag_ids: [] } }
+        { input: { scene_id: sent.scene, title, seconds: round(from), end_seconds: to != null ? round(to) : null, primary_tag_id: tag.id, tag_ids: [] } }
       );
       const id = d.sceneMarkerCreate.id;
       tag.markers++;
@@ -666,23 +690,28 @@
               input: Object.assign(which, { overwrite: false }, g),
             });
           // only this marker; a Stash without markerIDs gets the scene (its markers that lack files)
-          await run({ markerIDs: [id] }).catch((e) => (/markerIDs/.test(e.message) ? run({ sceneIDs: [S.scene] }) : Promise.reject(e)));
+          await run({ markerIDs: [id] }).catch((e) => (/markerIDs/.test(e.message) ? run({ sceneIDs: [sent.scene] }) : Promise.reject(e)));
           msg += " · generating";
         } catch (e) {
           console.warn(LOG, "generate", e);
           msg += " · preview not started: " + e.message;
         }
       }
-      S.start = S.end = null;
-      S.startSet = S.endSet = false;
-      S.title = "";
+      // empty only what was saved, not what was entered since
+      if (S.scene === sent.scene) {
+        if (S.start === sent.start && S.end === sent.end) {
+          S.start = S.end = null;
+          S.startSet = S.endSet = false;
+        }
+        if (S.title === sent.title) S.title = "";
+      }
       S.saving = false;
-      render();
+      renderKeepFocus();
       setStatus(msg, "ok");
       refreshStash();
     } catch (e) {
       S.saving = false;
-      render();
+      renderKeepFocus();
       setStatus("Not saved: " + e.message, "err");
     }
   }
@@ -771,10 +800,15 @@
       return render();
     }
     if (a === "mc-menu") {
-      S.mcMenu = !S.mcMenu;
+      if (!S.mcMenu) return openMcMenu();
+      S.mcMenu = false;
       return render();
     }
-    if (a === "mc-details" || a === "mc-sprite") return openMc(a.slice(3));
+    if (a === "mc-go") {
+      S.mcMenu = false;
+      setTimeout(render, 0); // after the browser has followed the link
+      return;
+    }
     if (a === "reset-pos") {
       resetPos();
       return setStatus("Back in the corner", "ok");
@@ -787,6 +821,7 @@
       );
     }
   }
+  let mcUrlTimer = 0;
   function onPanelInput(e) {
     const t = e.target;
     if (t.classList.contains("mm-search")) {
@@ -801,8 +836,14 @@
     } else if (t.classList.contains("mm-mcon")) {
       saveConfig({ mcButton: t.checked }).then(render, (er) => setStatus("Not saved: " + er.message, "err"));
     } else if (t.classList.contains("mm-mcurl")) {
+      // saved once typing stops: a save per key could arrive out of order and leave half an address
       mcBase = null;
-      saveConfig({ mcUrl: t.value.trim() }).catch((er) => setStatus("Not saved: " + er.message, "err"));
+      cfg.mcUrl = t.value.trim();
+      const url = cfg.mcUrl;
+      clearTimeout(mcUrlTimer);
+      mcUrlTimer = setTimeout(() => {
+        saveConfig({ mcUrl: url }).catch((er) => setStatus("Not saved: " + er.message, "err"));
+      }, 400);
     } else if (t.classList.contains("mm-gen")) {
       saveConfig({ skipGenerate: !t.checked }).catch((er) => setStatus("Not saved: " + er.message, "err"));
     }

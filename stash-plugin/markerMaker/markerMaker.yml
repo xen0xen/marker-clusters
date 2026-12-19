@@ -1,6 +1,6 @@
 name: Marker Maker
 description: "Make scene markers from the player. Set the start and end with shortcuts (keys or mouse buttons), pick the primary tag from chips, save, and the marker preview is generated."
-version: 1.2.0
+version: 1.2.2
 ui:
   javascript:
     - markerMaker.js
