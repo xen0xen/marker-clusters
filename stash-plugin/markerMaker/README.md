@@ -5,6 +5,8 @@ Make scene markers while you watch, without leaving the player.
 - Set the **start** and **end** at the player's current time with a shortcut: a keyboard key or a mouse button
   (the side buttons, or the middle button). The panel has the same buttons.
 - The range shows on the seek bar. Drag either end to move it; the picture follows so you can see where it is.
+- **Long videos**: a zoomed bar in the panel shows just the part around the range, so an end can be set to a fraction
+  of a second on a video of hours too.
 - Set only a start and the end follows at the **default length** (20 s unless you change it). Set only an end and
   the start goes that far before it.
 - Pick the **primary tag** from chips. Tags with the most markers come first; type to find any other tag (names and
@@ -37,6 +39,14 @@ On a scene's page a small **Marker** button then appears in the bottom right cor
 | Set end | `X` |
 | Save | `Shift+X` |
 | Clear the range | `Esc` (with the panel open) |
+
+**The zoomed bar** appears in the panel once a range is set:
+
+- Drag an end, or drag the range between them to move it as a whole. Near the side of the bar the view moves along.
+- Drag beside the range to move the view; tap or click to go to that time. The white line is the player's time.
+- `±` next to the bar opens the buttons for zoom and small steps. `−` / `+` show more or less; the button between them (the bar's width in time) goes back to the whole range.
+- The buttons below move one end in steps of 1 or 0.1 s; the middle one switches between start and end. With a
+  keyboard: `←` / `→` after clicking an end (0.1 s, with `Shift` 1 s).
 
 In the title box, `Enter` saves and `Esc` leaves the box. The play button in the panel plays the range and stops
 at its end.

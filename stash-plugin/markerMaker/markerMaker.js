@@ -284,6 +284,8 @@
     saving: false,
     capture: null, // which shortcut waits for a key or button
     previewTo: null,
+    edge: "start", // the end of the range that the small steps move: start | end
+    tools: false, // zoom buttons and small steps shown under the zoomed bar
   };
 
   function clamp(t) {
@@ -298,6 +300,8 @@
       S.endSet = false;
     }
     S.open = true;
+    S.edge = "start";
+    zoomShow();
     render();
   }
   function setEnd(t) {
@@ -315,6 +319,8 @@
       }
     }
     S.open = true;
+    S.edge = "end";
+    zoomShow();
     render();
   }
   function clearRange() {
@@ -359,11 +365,13 @@
     root.addEventListener("input", onPanelInput);
     root.addEventListener("keydown", onPanelKey);
     root.addEventListener("pointerdown", onDragDown);
+    root.addEventListener("pointerdown", onZoomDown);
     root.addEventListener("click", swallowClickAfterDrag, true);
     place();
     render();
   }
   function unmount() {
+    if (zoomDrag) zoomDrag.stop();
     if (root) root.remove();
     root = null;
     if (rangeEl) rangeEl.remove();
@@ -479,8 +487,15 @@
     return c ? `<kbd>${esc(comboLabel(c))}</kbd>` : "";
   }
 
+  const rangeText = () =>
+    `${fmt(S.start)} → ${fmt(S.end)}${S.start != null && S.end != null ? ` <i>${(S.end - S.start).toFixed(1)} s</i>` : ""}`;
+
   function render() {
     if (!root) return;
+    if (zoomDrag) {
+      if (S.start != null) return void (zoomDrag.render = true); // new elements would end the touch: after the drag
+      zoomDrag.stop();
+    }
     drawRange();
     if (S.open && !tags && !tagsLoading) loadTags().then(render, (er) => setStatus("Tags not loaded: " + er.message, "err"));
     if (!S.open) {
@@ -488,18 +503,18 @@
       root.innerHTML = `<button type="button" class="mm-launch" data-a="open" title="Marker Maker (drag to move)">${ICON_MARK}<span>Marker</span></button>`;
       return applyPos();
     }
-    root.className = "mm-root" + (document.fullscreenElement ? " is-fs" : "");
+    root.className =
+      "mm-root" + (document.fullscreenElement ? " is-fs" : "") + (S.view === "main" && S.start != null && duration() ? (S.tools ? " has-bar has-tools" : " has-bar") : "");
     if (S.view === "settings") {
       renderSettings();
       return applyPos();
     }
-    const len = S.start != null && S.end != null ? S.end - S.start : null;
     const tag = tags && tags.find((t) => t.id === S.tagId);
     const ignoring = S.view === "ignore";
     root.innerHTML = `
       <div class="mm-head">
-        <b title="Drag here to move the panel">${ignoring ? "Tags to ignore" : "New marker"}</b>
-        <span class="mm-range-text">${ignoring ? "Tap tags to hide or show them" : `${fmt(S.start)} → ${fmt(S.end)}${len != null ? ` <i>${len.toFixed(1)} s</i>` : ""}`}</span>
+        ${ignoring || S.start == null ? `<b title="Drag here to move the panel">${ignoring ? "Tags to ignore" : "New marker"}</b>` : ""}
+        <span class="mm-range-text" title="Drag here to move the panel">${ignoring ? "Tap tags to hide or show them" : rangeText()}</span>
         ${ignoring ? "" : `<button type="button" class="mm-icon" data-a="settings" title="Settings">${ICON_GEAR}</button>`}
         <button type="button" class="mm-icon" data-a="${ignoring ? "ignore-done" : "close"}" title="${ignoring ? "Done" : "Hide"}">${ignoring ? ICON_CHECK : ICON_X}</button>
       </div>
@@ -510,6 +525,7 @@
         <button type="button" class="mm-btn mm-sq" data-a="preview" title="Play the range" ${S.start == null ? "disabled" : ""}>${ICON_PLAY}</button>
         <button type="button" class="mm-btn mm-sq" data-a="clear" title="Clear the range" ${S.start == null ? "disabled" : ""}>${ICON_X}</button>
       </div>
+      ${zoomHtml()}
       <input class="mm-input mm-title" type="text" placeholder="${esc(tag ? "Title: " + tag.name : "Title (empty: the primary tag's name)")}" spellcheck="false">`}
       <input class="mm-input mm-search" type="search" placeholder="Find a tag" value="${esc(S.search)}" spellcheck="false">
       <div class="mm-chips">${chipsHtml()}</div>
@@ -523,6 +539,7 @@
       </div>`}`;
     const ti = root.querySelector(".mm-title");
     if (ti) ti.value = S.title || "";
+    drawZoom();
     applyPos();
   }
 
@@ -605,7 +622,12 @@
     const wasPlaying = p ? !p.paused() : videoEl() && !videoEl().paused;
     if (wasPlaying) pause();
     let last = 0;
+    const stop = () => {
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+    };
     const move = (ev) => {
+      if (S.start == null) return stop(); // emptied meanwhile (Esc, a save that ended, another scene)
       const r = holder.getBoundingClientRect();
       const t = clamp(((ev.clientX - r.left) / r.width) * duration());
       if (which === "start") {
@@ -623,13 +645,203 @@
       }
     };
     const up = () => {
-      window.removeEventListener("pointermove", move, true);
-      window.removeEventListener("pointerup", up, true);
+      stop();
+      if (S.start == null) return;
       seek(which === "start" ? S.start : S.end);
+      S.edge = which;
+      zoomShow();
       render();
     };
     window.addEventListener("pointermove", move, true);
     window.addEventListener("pointerup", up, true);
+  }
+
+  // ---------- The zoomed bar in the panel ----------
+  // A part of the scene (Z.from, Z.span seconds) across the panel's width: on a scene of hours the seek bar has many
+  // seconds in one pixel. Drag an end, drag the range as a whole, drag beside it to move the view, tap to go there.
+  const Z = { from: 0, span: 0 };
+  const ZOOM_MIN = 5;
+  let zoomDrag = null; // { stop, render } while a finger or the mouse is down on the bar
+  const rangeEnd = () => (S.end != null ? S.end : S.start);
+  function zoomSet(from, span) {
+    const d = duration();
+    Z.span = Math.min(Math.max(span, Math.min(ZOOM_MIN, d)), d);
+    Z.from = Math.max(0, Math.min(d - Z.span, from));
+  }
+  function zoomFit() {
+    if (S.start == null) return;
+    const span = Math.max(30, (rangeEnd() - S.start) * 3);
+    zoomSet((S.start + rangeEnd()) / 2 - span / 2, span);
+  }
+  // after a change from outside the bar: the same view when the whole range is in it, else around the range
+  function zoomShow() {
+    const pad = Z.span * 0.04;
+    if (!Z.span || S.start < Z.from + pad || rangeEnd() > Z.from + Z.span - pad) zoomFit();
+  }
+  function zoomBy(f) {
+    const at = S.edge === "start" ? S.start : rangeEnd();
+    zoomSet(at - (Z.span * f) / 2, Z.span * f);
+    drawZoom();
+  }
+  function zoomHtml() {
+    if (S.start == null || !duration()) return "";
+    if (!Z.span) zoomFit();
+    const knob = (k, name) => `<span class="mm-zh mm-zh-${k}" data-z="${k}" role="slider" tabindex="0" aria-label="${name} of the range" title="Drag, or ← / → (Shift: 1 s)"></span>`;
+    const step = (d, text) => `<button type="button" class="mm-btn" data-a="nudge" data-d="${d}" aria-label="${text} seconds">${text}</button>`;
+    return `
+      <div class="mm-zrow">
+        <div class="mm-zoom" title="Drag beside the range to move this view, click to go there"><span class="mm-zclip"><span class="mm-zrange"></span><span class="mm-znow"></span></span>${knob("start", "Start")}${knob("end", "End")}</div>
+        <button type="button" class="mm-btn mm-sq${S.tools ? " is-open" : ""}" data-a="tools" aria-expanded="${S.tools}" title="Zoom and small steps" aria-label="Zoom and small steps">±</button>
+      </div>${S.tools ? `
+      <div class="mm-zhead"><span class="mm-zfrom"></span>
+        <button type="button" class="mm-btn mm-sq" data-a="zoom-out" title="Show more" aria-label="Zoom out">−</button>
+        <button type="button" class="mm-btn mm-zspan" data-a="zoom-fit" title="Width of this bar. Click to show the whole range"></button>
+        <button type="button" class="mm-btn mm-sq" data-a="zoom-in" title="Show less, larger" aria-label="Zoom in">+</button>
+        <span class="mm-zto"></span></div>
+      <div class="mm-row mm-nudge">${step(-1, "−1")}${step(-0.1, "−0.1")}<button type="button" class="mm-btn mm-edge" data-a="edge" title="Which end these buttons move"></button>${step(0.1, "+0.1")}${step(1, "+1")}</div>` : ""}`;
+  }
+  const spanText = (s) => (s < 90 ? Math.round(s) + " s" : s < 5400 ? Math.round(s / 60) + " min" : (s / 3600).toFixed(1) + " h");
+  function drawZoom() {
+    const bar = root && root.querySelector(".mm-zoom");
+    if (!bar || S.start == null || !Z.span) return;
+    const x = (t) => ((t - Z.from) / Z.span) * 100;
+    const a = x(S.start);
+    const b = x(rangeEnd());
+    const r = bar.querySelector(".mm-zrange");
+    r.style.left = a + "%";
+    r.style.width = Math.max(0, b - a) + "%";
+    [["start", a, S.start], ["end", b, rangeEnd()]].forEach(([k, p, t]) => {
+      const h = bar.querySelector(".mm-zh-" + k);
+      h.style.left = p + "%";
+      h.classList.toggle("is-out", p < -0.5 || p > 100.5);
+      h.classList.toggle("is-on", S.edge === k);
+      h.setAttribute("aria-valuemin", "0");
+      h.setAttribute("aria-valuemax", duration().toFixed(1));
+      h.setAttribute("aria-valuenow", t.toFixed(1));
+      h.setAttribute("aria-valuetext", fmt(t));
+    });
+    drawNow();
+    if (!S.tools) return;
+    root.querySelector(".mm-zfrom").textContent = fmt(Z.from);
+    root.querySelector(".mm-zto").textContent = fmt(Z.from + Z.span);
+    root.querySelector(".mm-zspan").textContent = spanText(Z.span);
+    root.querySelector(".mm-edge").textContent = (S.edge === "start" ? "Start" : "End") + " ⇄";
+  }
+  function drawNow() {
+    const el = root && root.querySelector(".mm-znow");
+    if (el && Z.span) el.style.left = ((now() - Z.from) / Z.span) * 100 + "%";
+  }
+  // the range has changed: everything that shows it, without making the panel anew
+  function rangeChanged() {
+    drawRange();
+    drawZoom();
+    const el = root && root.querySelector(".mm-range-text");
+    if (el && S.view === "main") el.innerHTML = rangeText();
+    ["start", "end"].forEach((k) => {
+      const b = root && root.querySelector(`.mm-row [data-a="${k}"]`);
+      if (b) b.classList.toggle("is-set", S[k + "Set"]);
+    });
+  }
+  function moveEdge(k, t) {
+    if (k === "start") S.start = Math.max(0, Math.min(t, rangeEnd() - 0.1));
+    else S.end = Math.max(clamp(t), S.start + 0.1);
+    S[k + "Set"] = true;
+  }
+  function nudge(by) {
+    if (S.start == null) return;
+    S.previewTo = null;
+    pause();
+    moveEdge(S.edge, (S.edge === "start" ? S.start : rangeEnd()) + by);
+    const t = S.edge === "start" ? S.start : S.end;
+    if (t < Z.from || t > Z.from + Z.span) zoomSet(t - Z.span / 2, Z.span);
+    rangeChanged();
+    seek(t);
+  }
+  function onZoomDown(e) {
+    const bar = e.target.closest && e.target.closest(".mm-zoom");
+    if (!bar || e.button !== 0 || zoomDrag || S.start == null) return;
+    e.preventDefault();
+    const part = e.target.closest("[data-z]");
+    const box = () => bar.getBoundingClientRect();
+    const timeAt = (x) => Z.from + ((x - box().left) / box().width) * Z.span;
+    const x0 = e.clientX;
+    const t0 = timeAt(x0);
+    const kind = part ? part.dataset.z : t0 >= S.start && t0 <= rangeEnd() ? "both" : "view";
+    const from0 = Z.from;
+    const len = rangeEnd() - S.start;
+    const held = t0 - (kind === "end" ? rangeEnd() : S.start); // keeps the end where it was under the finger
+    let x = x0;
+    let moved = false;
+    let last = 0;
+    const edgeTime = () => (kind === "end" ? S.end : S.start);
+    const apply = () => {
+      if (kind === "view") {
+        zoomSet(from0 - ((x - x0) / box().width) * Z.span, Z.span);
+        return drawZoom();
+      }
+      const t = timeAt(x) - held;
+      if (kind === "both") {
+        S.start = Math.max(0, Math.min(duration() - len, t));
+        S.end = S.start + len;
+        S.startSet = S.endSet = true;
+      } else moveEdge(kind, t);
+      rangeChanged();
+      if (Date.now() - last > 150) {
+        last = Date.now();
+        seek(edgeTime());
+      }
+    };
+    const move = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      if (S.start == null) return render(); // emptied meanwhile: render() ends the drag
+      x = ev.clientX;
+      if (!moved && Math.abs(x - x0) < 4) return;
+      if (!moved && kind !== "view") {
+        S.previewTo = null;
+        pause();
+      }
+      moved = true;
+      ev.preventDefault();
+      apply();
+    };
+    // held near an end of the bar, the view moves on
+    const scroll = setInterval(() => {
+      if (!moved || kind === "view" || S.start == null) return;
+      const r = box();
+      const near = Math.min(24, r.width / 8);
+      const over = x < r.left + near ? (x - r.left - near) / near : x > r.right - near ? (x - r.right + near) / near : 0;
+      if (!over) return;
+      const was = Z.from;
+      zoomSet(Z.from + Math.max(-1.5, Math.min(1.5, over)) * Z.span * 0.02, Z.span);
+      if (Z.from !== was) apply();
+    }, 50);
+    const stop = () => {
+      clearInterval(scroll);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      zoomDrag = null;
+    };
+    const up = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      const again = zoomDrag && zoomDrag.render;
+      stop();
+      if (S.start == null) return render();
+      if (kind !== "view" && moved) seek(edgeTime());
+      else if (!moved && kind !== "start" && kind !== "end" && ev.type === "pointerup") seek(clamp(timeAt(x0)));
+      if (again) render();
+      else drawZoom();
+      if (kind === "start" || kind === "end") {
+        const h = root && root.querySelector(".mm-zh-" + kind);
+        if (h) h.focus({ preventScroll: true }); // ← / → go on from here
+      }
+    };
+    zoomDrag = { stop, render: false };
+    if (kind === "start" || kind === "end") S.edge = kind;
+    drawZoom();
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
   }
 
   // ---------- Actions ----------
@@ -799,6 +1011,24 @@
       S.capture = S.capture === b.dataset.k ? null : b.dataset.k;
       return render();
     }
+    if (a === "tools") {
+      S.tools = !S.tools;
+      if (root.querySelector(".mm-title")) S.title = root.querySelector(".mm-title").value;
+      return render();
+    }
+    if (a === "nudge") return nudge(Number(b.dataset.d));
+    if (a === "edge") {
+      S.edge = S.edge === "start" ? "end" : "start";
+      const t = S.edge === "start" ? S.start : rangeEnd();
+      if (t < Z.from || t > Z.from + Z.span) zoomSet(t - Z.span / 2, Z.span);
+      return drawZoom();
+    }
+    if (a === "zoom-in") return zoomBy(0.5);
+    if (a === "zoom-out") return zoomBy(2);
+    if (a === "zoom-fit") {
+      zoomFit();
+      return drawZoom();
+    }
     if (a === "mc-menu") {
       if (!S.mcMenu) return openMcMenu();
       S.mcMenu = false;
@@ -890,6 +1120,13 @@
       return setCapture(comboOfKey(e));
     }
     if (typing(e.target)) return;
+    const knob = e.target.closest && e.target.closest(".mm-zh");
+    if (knob && (e.code === "ArrowLeft" || e.code === "ArrowRight") && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      S.edge = knob.dataset.z;
+      return nudge((e.code === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 1 : 0.1));
+    }
     const a = actionFor(comboOfKey(e));
     if (!a) {
       if (e.code === "Escape" && S.open && S.start != null) clearRange();
@@ -928,6 +1165,7 @@
       S.previewTo = null;
       pause();
     }
+    drawNow();
   }
   setInterval(tick, 100);
 
@@ -940,7 +1178,9 @@
       return;
     }
     if (!playerEl()) return; // the player comes a moment after the page
-    if (S.scene !== id) {
+    const other = S.scene !== id;
+    if (other) {
+      Z.span = 0;
       S.scene = id;
       S.start = S.end = null;
       S.startSet = S.endSet = false;
@@ -952,7 +1192,8 @@
     await ready;
     mount();
     place();
-    drawRange();
+    if (other) render(); // the panel may still show the scene before
+    else drawRange();
   }
   setInterval(check, 1000);
   if (window.PluginApi && window.PluginApi.Event && window.PluginApi.Event.addEventListener) {

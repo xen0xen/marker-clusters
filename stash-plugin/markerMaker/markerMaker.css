@@ -16,6 +16,7 @@
   width: 288px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px); /* the part Safari's bars leave free */
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -182,6 +183,7 @@
   flex-wrap: wrap;
   gap: 4px;
   max-height: 120px;
+  min-height: 30px;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -273,6 +275,184 @@
 }
 .mm-root .mm-help {
   margin: 0;
+}
+
+/* The zoomed bar: a part of the scene across the panel */
+.mm-root .mm-zhead {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mm-muted);
+}
+.mm-root .mm-zfrom,
+.mm-root .mm-zto {
+  flex: 1;
+}
+.mm-root .mm-zto {
+  text-align: right;
+}
+.mm-root .mm-zhead .mm-btn {
+  min-height: 26px;
+  color: var(--mm-text);
+}
+.mm-root .mm-zhead .mm-sq {
+  width: 30px;
+  padding: 0;
+  font-size: 15px;
+}
+.mm-root .mm-zspan {
+  min-width: 56px;
+  padding: 0 6px;
+}
+.mm-root .mm-zrow {
+  display: flex;
+  gap: 6px;
+}
+.mm-root .mm-zrow .mm-sq {
+  flex: 0 0 30px;
+  min-height: 24px;
+  height: 24px;
+  padding: 0;
+}
+.mm-root .mm-zrow .mm-sq.is-open {
+  border-color: var(--mm-accent);
+}
+/* the tag list gives up the height the bar takes, so the panel stays about as tall as without it */
+.mm-root.has-bar .mm-chips {
+  max-height: 90px;
+}
+.mm-root .mm-zoom {
+  position: relative;
+  flex: 1;
+  height: 24px;
+  background: #101820;
+  border: 1px solid var(--mm-line);
+  border-radius: 6px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* more to touch than is seen: 24 px high, 40 px to grab */
+.mm-root .mm-zoom::before {
+  content: "";
+  position: absolute;
+  inset: -8px 0;
+}
+.mm-root .mm-zclip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 5px;
+  pointer-events: none;
+}
+.mm-root .mm-zrange {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(255, 179, 102, 0.35);
+}
+.mm-root .mm-znow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #fff;
+  pointer-events: none;
+}
+/* An end: the mark sits on the time, the area to grab lies outside the range, so short ranges leave room for both */
+.mm-root .mm-zh {
+  position: absolute;
+  top: -8px;
+  bottom: -8px;
+  width: 44px;
+  cursor: ew-resize;
+  outline: none;
+  touch-action: none;
+}
+.mm-root .mm-zh-start {
+  transform: translateX(-36px);
+}
+.mm-root .mm-zh-end {
+  transform: translateX(-8px);
+}
+.mm-root .mm-zh.is-out {
+  display: none;
+}
+.mm-root .mm-zh::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  width: 8px;
+  background: var(--mm-range);
+  opacity: 0.75;
+}
+.mm-root .mm-zh-start::after {
+  left: 28px;
+  border-radius: 5px 0 0 5px;
+}
+.mm-root .mm-zh-end::after {
+  left: 8px;
+  border-radius: 0 5px 5px 0;
+}
+.mm-root .mm-zh.is-on::after {
+  opacity: 1;
+  box-shadow: 0 0 0 1px #fff;
+}
+.mm-root .mm-nudge .mm-btn {
+  padding: 0 4px;
+  font-variant-numeric: tabular-nums;
+}
+.mm-root .mm-nudge .mm-edge {
+  flex: 1.5;
+}
+/* Fingers: larger buttons, and 16 px text in the fields (Safari zooms the page in on smaller ones) */
+@media (pointer: coarse) {
+  .mm-root .mm-row .mm-btn,
+  .mm-root .mm-zhead .mm-btn,
+  .mm-root .mm-foot .mm-btn {
+    min-height: 36px;
+  }
+  .mm-root .mm-zhead .mm-sq,
+  .mm-root .mm-row .mm-sq,
+  .mm-root .mm-zrow .mm-sq {
+    flex: 0 0 38px;
+  }
+  .mm-root .mm-btn:not(.mm-key) kbd {
+    display: none; /* no keyboard there, mostly */
+  }
+  .mm-root .mm-input {
+    height: 32px;
+    font-size: 16px;
+  }
+  .mm-root .mm-chips {
+    max-height: 100px;
+  }
+  .mm-root.has-bar .mm-chips {
+    max-height: 70px; /* two rows and a half: more below */
+  }
+}
+/* Low screens (a phone on its side): the panel scrolls, the row with Save stays */
+@media (max-height: 460px) {
+  .mm-root:not(.is-closed) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .mm-root > * {
+    flex: none;
+  }
+  .mm-root .mm-foot {
+    position: sticky;
+    bottom: -8px;
+    z-index: 2;
+    margin: 0 -8px -8px;
+    padding: 6px 8px 8px;
+    background: var(--mm-bg);
+  }
 }
 
 /* The range on the seek bar (inside video.js's progress holder) */
