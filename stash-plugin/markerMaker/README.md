@@ -73,7 +73,8 @@ Settings → *Marker Clusters button* puts an **MC ▾** button next to Save. It
 Clusters in the same tab: **Scene details** (the Scenes page with this scene open) or **Scene sprite** (all its sprite
 frames). The menu also shows the address it goes to; if the page stays empty, check that this address opens in
 the same browser. The browser's Back returns to the scene, with a range or title not saved yet still there; from
-Marker Clusters 1.48.170 on, its Stash links on those pages come back in the same tab too. Off by default.
+Marker Clusters 1.48.170 on, its Stash links on those pages come back in the same tab too, and from
+1.48.173 on with the scene's queue (the filtered list it was opened from). Off by default.
 
 Marker Clusters' address is taken, in this order, from: this plugin's *Marker Clusters address* (a full address or
 just the port), the Marker Clusters plugin's own address setting, what the Marker Clusters plugin reports

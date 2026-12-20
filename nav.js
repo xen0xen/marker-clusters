@@ -4,14 +4,25 @@
 (function(){
   /* Opened from Stash's player (Marker Maker's MC button adds from=stash, and opens in the player's own tab): on Scene
      details and Sprite the links to a scene in Stash stay in this tab too, so tabs don't pile up, and ← Back goes to the
-     player. Kept for this tab until another page of Marker Clusters is opened. */
-  const FROM='mc.fromStash', onScene=/^\/scenes?(\.html)?$/.test(location.pathname), landed=onScene&&new URLSearchParams(location.search).get('from')==='stash';
-  try{ if(landed) sessionStorage.setItem(FROM,'1'); else if(!onScene) sessionStorage.removeItem(FROM); }catch(e){}
+     player. Kept for this tab until another page of Marker Clusters is opened. queue: that scene's queue in Stash (the
+     q… parts of its address), put back on the links to the same scene. */
+  const FROM='mc.fromStash', QUEUE='mc.stashQueue', LP=new URLSearchParams(location.search), onScene=/^\/scenes?(\.html)?$/.test(location.pathname), landed=onScene&&LP.get('from')==='stash';
+  try{
+    if(landed){ sessionStorage.setItem(FROM,'1');
+      const q=(LP.get('queue')||'').split('&').filter(x=>/^(q[a-z]*|continue)=[^#]*$/.test(x)).join('&');
+      if(q) sessionStorage.setItem(QUEUE,JSON.stringify({id:LP.get('open')||LP.get('id'),q})); else sessionStorage.removeItem(QUEUE);
+    }else if(!onScene){ sessionStorage.removeItem(FROM); sessionStorage.removeItem(QUEUE); }
+  }catch(e){}
+  const toStash=a=>a&&a.origin!==location.origin&&/^https?:$/.test(a.protocol)&&/^\/scenes\/\d+$/.test(a.pathname);
+  function addQueue(a){ try{ const k=JSON.parse(sessionStorage.getItem(QUEUE)||'null');
+    if(k&&a.pathname==='/scenes/'+k.id&&!/[?&]q[a-z]*=/.test(a.search)) a.search=(a.search?a.search+'&':'?')+k.q; }catch(e){} }
+  if(onScene) document.addEventListener('pointerdown',e=>{ const a=e.target.closest&&e.target.closest('a'); if(toStash(a)) addQueue(a); },true);   // also for a long press or a middle click
   if(onScene) document.addEventListener('click',e=>{
-    const a=e.target.closest&&e.target.closest('a'); if(!a||e.ctrlKey||e.metaKey||e.shiftKey) return;
+    const a=e.target.closest&&e.target.closest('a'); if(toStash(a)) addQueue(a);
+    if(!a||e.ctrlKey||e.metaKey||e.shiftKey) return;
     if(a.id==='back'&&landed&&history.length>1){ e.preventDefault(); e.stopPropagation(); history.back(); return; }
     let on=false; try{ on=sessionStorage.getItem(FROM)==='1'; }catch(er){}
-    if(on&&a.origin!==location.origin&&/^https?:$/.test(a.protocol)&&/^\/scenes\/\d+$/.test(a.pathname)) a.removeAttribute('target');
+    if(on&&toStash(a)) a.removeAttribute('target');
   },true);
   /* Toast, the same on every page: window.mcToast(msg, undo, kind). undo: a function → an Undo button (it stays longer);
      kind: done / held / bad (guessed from the words when left out). Pages keep their own toast() as a short name for it.

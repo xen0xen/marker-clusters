@@ -183,7 +183,11 @@
   function mcMenuHtml() {
     if (!mcBase) return `<span class="mm-menu" role="menu"><span class="mm-mcaddr">${esc(mcError || "Finding Marker Clusters…")}</span></span>`;
     const id = encodeURIComponent(S.scene);
-    const link = (path, text) => `<a role="menuitem" data-a="mc-go" href="${esc(mcBase + path + id + "&from=stash")}">${text}</a>`;
+    // Stash keeps the scene's queue (the filtered list it was opened from) in its address: handed over, so that Marker
+    // Clusters' link back to this scene has it again
+    const q = location.search.slice(1).split("&").filter((x) => /^(q[a-z]*|continue)=/.test(x));
+    const queue = q.some((x) => /^(qfp|qs)=/.test(x)) ? "&queue=" + encodeURIComponent(q.join("&")) : "";
+    const link = (path, text) => `<a role="menuitem" data-a="mc-go" href="${esc(mcBase + path + id + "&from=stash" + queue)}">${text}</a>`;
     return `<span class="mm-menu" role="menu">${link("/scenes?open=", "Scene details")}${link("/scene?id=", "Scene sprite")}
             <span class="mm-mcaddr" title="Where these links go: Settings → Its address">${esc(mcBase.replace(/^http:\/\//, ""))}</span></span>`;
   }
