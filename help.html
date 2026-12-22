@@ -437,7 +437,7 @@ ol.steps>li{margin:8px 0}
 <li>A grid of the scenes in Stash. Open it from the page menu (☰, at the top of every page). <span class="b">Update from Stash</span> gets the list again (automatic with the Stash plugin).</li>
 <li><b>Filter box</b>: title, studio code, studio, performer (also by the aliases set in Stash), scene tag, file name, and the tags of the scene's markers. Space = AND, <code>-word</code> = exclude.</li>
 <li><b>Performer group</b>, <b>Show</b> (with / without markers, rated, organized) and <b>Custom cluster</b> (scenes with a marker in that cluster) work like the Wall tab.</li>
-<li><b>Sort</b>: release date, updated date, date added, title, rating, marker count, best marker rating, marker losses (the sum of its markers' losses), length, plays, O count.</li>
+<li><b>Sort</b>: release date, updated date, date added, title, rating, marker count, best marker rating, total marker rating (its rated markers' ratings added up), marker losses (the sum of its markers' losses), length, plays, O count, or random (a new order each time you choose it).</li>
 <li>Tiles show the marker count (◆), the Stash rating (★) and the length.</li>
 <li><b>Tap a scene</b> for its details: Stash ↗, your player, ▦ Sprite, performers and tags (tap to filter), dates, and the scene's markers. Tap a marker for its details, or <b>Wall ↗</b> to list only this scene's markers there (the chip <b>Scene: … ×</b> goes back to all).</li>
 <li>In the details, <b>tap the picture</b> to play the scene's preview (Stash's short video; tap again to pause); the speaker next to 👍 👎 turns its sound on. <b>‹ ›</b> on the picture step through the list as filtered and sorted. Scenes whose preview hasn't been generated in Stash keep the picture.</li>
@@ -489,7 +489,7 @@ ol.steps>li{margin:8px 0}
   <li><b>Studios</b>: which studios they appear for. <b>Text</b>: titles and descriptions of their scenes.</li>
   <li><b>Mix</b>: weighted average of these. Ignored tags are left out everywhere.</li>
   </ul></li>
-<li><b>Name</b> filter and <b>sort</b>: scenes, markers, best marker rating, rated markers, scene rating (average), gem score (rare and good: few scenes but well rated), marker losses, O count, rating, name, or random.</li>
+<li><b>Name</b> filter and <b>sort</b>: scenes, markers, best marker rating, total marker rating, rated markers, scene rating (average), gem score (rare and good: few scenes but well rated), marker losses, O count, rating, name, or random.</li>
 <li><b>All / Rated / Unrated / Favorites</b>: filter by rating or favorite.</li>
 <li><b>Card</b>: ★ rating · sc = scenes · mk = markers · O = O count, plus the value of the chosen sort.</li>
 </ul></div>
@@ -499,7 +499,7 @@ ol.steps>li{margin:8px 0}
 </ul></div>
 <div class="shot"><img src="/help_img/perf_sheet.jpg" alt="Performer details" loading="lazy">
 <ul>
-<li><b>Performer details</b>: tap a card. "Data:" lists the views available for this performer.</li>
+<li><b>Performer details</b>: tap a card. "Data:" lists the views available for this performer. Under the numbers, one badge per division with their markers: the best place of their markers there (crown for #1; outline only: that marker has no bouts there yet). Tap one to open the division at that marker; press and hold for its name.</li>
 <li><span class="b">Stash ↗</span>: the performer's Stash page. <span class="b">Markers (n)</span>: their markers in Auto. <span class="b">Scenes (n)</span>: their scenes in Scenes. <span class="b">Battle</span>: a performer battle between their markers (see <a href="#s-battle">Rating battle</a>).</li>
 <li><b>Group row</b>, as in marker details: pick the custom group (<b>New group</b> or a saved one), <span class="b">Add to group</span> / red <span class="b">Remove from group</span>, and <span class="b">View</span> → <b>Suggestions</b> (Custom tab) or <b>Marker ranking</b> (Wall filtered by the group; saved groups only).</li>
 <li><b>Similar</b>: similar performers, closest first, with per-view scores (Tg = tags, St = studios, Tx = text). <b>Unrated only</b> searches unrated performers only.</li>

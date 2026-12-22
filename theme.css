@@ -215,6 +215,14 @@ input:is([type=text],[type=number],[type=search],[type=password],:not([type])),t
 .seg,.segc{border-radius:var(--r-ctl)}
 .seg button,.segc button{min-height:calc(var(--h-seg) - 6px);border-radius:calc(var(--r-ctl) - 2px);font-size:13px}   /* 36 with the 3 px frame */
 .chip{min-height:var(--h-chip);border-radius:999px;font-size:13px}
+/* A marker's place in a division (marker details; performer details: their best place): the division's orb (a crown
+   for #1) and #place in its color; outline only = no bouts there yet */
+.chip.dvb{display:inline-flex;align-items:center;gap:4px;border:0;padding:0 9px;cursor:pointer;font-weight:700;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--dc) 80%,#fff);background:color-mix(in srgb,var(--dc) 24%,var(--card))}
+.chip.dvb>svg{width:14px;height:14px;color:var(--dc)}
+.chip.dvb .dvo{font-size:18px;margin-left:-4px}
+.chip.dvb.new .dvo{background:none;color:var(--dc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 55%,transparent)}
+.chip.dvb.new{background:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 45%,transparent);font-weight:600}
+.chip.dvb.rest{color:var(--sub);background:var(--raised);font-weight:600}
 .seg button.on,.segc button.on,.chip.on{background:var(--accent);color:var(--on-accent);box-shadow:none;border-color:var(--accent)}   /* selected: accent fill, never an outline only */
 body header .bar > .btn,body header .bar > select{min-height:0}   /* header controls stay 36 px (rule above) */
 body header .bar > select{padding-top:0;padding-bottom:0}          /* 16 px text fits the 36 px height */

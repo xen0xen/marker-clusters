@@ -124,16 +124,10 @@ a.btn{text-decoration:none;color:var(--meta);display:inline-block}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chip{border:0;background:var(--raised);padding:5px 10px;cursor:pointer}
 .chip small{color:var(--sub);margin-left:4px}
-/* division badges at the right end of the performers' row (a group: it moves to the next line as a whole) */
+/* division badges at the right end of the performers' row (a group: it moves to the next line as a whole); their look: theme.css */
 .chips.pfs{align-items:flex-start}.chips.pfs[hidden]{display:none}
 .dvbs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto;max-width:100%}
 .dvbs:empty{display:none}
-.chip.dvb{display:inline-flex;align-items:center;gap:4px;padding:0 9px;font-weight:700;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--dc) 80%,#fff);background:color-mix(in srgb,var(--dc) 24%,var(--card))}
-.chip.dvb>svg{width:14px;height:14px;color:var(--dc)}
-.chip.dvb .dvo{font-size:18px;margin-left:-4px}
-.chip.dvb.new .dvo{background:none;color:var(--dc);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 55%,transparent)}
-.chip.dvb.new{background:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dc) 45%,transparent);font-weight:600}
-.chip.dvb.rest{color:var(--sub);background:var(--raised);font-weight:600}
 .drow.here,.dhero2 .here{animation:dvHere 2.4s ease both}
 @keyframes dvHere{0%,60%{box-shadow:0 0 0 2px var(--dc),0 0 14px color-mix(in srgb,var(--dc) 55%,transparent)}100%{box-shadow:0 0 0 2px transparent}}
 .chips .chip.pf{background:transparent;outline:1px solid var(--accent);color:var(--accent)}
@@ -858,6 +852,10 @@ async function load(){
   renderAll();
   if(!S.result) runCluster();
   const UP=new URLSearchParams(location.search), qp=UP.get('q');
+  if(!S._linkDone&&UP.get('div')){   // from performer details: a division, at one marker
+    S._linkDone=S._qApplied=S._viewRestored=1; history.replaceState(null,'','/');
+    S.divHere={m:UP.get('dm')||'', d:UP.get('div')}; S.divReorder=S.divColor=false; MEM.set('divOpen',UP.get('div')); showView('div',true);
+  }
   if(!S._linkDone&&(UP.get('scene')||UP.get('m'))){   // from the Scenes page: one scene's markers, or one marker's details
     S._linkDone=S._qApplied=S._viewRestored=1; history.replaceState(null,'','/');
     if(UP.get('scene')){ S.listScene=UP.get('scene'); showView('list'); }

@@ -1760,7 +1760,7 @@ class App:
 
     def perf_listing(self, idx):
         """The performer list plus numbers from Marker Clusters' own ratings, for sorting:
-        mk_max (best marker rating), mk_rated (rated markers), sc_rated / sc_avg (rated scenes in Stash and their
+        mk_max (best marker rating), mk_sum (their total), mk_rated (rated markers), sc_rated / sc_avg (rated scenes in Stash and their
         average), and gem: quality made rarer by few scenes (see gem_score)"""
         import sprites as sp
         hid = self.hidden()
@@ -1782,7 +1782,7 @@ class App:
         for p in idx.listing():
             rs = sorted(mk.get(p["id"], []), reverse=True)
             ss = sc.get(p["id"], [])
-            extra = {"mk_rated": len(rs), "mk_max": rs[0] if rs else None,
+            extra = {"mk_rated": len(rs), "mk_max": rs[0] if rs else None, "mk_sum": sum(rs) if rs else None,
                      "sc_rated": len(ss), "sc_avg": round(sum(ss) / len(ss)) if ss else None}
             extra["gem"] = gem_score(rs, ss, p.get("lib_scenes") or 0)
             if lsum.get(p["id"]):
@@ -2788,6 +2788,35 @@ class App:
         return [{"id": b["id"], "name": b["name"], "filter": b["filter"], "auto": b.get("auto"),
                  "hue": b.get("hue", (int(b["id"]) - 1) % 8), "orb": b.get("orb"), "lad": st.get("ladder", {}).get(b["id"]) or [],
                  "fought": sorted({x for e in st["log"].get(b["id"], []) for x in (e["a"], e["b"])})} for b in self.bm_list()]
+
+    def perf_divisions(self, pid):
+        """Performer details: for each division with this performer's markers, the best place among them, read from
+        the saved ladder (changes nothing). Counted as the Divisions tab and marker details count: the ladder as the
+        Wall page last sent its members (since the server started; else as saved), deleted markers left out, members
+        not on it yet below it by the overall rating. Returns [{id, name, hue, orb, n, at, m (that marker), on (it has
+        fought there)}], fought ones first"""
+        pid, st = str(pid), self.bm_store()
+        alive = {m["id"]: m for m in self.markers if not m.get("deleted")}
+        mine = {k for k, m in alive.items() if any(str(x.get("id")) == pid for x in self.eff_perfs(m))}
+        if not mine:
+            return []
+        rated = lambda k: self.meta.get(k, {}).get("rating")
+        out = []
+        for b in self.bm_list():
+            bid = b["id"]
+            known = bid in self._bm_members
+            mem = [x for x in (self._bm_members.get(bid) or []) if x in alive] if known else None
+            lad = [x for x in st.get("ladder", {}).get(bid) or [] if x in alive and (mem is None or x in set(mem))]
+            if known:
+                have = set(lad)
+                lad += sorted((x for x in mem if x not in have), key=lambda k: (rated(k) is None, -(rated(k) or 0), k))
+            at = next((i for i, x in enumerate(lad) if x in mine), None)
+            if at is None:
+                continue
+            fought = {x for e in st["log"].get(bid, []) for x in (e["a"], e["b"])}
+            out.append({"id": bid, "name": b["name"], "hue": b.get("hue", (int(bid) - 1) % 8), "orb": b.get("orb"),
+                        "n": len(lad), "at": at + 1, "m": lad[at], "on": lad[at] in fought})
+        return sorted(out, key=lambda d: not d["on"])
 
     def bm_nominees(self):
         """Division ladders' champions (rated) and their top three unrated members: brought into the overall battles"""
@@ -4529,6 +4558,8 @@ def make_handler(app: App):
                         return self.json(200, {"set": cur, "sets": sets})
                     if path == "/api/perf/sets/delete":
                         return self.json(200, {"sets": pf.delete_set(app.cache.root, data.get("id"))})
+                    if path == "/api/perf/divisions":   # performer details: the best place in each division
+                        return self.json(200, {"divs": app.perf_divisions(data.get("id"))})
                     if path == "/api/perf/weights":
                         app.perf_weights = {k: float(v) for k, v in (data.get("weights") or {}).items() if k in pf.WEIGHT_KEYS}
                         app.save_ui()

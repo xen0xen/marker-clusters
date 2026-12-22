@@ -56,6 +56,8 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
 .shead{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
 .shead img{width:84px;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:var(--raised)}
 .shead h2{font-size:17px;margin:0}
+/* the best place in each division (badges: theme.css .chip.dvb) */
+.shead .dvbs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.shead .dvbs:empty{display:none}.shead a.dvb{text-decoration:none}
 .shead .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 /* top row of round buttons, the same as marker details */
 .shead a.open{background:var(--accent);color:var(--on-accent);border-radius:10px;padding:7px 12px;text-decoration:none;font-weight:600;font-size:14px}
@@ -118,6 +120,7 @@ select,input[type=text]{min-width:0;padding:8px 10px;border:1px solid var(--line
         <option value="lib_scenes">Scenes</option>
         <option value="markers">Markers</option>
         <option value="mk_max">Best marker rating</option>
+        <option value="mk_sum">Marker rating: total</option>
         <option value="mk_rated">Rated markers</option>
         <option value="sc_avg">Scene rating (avg)</option>
         <option value="gem">Gem score (rare &amp; good)</option>
@@ -277,7 +280,7 @@ async function load(){
 }
 function meta(p){
   const k=$('#sort').value;
-  const ext=k==='mk_max'&&p.mk_max!=null?`best mk ${p.mk_max}`:k==='mk_rated'?`${p.mk_rated} rated mk`:k==='sc_avg'&&p.sc_avg!=null?`sc avg ${p.sc_avg}`:k==='gem'&&p.gem!=null?`gem ${p.gem}`:k==='loss'&&p.loss?`${p.loss} lost`:'';
+  const ext=k==='mk_max'&&p.mk_max!=null?`best mk ${p.mk_max}`:k==='mk_sum'&&p.mk_sum!=null?`mk total ${p.mk_sum}`:k==='mk_rated'?`${p.mk_rated} rated mk`:k==='sc_avg'&&p.sc_avg!=null?`sc avg ${p.sc_avg}`:k==='gem'&&p.gem!=null?`gem ${p.gem}`:k==='loss'&&p.loss?`${p.loss} lost`:'';
   if(k==='loss') return [ext, `${p.markers} mk`, `${p.lib_scenes} sc`].filter(Boolean).join(' · ');   // losses first: they would be cut off at the end
   return [stars(p.rating), `${p.lib_scenes} sc`, `${p.markers} mk`, p.o?`O ${p.o}`:'', ext].filter(Boolean).join(' · '); }
 function card(p, extra, vb){
@@ -310,6 +313,18 @@ function page(){
   pager($('#pager'),S.pg,pages,p=>{ S.pg=p; page(); });
 }
 
+/* Performer details: the best place of their markers in each division, as marker details show a marker's place (the
+   division's orb, a crown for #1, #place; outline only = that marker has no bouts there yet). A tap opens the division
+   at that marker. Places as the divisions were last opened on the main page. */
+async function perfDivs(id){
+  let ds; try{ ds=(await api('/api/perf/divisions',{id})).divs||[]; }catch(e){ return; }
+  const box=$('#pdv'); if(!box||S.stack[S.stack.length-1]!==id) return;
+  const one=d=>{ const t=`${d.name} · best #${d.at} / ${d.n}${d.on?'':' · no bouts yet'}`;
+    return `<a class="chip dvb${d.on?'':' new'}" href="/?div=${encodeURIComponent(d.id)}&dm=${encodeURIComponent(d.m)}" style="--dc:var(--dv${d.hue})" data-tip="${esc(t)}" aria-label="${esc('Division: '+t)}">${dvo(d.orb)}${d.at===1?ic('crown'):''}#${d.at}</a>`; };
+  const show=ds.length>6?5:ds.length;
+  box.innerHTML=ds.slice(0,show).map(one).join('')+(ds.length>show?`<button class="chip dvb rest" type="button" aria-label="${ds.length-show} more divisions">+${ds.length-show}</button>`:'');
+  const rest=box.querySelector('.rest'); if(rest) rest.onclick=()=>{ rest.remove(); box.insertAdjacentHTML('beforeend',ds.slice(show).map(one).join('')); };
+}
 async function openPerf(id, push=true){
   const p=S.byId[id]; if(!p) return;
   if(push) S.stack.push(id);
@@ -327,13 +342,14 @@ async function openPerf(id, push=true){
     <div class="shead"><img src="${img(id)}" alt=""><div style="flex:1;min-width:0">
       <div class="actrow" data-wltitle="${esc(p.name)}" style="margin:0 0 4px"><span class="pill">${wlButtons('p',id,{comment:false}).replace('</button><button','</button><i class="sep"></i><button')}</span><span class="pill">${wlComment('p',id)}</span></div>
       <h2>${p.fav?'♥ ':''}${esc(p.name)}${p.dis?` <span class="muted">(${esc(p.dis)})</span>`:''}${window.mcPSearch?' '+mcPSearch.btn([p.name]):''}</h2>
-      <div class="muted">${esc(meta(p))}</div>${(p.aliases||[]).length?`<details class="als"><summary class="muted">Aliases · ${p.aliases.length}</summary><div class="muted">${esc(p.aliases.join(', '))}</div></details>`:''}
+      <div class="muted">${esc(meta(p))}</div><div class="dvbs" id="pdv"></div>${(p.aliases||[]).length?`<details class="als"><summary class="muted">Aliases · ${p.aliases.length}</summary><div class="muted">${esc(p.aliases.join(', '))}</div></details>`:''}
       <div class="muted">Data: ${p.has.length?p.has.map(v=>v==='look'&&p.look_parts?`Look (${p.look_parts.join(' + ')})`:VIEW_NAMES[v]).join(', '):'none'}</div></div></div>
     ${groupActs(id)}
     <div class="tools"><b style="font-size:14px">Similar · ${VIEW_NAMES[S.by]}</b><span style="flex:1"></span>
       <label class="chk"><input type="checkbox" id="uo" ${S.unratedOnly?'checked':''}> Unrated only</label></div>
     <div class="grid" id="simg"><div class="empty">…</div></div>`;
   sh.classList.add('on'); $('#sbg').classList.add('on'); sh.scrollTop=0;
+  perfDivs(id);
   try{
     const n=nextSeq('sim');
     const j=await api('/api/perf/similar',{id,weights:weights(),k:40,unrated_only:S.unratedOnly});
