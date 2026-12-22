@@ -34,7 +34,7 @@ from marker_cluster import Stash, FileLock, read_json, write_json, replace_file,
 FIELDS_FULL = "id title code date created_at updated_at play_count last_played_at o_counter rating100 organized"
 FIELDS_BASIC = "id title code date created_at updated_at o_counter rating100 organized"
 SCENE_QUERY = """
-query { findScenes(filter: {per_page: -1}) { count scenes {
+query($filter: FindFilterType) { findScenes(filter: $filter) { count scenes {
   %FIELDS%
   files { duration path }
   paths { screenshot sprite vtt }
@@ -68,15 +68,15 @@ def path_only(url):
 def fetch_scenes(stash: Stash):
     """Play count / last played exist only in newer Stash, so retry with the basic fields if missing"""
     try:
-        data = stash.gql(SCENE_QUERY.replace("%FIELDS%", FIELDS_FULL))
+        scenes = stash.find_all(SCENE_QUERY.replace("%FIELDS%", FIELDS_FULL), "findScenes", "scenes")
         has_play = True
     except RuntimeError as e:
         if "play_count" not in str(e) and "last_played_at" not in str(e):
             raise
-        data = stash.gql(SCENE_QUERY.replace("%FIELDS%", FIELDS_BASIC))
+        scenes = stash.find_all(SCENE_QUERY.replace("%FIELDS%", FIELDS_BASIC), "findScenes", "scenes")
         has_play = False
     out = []
-    for s in data["findScenes"]["scenes"]:
+    for s in scenes:
         files = s.get("files") or []
         paths = s.get("paths") or {}
         out.append({

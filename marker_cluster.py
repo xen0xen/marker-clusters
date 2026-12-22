@@ -208,20 +208,41 @@ class Stash:
             raise RuntimeError(json.dumps(j["errors"], ensure_ascii=False)[:2000])
         return j["data"]
 
+    PAGE = 500
+
+    def find_all(self, query, field, items):
+        """Every row of a list query (query takes $filter: FindFilterType), a page at a time, in id order. All at once
+        (per_page -1) makes Stash on SQLite put every id into one statement, which fails on a big library with
+        "too many SQL variables". A row added or deleted meanwhile can shift a page: rows are kept once by id."""
+        out, seen, page, sort = [], set(), 1, {"sort": "id", "direction": "ASC"}
+        while True:
+            try:
+                d = self.gql(query, {"filter": {"per_page": self.PAGE, "page": page, **sort}})[field]
+            except RuntimeError as e:   # a Stash that does not sort this list by id: its own order
+                if not sort or "sort" not in str(e).lower():
+                    raise
+                out, seen, page, sort = [], set(), 1, {}
+                continue
+            rows = d.get(items) or []
+            new = [r for r in rows if r["id"] not in seen]
+            seen.update(r["id"] for r in new)
+            out += new
+            if not new or len(rows) < self.PAGE or (d.get("count") is not None and page * self.PAGE >= d["count"]):
+                return out
+            page += 1
+
     def markers(self):
-        variables = {"filter": {"per_page": -1}}
         try:
-            q = MARKER_QUERY.replace("%END%", "end_seconds")
-            return self.gql(q, variables)["findSceneMarkers"]["scene_markers"]
+            return self.find_all(MARKER_QUERY.replace("%END%", "end_seconds"), "findSceneMarkers", "scene_markers")
         except RuntimeError as e:
             if "end_seconds" not in str(e):
                 raise
             # older Stash (no end_seconds)
-            q = MARKER_QUERY.replace("%END%", "")
-            return self.gql(q, variables)["findSceneMarkers"]["scene_markers"]
+            return self.find_all(MARKER_QUERY.replace("%END%", ""), "findSceneMarkers", "scene_markers")
 
     def all_tags(self):
-        return self.gql("query { findTags(filter: {per_page: -1}) { tags { id name aliases } } }")["findTags"]["tags"]
+        q = "query($filter: FindFilterType) { findTags(filter: $filter) { count tags { id name aliases } } }"
+        return self.find_all(q, "findTags", "tags")
 
     def scene_marker_tags(self, scene_id, marker_id):
         """Current primary tag and tags of one marker, read fresh from Stash"""

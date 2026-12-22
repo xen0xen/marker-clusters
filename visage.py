@@ -305,11 +305,13 @@ class PerfIndex:
         if time.time() - self.t < 1800 and self.names:
             return
         try:
-            q = "{ findPerformers(filter: {per_page: -1}) { performers { id name alias_list stash_ids { stash_id } } } }"
-            ps = stash.gql(q)["findPerformers"]["performers"]
-        except Exception:   # older Stash without alias_list
-            q = "{ findPerformers(filter: {per_page: -1}) { performers { id name stash_ids { stash_id } } } }"
-            ps = stash.gql(q)["findPerformers"]["performers"]
+            q = "query($filter: FindFilterType) { findPerformers(filter: $filter) { count performers { id name alias_list stash_ids { stash_id } } } }"
+            ps = stash.find_all(q, "findPerformers", "performers")
+        except RuntimeError as e:   # older Stash without alias_list
+            if "alias_list" not in str(e):
+                raise
+            q = "query($filter: FindFilterType) { findPerformers(filter: $filter) { count performers { id name stash_ids { stash_id } } } }"
+            ps = stash.find_all(q, "findPerformers", "performers")
         self.names = {str(p["id"]): p["name"] for p in ps}
         self.by_ext = {s["stash_id"]: str(p["id"]) for p in ps for s in p.get("stash_ids") or []}
         self.by_name = {}

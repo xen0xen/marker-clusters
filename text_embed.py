@@ -172,7 +172,7 @@ def cmd_build(args):
 
     t0 = time.time()
     stash = Stash(args.stash_url, args.api_key)
-    scenes = stash.gql(SCENE_QUERY, {"filter": {"per_page": -1}})["findScenes"]["scenes"]
+    scenes = stash.find_all(SCENE_QUERY, "findScenes", "scenes")
     slim = [{
         "id": str(s["id"]), "title": clean(s.get("title")), "details": clean(s.get("details")),
         "date": s.get("date") or "", "rating": s.get("rating100"), "o": s.get("o_counter") or 0,

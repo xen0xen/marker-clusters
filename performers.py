@@ -40,12 +40,12 @@ DEFAULT_WEIGHTS = {"tags": 1.0, "mtags": 1.0, "studios": 0.5, "look": 1.0, "text
 WEIGHT_KEYS = VIEWS + ("look_sprites",)
 
 PERF_QUERY = """
-query { findPerformers(filter: {per_page: -1}) { count performers {
+query($filter: FindFilterType) { findPerformers(filter: $filter) { count performers {
   id name disambiguation gender favorite rating100 o_counter scene_count alias_list
 } } }
 """
 SCENE_QUERY = """
-query { findScenes(filter: {per_page: -1}) { count scenes {
+query($filter: FindFilterType) { findScenes(filter: $filter) { count scenes {
   id o_counter rating100 studio { id name } tags { id name } performers { id }
 } } }
 """
@@ -61,10 +61,12 @@ def cmd_build(args):
     t0 = time.time()
     stash = Stash(args.stash_url, args.api_key)
     try:
-        perfs = stash.gql(PERF_QUERY)["findPerformers"]["performers"]
-    except Exception:   # an older Stash without alias_list
-        perfs = stash.gql(PERF_QUERY.replace(" alias_list", ""))["findPerformers"]["performers"]
-    scenes = stash.gql(SCENE_QUERY)["findScenes"]["scenes"]
+        perfs = stash.find_all(PERF_QUERY, "findPerformers", "performers")
+    except RuntimeError as e:   # an older Stash without alias_list
+        if "alias_list" not in str(e):
+            raise
+        perfs = stash.find_all(PERF_QUERY.replace(" alias_list", ""), "findPerformers", "performers")
+    scenes = stash.find_all(SCENE_QUERY, "findScenes", "scenes")
     data = {
         "performers": [{"id": str(p["id"]), "name": p["name"], "dis": p.get("disambiguation") or "",
                         "gender": p.get("gender") or "", "fav": bool(p.get("favorite")),
